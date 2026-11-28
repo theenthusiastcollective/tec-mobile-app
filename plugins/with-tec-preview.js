@@ -1,13 +1,33 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { AndroidConfig, withAndroidManifest, withDangerousMod } = require('expo/config-plugins');
+const { AndroidConfig, withAndroidManifest, withAppBuildGradle, withDangerousMod } = require('expo/config-plugins');
 
 module.exports = function withTecPreview(config) {
   if (process.env.TEC_MEMBER_PREVIEW !== '1') return config;
 
   const activityName = 'com.teccarclub.preview.MemberPreviewActivity';
+  const messagingService = 'com.teccarclub.preview.AnnouncementMessagingService';
+  config = withAppBuildGradle(config, mod => {
+    const marker = 'implementation("com.google.firebase:firebase-messaging:26.0.2")';
+    if (!mod.modResults.contents.includes(marker)) {
+      const dependencies = /^dependencies\s*\{/m;
+      if (!dependencies.test(mod.modResults.contents)) throw new Error('Android app Gradle dependencies were not found');
+      mod.modResults.contents = mod.modResults.contents.replace(dependencies, match =>
+        match + '\n    ' + marker + '\n    implementation("androidx.webkit:webkit:1.14.0")');
+    }
+    return mod;
+  });
   config = withAndroidManifest(config, mod => {
     const app = AndroidConfig.Manifest.getMainApplicationOrThrow(mod.modResults);
+    AndroidConfig.Permissions.addPermission(mod.modResults, 'android.permission.POST_NOTIFICATIONS');
+    app.service ||= [];
+    if (!app.service.some(item => item.$['android:name'] === messagingService)) {
+      app.service.push({
+        $: {'android:name':messagingService,'android:exported':'false'},
+        'intent-filter': [{action:[{$:{'android:name':'com.google.firebase.MESSAGING_EVENT'}}]}]
+      });
+    }
+    AndroidConfig.Manifest.addMetaDataItemToMainApplication(app, 'firebase_messaging_auto_init_enabled', 'false');
     if (app.activity.some(item => item.$['android:name'] === activityName)) return mod;
     const main = AndroidConfig.Manifest.getMainActivityOrThrow(mod.modResults);
     const filters = main['intent-filter'] || [];
@@ -46,6 +66,8 @@ module.exports = function withTecPreview(config) {
     await fs.mkdir(codeDir, { recursive: true });
     await fs.copyFile(path.join(__dirname, 'tec-preview', 'MemberPreviewActivity.java'),
       path.join(codeDir, 'MemberPreviewActivity.java'));
+    await fs.copyFile(path.join(__dirname, 'tec-preview', 'AnnouncementMessagingService.java'),
+      path.join(codeDir, 'AnnouncementMessagingService.java'));
     await fs.rm(assets, { recursive: true, force: true });
     await fs.cp(path.join(root, 'member-preview'), assets, { recursive: true });
     const shell = await fs.readFile(path.join(assets, 'index.html'), 'utf8');

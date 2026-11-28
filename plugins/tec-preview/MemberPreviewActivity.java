@@ -1,11 +1,14 @@
 package com.teccarclub.preview;
 
+import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.webkit.ValueCallback;
@@ -23,8 +26,13 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 import android.widget.FrameLayout;
 import android.widget.Toast;
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.messaging.FirebaseMessaging;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -35,6 +43,9 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Locale;
+import java.util.UUID;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 public final class MemberPreviewActivity extends ComponentActivity {
     private static final String HOST = "appassets.androidplatform.net";
@@ -44,12 +55,24 @@ public final class MemberPreviewActivity extends ComponentActivity {
     private static final String MEMBER = "https://" + CLUB_HOST + MEMBER_ROOT + "member.html";
     private WebView web;
     private String pendingEmailToken;
+    private String pendingAnnouncementId;
+    private String pendingAnnouncementMember;
+    private JavaScriptReplyProxy pendingPermissionReply;
+    private int pendingPermissionRequest;
     private ValueCallback<Uri[]> pendingPhotos;
     private final ActivityResultLauncher<String> photoPicker = registerForActivityResult(
         new ActivityResultContracts.GetMultipleContents(), photos -> {
             if (pendingPhotos == null) return;
             pendingPhotos.onReceiveValue(photos.isEmpty() ? null : photos.toArray(new Uri[0]));
             pendingPhotos = null;
+        });
+    private final ActivityResultLauncher<String> notificationPermission = registerForActivityResult(
+        new ActivityResultContracts.RequestPermission(), granted -> {
+            JavaScriptReplyProxy reply = pendingPermissionReply;
+            pendingPermissionReply = null;
+            if (reply == null) return;
+            if (granted) replyWithPushToken(reply, pendingPermissionRequest);
+            else replyToPush(reply, pendingPermissionRequest, "error", "Allow TEC notifications in Android Settings, then try again.");
         });
 
     private String installedVersion() {
@@ -81,6 +104,7 @@ public final class MemberPreviewActivity extends ComponentActivity {
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
+        installPushBridge();
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 if (MEMBER.equals(url) && MEMBER.equals(view.getUrl()) && pendingEmailToken != null) {
@@ -88,6 +112,7 @@ public final class MemberPreviewActivity extends ComponentActivity {
                     pendingEmailToken = null;
                     view.evaluateJavascript("window.tecReceiveEmailLink(" + org.json.JSONObject.quote(token) + ")", null);
                 }
+                if (MEMBER.equals(url) && MEMBER.equals(view.getUrl())) deliverAnnouncement();
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -140,12 +165,126 @@ public final class MemberPreviewActivity extends ComponentActivity {
                 });
             }
         });
-        if (!openEmailLink(getIntent()) && (saved == null || web.restoreState(saved) == null)) web.loadUrl(HOME);
+        if (!openAnnouncement(getIntent(), false) && !openEmailLink(getIntent())
+                && (saved == null || web.restoreState(saved) == null)) web.loadUrl(HOME);
     }
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        openEmailLink(intent);
+        if (!openAnnouncement(intent, true)) openEmailLink(intent);
+    }
+
+    private boolean openAnnouncement(Intent intent, boolean existingWebView) {
+        if (intent == null || !AnnouncementMessagingService.ACTION.equals(intent.getAction())) return false;
+        String id = intent.getStringExtra(AnnouncementMessagingService.ID);
+        String memberId = intent.getStringExtra(AnnouncementMessagingService.MEMBER);
+        if (!AnnouncementMessagingService.validAnnouncement(id)
+                || !AnnouncementMessagingService.optedIn(this, memberId)) return false;
+        pendingAnnouncementId = id;
+        pendingAnnouncementMember = memberId;
+        setIntent(new Intent(this, MemberPreviewActivity.class));
+        if (existingWebView && MEMBER.equals(web.getUrl())) deliverAnnouncement();
+        else web.loadUrl(MEMBER);
+        return true;
+    }
+
+    private void deliverAnnouncement() {
+        if (pendingAnnouncementId == null) return;
+        String script = "typeof window.tecOpenAnnouncement === 'function' && (window.tecOpenAnnouncement("
+                + JSONObject.quote(pendingAnnouncementId) + "," + JSONObject.quote(pendingAnnouncementMember) + "), true)";
+        String delivered = pendingAnnouncementId;
+        web.evaluateJavascript(script, result -> {
+            if ("true".equals(result) && delivered.equals(pendingAnnouncementId)) {
+                pendingAnnouncementId = null;
+                pendingAnnouncementMember = null;
+            }
+        });
+    }
+
+    private void installPushBridge() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+                || FirebaseApp.getApps(this).isEmpty()) return;
+        WebViewCompat.addWebMessageListener(web, "TecAndroidPush", Collections.singleton("https://" + CLUB_HOST),
+            (view, message, origin, mainFrame, reply) -> {
+                if (!mainFrame || !MEMBER.equals(view.getUrl())) return;
+                int requestId = 0;
+                try {
+                    JSONObject request = new JSONObject(message.getData());
+                    requestId = request.getInt("requestId");
+                    String memberId = request.getString("memberId");
+                    if (!memberId.matches("[A-Za-z0-9_-]{1,80}")) throw new JSONException("Invalid member");
+                    switch (request.getString("action")) {
+                        case "state":
+                            AnnouncementMessagingService.verifyMember(this, memberId);
+                            reply.postMessage(new JSONObject().put("requestId", requestId).put("installationId", pushInstallationId())
+                                    .put("enabled", AnnouncementMessagingService.optedIn(this, memberId))
+                                    .put("allowed", AnnouncementMessagingService.allowed(this)).toString());
+                            break;
+                        case "enable":
+                            AnnouncementMessagingService.createChannel(this);
+                            if (AnnouncementMessagingService.allowed(this)) replyWithPushToken(reply, requestId);
+                            else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                                    && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                    && pendingPermissionReply == null) {
+                                pendingPermissionReply = reply;
+                                pendingPermissionRequest = requestId;
+                                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
+                            } else replyToPush(reply, requestId, "error", "Allow TEC notifications in Android Settings, then try again.");
+                            break;
+                        case "sync":
+                            if (AnnouncementMessagingService.optedIn(this, memberId)
+                                    && AnnouncementMessagingService.allowed(this)) replyWithPushToken(reply, requestId);
+                            else replyToPush(reply, requestId, "error", "Android push is disabled.");
+                            break;
+                        case "activate":
+                        case "clear":
+                            boolean enabled = "activate".equals(request.getString("action"));
+                            if (enabled && !AnnouncementMessagingService.allowed(this)) {
+                                replyToPush(reply, requestId, "error", "Android notification permission changed.");
+                                break;
+                            }
+                            AnnouncementMessagingService.setOptIn(this, memberId, enabled);
+                            replyToPush(reply, requestId, "installationId", pushInstallationId());
+                            break;
+                        case "signedOut":
+                            AnnouncementMessagingService.verifyMember(this, null);
+                            replyToPush(reply, requestId, "installationId", pushInstallationId());
+                            break;
+                        default:
+                            replyToPush(reply, requestId, "error", "Unknown notification action.");
+                    }
+                } catch (JSONException | RuntimeException error) {
+                    replyToPush(reply, requestId, "error", "Android could not update notifications.");
+                }
+            });
+    }
+
+    private String pushInstallationId() {
+        SharedPreferences settings = AnnouncementMessagingService.settings(this);
+        String id = settings.getString("installationId", null);
+        if (id != null) return id;
+        id = UUID.randomUUID().toString().replace("-", "");
+        settings.edit().putString("installationId", id).apply();
+        return id;
+    }
+
+    private void replyWithPushToken(JavaScriptReplyProxy reply, int requestId) {
+        FirebaseMessaging.getInstance().getToken().addOnCompleteListener(this, task -> {
+            if (!task.isSuccessful() || task.getResult() == null) {
+                replyToPush(reply, requestId, "error", "Could not register this phone. Try again.");
+                return;
+            }
+            try {
+                reply.postMessage(new JSONObject().put("requestId", requestId).put("installationId", pushInstallationId())
+                        .put("token", task.getResult()).toString());
+            } catch (JSONException ignored) {}
+        });
+    }
+
+    private static void replyToPush(JavaScriptReplyProxy reply, int requestId, String key, String value) {
+        try {
+            reply.postMessage(new JSONObject().put("requestId", requestId).put(key, value).toString());
+        } catch (JSONException ignored) {}
     }
 
     private boolean openEmailLink(Intent intent) {

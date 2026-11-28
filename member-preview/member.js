@@ -10,6 +10,11 @@ let dataError = '', loading = false;
 const splash = $('#tec-splash'), shell = $('#member-app'), dialog = $('#sheet');
 let announcementRequest = 0;
 let announcementOpening = 0;
+let pendingAnnouncement;
+let pushSequence = 0;
+let pushOperation = Promise.resolve();
+let lastPushSync = 0;
+const pushReplies = new Map();
 const bell = $('[data-action="updates"]');
 const myGarageShortcut = document.createElement('button');
 myGarageShortcut.type = 'button';
@@ -17,6 +22,99 @@ myGarageShortcut.className = 'my-garage-shortcut';
 myGarageShortcut.dataset.nav = 'garage';
 myGarageShortcut.innerHTML = `${icon('garage')}<span>MY GARAGE</span>`;
 shell.querySelector('.app-header').prepend(myGarageShortcut);
+
+if (window.TecAndroidPush) window.TecAndroidPush.onmessage = ({data}) => {
+  let answer;
+  try { answer = JSON.parse(data); } catch { return; }
+  const reply = pushReplies.get(answer.requestId);
+  if (reply) reply(answer);
+};
+
+function pushDevice(action, memberId) {
+  const requestId = ++pushSequence;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pushReplies.delete(requestId);
+      reject(new Error('Android did not respond. Please try again.'));
+    }, action === 'enable' ? 120000 : 15000);
+    pushReplies.set(requestId, answer => {
+      clearTimeout(timer);
+      pushReplies.delete(requestId);
+      if (answer.error) reject(new Error(answer.error));
+      else resolve(answer);
+    });
+    try {
+      window.TecAndroidPush.postMessage(JSON.stringify({action,memberId,requestId}));
+    } catch (error) {
+      clearTimeout(timer);
+      pushReplies.delete(requestId);
+      reject(error);
+    }
+  });
+}
+
+function queuePushUpdate(update) {
+  const work = pushOperation.then(update);
+  pushOperation = work.catch(() => undefined);
+  return work;
+}
+
+function syncPush(memberId) {
+  if (!window.TecAndroidPush || Date.now() - lastPushSync < 3600000) return;
+  void queuePushUpdate(async () => {
+    if (member?.id !== memberId || Date.now() - lastPushSync < 3600000) return;
+    const {enabled,allowed} = await pushDevice('state',memberId);
+    if (!enabled || !allowed) return;
+    const {installationId,token} = await pushDevice('sync',memberId);
+    if (member?.id !== memberId) return;
+    await request('/api/android/push-device','PUT',{installationId,token});
+    lastPushSync = Date.now();
+  }).catch(() => undefined);
+}
+
+async function changePush(enable, memberId) {
+  await queuePushUpdate(async () => {
+    if (member?.id !== memberId) return;
+    if (enable) {
+      const {installationId,token} = await pushDevice('enable',memberId);
+      if (member?.id !== memberId) return;
+      await request('/api/android/push-device','PUT',{installationId,token});
+      if (member?.id !== memberId) return;
+      await pushDevice('activate',memberId);
+      lastPushSync = Date.now();
+    } else {
+      const {installationId} = await pushDevice('clear',memberId);
+      await request('/api/android/push-device','DELETE',{installationId});
+      lastPushSync = 0;
+    }
+  });
+}
+
+async function showPushAnnouncement() {
+  if (!member || !pendingAnnouncement) return false;
+  const {id, memberId} = pendingAnnouncement;
+  pendingAnnouncement = null;
+  if (member.id !== memberId) return false;
+  const token = ++modalRequest;
+  try {
+    const {announcement} = await request('/api/announcements/' + encodeURIComponent(id));
+    if (member?.id !== memberId || token !== modalRequest) return true;
+    sheet(`<div class="sheet-body">${closeButton()}<h2 id="sheet-title">${esc(announcement.title)}</h2>
+      <p>${esc(announcement.body)}</p><button class="action secondary" data-action="updates">All notifications</button></div>`, true);
+    const seen = [...new Set([id,...readAnnouncements(memberId)])].slice(0,250);
+    try { localStorage.setItem(announcementKey(memberId),JSON.stringify(seen)); } catch {}
+  } catch (error) {
+    if (member?.id === memberId && token === modalRequest) toast(error.message);
+  }
+  if (member?.id === memberId) void refreshAnnouncements();
+  return true;
+}
+
+window.tecOpenAnnouncement = (id, memberId) => {
+  if (!/^news_[a-f0-9]{32}$/.test(id) || typeof memberId !== 'string') return;
+  pendingAnnouncement = {id, memberId};
+  void showPushAnnouncement();
+};
 
 function announcementKey(memberId) {
   return 'tec-announcements-read:' + memberId;
@@ -52,7 +150,10 @@ async function refreshAnnouncements({open = false} = {}) {
   const requestId = ++announcementRequest;
   if (open) announcementOpening = requestId;
   try {
-    const {announcements} = await request('/api/announcements');
+    const [{announcements}, push] = await Promise.all([
+      request('/api/announcements'),
+      open && window.TecAndroidPush ? pushDevice('state',memberId).catch(()=>null) : null
+    ]);
     if (requestId !== announcementRequest || member?.id !== memberId) return;
     const read = readAnnouncements(memberId);
     const unread = announcements.filter(item => !read.has(item.id));
@@ -61,7 +162,11 @@ async function refreshAnnouncements({open = false} = {}) {
     const history = announcements.filter(item => read.has(item.id));
     const items = entries => entries.map(item =>
       `<article><h3>${esc(item.title)}</h3><p>${esc(item.body)}</p></article>`).join('');
+    const pushControls = push ? `<p><button class="action secondary" data-action="push-${push.enabled ? 'disable' : 'enable'}">
+      ${push.enabled ? 'Turn off Android alerts' : 'Enable Android alerts'}</button></p>
+      ${push.enabled && !push.allowed ? '<p>Android Settings is blocking TEC announcement alerts.</p>' : ''}` : '';
     sheet(`<div class="sheet-body">${closeButton()}<h2 id="sheet-title">Notifications</h2>
+      ${pushControls}
       ${unread.length ? items(unread) : '<p>No unread notifications.</p>'}
       <details><summary>View old notifications</summary>
         ${history.length ? items(history) : '<p>No older notifications.</p>'}
@@ -238,6 +343,7 @@ setInterval(()=>{
 function resetSession(message='') {
   revision++; modalRequest++; member=null; vehicles=[]; events=[]; photos=[]; memberGarages=[]; rsvps={};
   previousEvents=[]; galleryEventId=''; eventPhotos=[]; galleryStatus=''; galleryRequest++;
+  lastPushSync = 0;
   dataError=''; loading=false; view='home'; filter='all'; publishedPerks=[];
   announcementRequest++; setBellUnread(false);
   chatRequest++; chatUnread(false);
@@ -341,8 +447,16 @@ async function startMember() {
   const token=++revision;
   const profile=await request('/api/me');
   if (token!==revision) return;
-  if (!profile.member) {resetSession(profile.membershipRemoved?'This membership is no longer active.':'');return;}
-  dialog.close(); setMember(profile); placeChatBubble(); void refreshChat(); void refreshAnnouncements(); await refresh();
+  if (!profile.member) {
+    if (window.TecAndroidPush) void pushDevice('signedOut','signed-out').catch(() => undefined);
+    resetSession(profile.membershipRemoved?'This membership is no longer active.':'');
+    return;
+  }
+  dialog.close(); setMember(profile); placeChatBubble(); void refreshChat();
+  syncPush(member.id);
+  if (pendingAnnouncement) void showPushAnnouncement();
+  else void refreshAnnouncements();
+  await refresh();
 }
 async function refresh() {
   const token=++revision;
@@ -646,7 +760,10 @@ async function submitForm(form) {
     localStorage.removeItem(recoveryKey);
     form.reset();await startMember();toast('Your new password is saved.');return;
   }
-  if(kind==='logout'){await request('/api/auth/signout','POST',{});resetSession();return;}
+  if(kind==='logout'){
+    if (member && window.TecAndroidPush) await changePush(false,member.id).catch(() => undefined);
+    await request('/api/auth/signout','POST',{});resetSession();return;
+  }
   if(!member)return;
   if(kind==='vehicle'){
     const vehicle=vehicles.find(v=>v.id===id);
@@ -746,6 +863,19 @@ document.addEventListener('click',async event=>{
       ${errorLine}<button class="action full">Upload photos</button>
     </form></div>`, true);
   else if(d.action==='about')sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">${esc(member.name)}</h2><form data-form="logout">${errorLine}<button class="action secondary full">Sign out</button></form><p><a href="https://teccarclub.com/privacy.html">Privacy Policy</a></p></div>`);
+  else if (d.action==='push-enable' || d.action==='push-disable') {
+    const memberId = member.id;
+    const enable = d.action==='push-enable';
+    button.disabled = true;
+    try {
+      await changePush(enable,memberId);
+      if (member?.id===memberId) {
+        toast(enable ? 'Android announcement alerts are on.' : 'Android announcement alerts are off.');
+        if (button.isConnected && dialog.open) await refreshAnnouncements({open:true});
+      }
+    } catch (error) { toast(error.message); }
+    finally { button.disabled = false; }
+  }
   else if(d.action==='updates')await refreshAnnouncements({open:true});
 });
 dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
@@ -768,7 +898,9 @@ document.addEventListener('change',event=>{
 });
 
 document.addEventListener('visibilitychange',()=>{
-  if (document.hidden || !member || dialog.open) return;
+  if (document.hidden || !member) return;
+  syncPush(member.id);
+  if (dialog.open) return;
   void refreshAnnouncements();
   void refreshChat();
   void refresh();
