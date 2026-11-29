@@ -19,6 +19,18 @@ const pushReplies = new Map();
 const bell = $('[data-action="updates"]');
 const myGarageShortcut = document.createElement('button');
 myGarageShortcut.type = 'button';
+const liveMapButton = document.createElement('button');
+liveMapButton.type='button';
+liveMapButton.className='icon-button';
+liveMapButton.dataset.nav='liveMap';
+liveMapButton.setAttribute('aria-label','Live Map');
+liveMapButton.innerHTML=icon('pin');
+if(window.TecAndroidLiveMap) $('.header-actions').prepend(liveMapButton);
+const liveMapSession = document.createElement('div');
+liveMapSession.id='live-map-session';
+liveMapSession.hidden=true;
+liveMapSession.innerHTML='<span></span><button type="button" class="action secondary" data-live-map="stop">Stop Sharing</button>';
+$('.app-footer').prepend(liveMapSession);
 myGarageShortcut.className = 'my-garage-shortcut';
 myGarageShortcut.dataset.nav = 'garage';
 myGarageShortcut.innerHTML = `${icon('garage')}<span>MY GARAGE</span>`;
@@ -359,6 +371,7 @@ setInterval(()=>{
 },5000);
 
 function resetSession(message='') {
+  clearLiveMap(member?.id);
   revision++; modalRequest++; member=null; vehicles=[]; events=[]; photos=[]; memberGarages=[]; rsvps={}; primaryVehicleSave=null;
   previousEvents=[]; galleryEventId=''; eventPhotos=[]; galleryStatus=''; galleryRequest++;
   lastPushSync.clear();
@@ -455,7 +468,9 @@ window.tecReceiveEmailLink = token => {
   showRecoveryLink(token);
 };
 function setMember(profile) {
+  if(member?.id&&member.id!==profile.member.id)clearLiveMap(member.id);
   member=profile.member;
+  void prepareLiveMap(member.id);
   vehicles=profile.vehicles.map(row=>asVehicle(row,member.name,true));
   $('.account-mark').textContent=firstName().slice(0,1).toUpperCase();
   $('.avatar').setAttribute('aria-label','Member account');
@@ -607,7 +622,7 @@ function galleryPage() {
     <div id="gallery-results">${galleryResults()}</div>
   </section>`;
 }
-const views={home,events:eventPage,garage:garagePage,members:membersPage,photos:galleryPage,cruise:cruisePage,perks:perksPage};
+const views={home,events:eventPage,garage:garagePage,members:membersPage,photos:galleryPage,cruise:cruisePage,perks:perksPage,liveMap:liveMapPage};
 function render() {
   if (!member) return;
   nav();
@@ -616,6 +631,7 @@ function render() {
   const status=dataError?`<p class="empty-state" role="alert">${esc(dataError)} <button class="action" data-action="refresh">Retry</button></p>`:'';
   $('#app-main').innerHTML=status+(loading&&!events.length&&!vehicles.length?'<p class="empty-state" role="status">Loading your membership…</p>':views[view]());
   placeChatBubble();
+  syncLiveMap();
   if(view==='perks')loadPerks();
 }
 function go(next) {
@@ -626,6 +642,7 @@ function go(next) {
     galleryRequest++;
   }
   view=next;render();$('#app-scroll').scrollTop=0;
+  if(next==='liveMap')void prepareLiveMap(member?.id);
 }
 function garagePhotoRail(vehicle) {
   const images = [...new Set([vehicle.image, ...(vehicle.photos || []).map(photo => photo.url)].map(clubImage).filter(Boolean))];
@@ -684,7 +701,16 @@ function showMemberGarage(id) {
 }
 function vehicleDetails(v) {
   if(!v)return;
-  sheet(`<div class="sheet-cover">${vehicleImage(v)}${closeButton()}</div><div class="sheet-body"><p class="eyebrow">${esc(v.owner)}’s Garage</p><h2 id="sheet-title">${esc(v.title)}</h2><p>${esc(v.color)}</p><p>${esc(v.mods)}</p>${vehiclePhotoGallery(v)}${v.personal?`<button class="action secondary vehicle-edit-action" data-edit="${esc(v.id)}">Edit vehicle</button>`:''}</div>`,true);
+  sheet(`<div class="sheet-cover">${vehicleImage(v)}${closeButton()}</div><div class="sheet-body"><p class="eyebrow">${esc(v.owner)}’s Garage</p><h2 id="sheet-title">${esc(v.title)}</h2><p>${esc(v.color)}</p><p>${esc(v.mods)}</p>${vehiclePhotoGallery(v)}${v.personal?`<div class="vehicle-detail-actions"><button class="action secondary vehicle-edit-action" data-edit="${esc(v.id)}">Edit vehicle</button><button class="action secondary vehicle-edit-action" data-remove-vehicle="${esc(v.id)}">Remove vehicle</button></div>`:''}</div>`,true);
+}
+function confirmVehicleRemoval(vehicle) {
+  if (!vehicle) return;
+  sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Remove vehicle?</h2>
+    <form data-form="remove-vehicle" data-id="${esc(vehicle.id)}" data-updated-at="${esc(vehicle.updated_at)}">
+      <p>Remove <strong>${esc(vehicle.title)}</strong> from your garage? Any RSVP using this vehicle will stay saved without a vehicle selected.</p>
+      ${errorLine}<div class="vehicle-detail-actions"><button class="action" type="submit">Remove vehicle</button>
+      <button class="action secondary" type="button" data-vehicle="${esc(vehicle.id)}">Cancel</button></div>
+    </form></div>`,true);
 }
 function imageView(title,url) {
   if(!url)return;
@@ -813,12 +839,17 @@ async function submitForm(form) {
     form.reset();await startMember();toast('Your new password is saved.');return;
   }
   if(kind==='logout'){
+    clearLiveMap(member?.id);
     if (member && window.TecAndroidPush) {
       await Promise.allSettled(['announcements',directPushChannel].map(channel=>changePush(false,member.id,channel)));
     }
     await request('/api/auth/signout','POST',{});resetSession();return;
   }
   if(!member)return;
+  if(kind==='remove-vehicle'){
+    await request('/api/vehicles/'+encodeURIComponent(id),'DELETE',{updatedAt:form.dataset.updatedAt});
+    dialog.close();toast('Vehicle removed from your garage.');await refresh();return;
+  }
   if(kind==='vehicle'){
     const vehicle=vehicles.find(v=>v.id===id);
     const files=[...form.elements.photo.files];
@@ -902,6 +933,7 @@ document.addEventListener('click',async event=>{
   else if(d.event)await showEvent(d.event);
   else if(d.flyer){const e=events.find(e=>e.id===d.flyer);if(e)imageView(e.title,e.thumbnail);}
   else if(d.vehicle)vehicleDetails(vehicles.find(v=>v.id===d.vehicle));
+  else if(d.removeVehicle)confirmVehicleRemoval(vehicles.find(v=>v.id===d.removeVehicle));
   else if(d.memberGarage) showMemberGarage(d.memberGarage);
   else if(d.edit)vehicleForm(vehicles.find(v=>v.id===d.edit));
   else if(d.vehiclePhoto)imageView('Vehicle photo',clubImage(d.vehiclePhoto));

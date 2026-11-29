@@ -21,6 +21,15 @@ module.exports = function withTecPreview(config) {
     const app = AndroidConfig.Manifest.getMainApplicationOrThrow(mod.modResults);
     AndroidConfig.Permissions.addPermission(mod.modResults, 'android.permission.POST_NOTIFICATIONS');
     app.service ||= [];
+    if (process.env.TEC_LIVE_MAP_ANDROID === '1') {
+      for (const permission of ['ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION','FOREGROUND_SERVICE','FOREGROUND_SERVICE_LOCATION']) {
+        AndroidConfig.Permissions.addPermission(mod.modResults, 'android.permission.' + permission);
+      }
+      const liveService = 'com.teccarclub.preview.LiveMapService';
+      if (!app.service.some(item => item.$['android:name'] === liveService)) {
+        app.service.push({$: {'android:name':liveService,'android:exported':'false','android:foregroundServiceType':'location'}});
+      }
+    }
     if (!app.service.some(item => item.$['android:name'] === messagingService)) {
       app.service.push({
         $: {'android:name':messagingService,'android:exported':'false'},
@@ -69,6 +78,8 @@ module.exports = function withTecPreview(config) {
       path.join(codeDir, 'MemberPreviewActivity.java'));
     await fs.copyFile(path.join(__dirname, 'tec-preview', 'AnnouncementMessagingService.java'),
       path.join(codeDir, 'AnnouncementMessagingService.java'));
+    await fs.copyFile(path.join(__dirname, 'tec-preview', 'LiveMapService.java'),
+      path.join(codeDir, 'LiveMapService.java'));
     await fs.mkdir(drawables, { recursive: true });
     await fs.copyFile(path.join(__dirname, 'tec-preview', 'res', 'drawable', 'ic_tec_announcement.xml'),
       path.join(drawables, 'ic_tec_announcement.xml'));
@@ -77,7 +88,7 @@ module.exports = function withTecPreview(config) {
     const shell = await fs.readFile(path.join(assets, 'index.html'), 'utf8');
     await fs.writeFile(path.join(assets, 'member.html'), shell.replace(
     '<script defer src="app.js?v=12"></script>',
-    '<script defer src="direct-messages.js"></script><script defer src="member.js"></script>'
+    '<script defer src="direct-messages.js"></script><script defer src="live-map.js"></script><script defer src="member.js"></script>'
   ));
     return mod;
   }]);

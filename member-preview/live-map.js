@@ -1,0 +1,293 @@
+'use strict';
+
+let liveAvailable = false;
+let liveState = {mode:'off'};
+let liveRequestId = 0;
+let liveStatusToken = 0;
+const livePending = new Map();
+let liveReading = false;
+let liveMapViewport;
+let liveOwner;
+let liveMessage = '';
+let mapPoint = {lat:26.82,lng:-80.12};
+let mapZoom = 11;
+let liveCentered = false;
+let chosenPin = null;
+const mapTileSize = 256;
+const mapProjection = {
+  forward(lat,lng,zoom) {
+    const span=mapTileSize*2**zoom;
+    const angle=Math.max(-85.0511,Math.min(85.0511,lat))*Math.PI/180;
+    return [(lng+180)/360*span,(1-Math.asinh(Math.tan(angle))/Math.PI)*span/2];
+  },
+  reverse(x,y,zoom) {
+    const span=mapTileSize*2**zoom;
+    return {lat:Math.atan(Math.sinh(Math.PI*(1-2*Math.max(0,Math.min(span,y))/span)))*180/Math.PI,
+      lng:((x/span*360)%360+360)%360-180};
+  }
+};
+
+function liveBridge(action,memberId) {
+  const bridge=window.TecAndroidLiveMap;
+  if (!bridge) return Promise.reject(new Error('Live Map is available in the TEC Android app.'));
+  const requestId=++liveRequestId;
+  bridge.onmessage=event=>{
+    let message;
+    try {message=JSON.parse(event.data);} catch {return;}
+    livePending.get(message.requestId)?.(message);
+  };
+  return new Promise((resolve,reject)=>{
+    const expire=setTimeout(()=>{
+      livePending.delete(requestId);
+      reject(new Error('Live Map did not respond.'));
+    },action==='start'?90000:4000);
+    livePending.set(requestId,message=>{
+      clearTimeout(expire);
+      livePending.delete(requestId);
+      if(message.error) reject(new Error(message.error));
+      else resolve(message);
+    });
+    bridge.postMessage(JSON.stringify({action,memberId,requestId}));
+  });
+}
+
+async function prepareLiveMap(owner) {
+  if (!window.TecAndroidLiveMap || liveOwner===owner) return;
+  liveOwner=owner;
+  try {
+    const {available}=await request('/api/live-map');
+    if(member?.id!==owner) return;
+    liveAvailable=available===true;
+    liveMessage='';
+    syncLiveMap();
+    void readLiveState();
+  }catch{
+    if(member?.id===owner){liveMessage='Live Map could not connect. Try again shortly.';liveOwner=null;syncLiveMap();}
+  }
+}
+
+function clearLiveMap(owner) {
+  if(owner&&window.TecAndroidLiveMap) void liveBridge('stop',owner).catch(()=>{});
+  liveStatusToken++;
+  liveOwner=null;
+  liveAvailable=false;
+  liveState={mode:'off'};
+  liveMessage='';
+  liveCentered=false;
+  chosenPin=null;
+  mapPoint={lat:26.82,lng:-80.12};
+  mapZoom=11;
+  syncLiveMap();
+}
+
+async function readLiveState() {
+  if(!member||!liveAvailable||document.hidden||liveReading)return;
+  liveReading=true;
+  const owner=member.id, token=++liveStatusToken;
+  try {
+    const update=await liveBridge('state',owner);
+    if(token!==liveStatusToken||member?.id!==owner)return;
+    applyLiveState(update);
+  }catch{
+    if(token===liveStatusToken&&member?.id===owner&&liveState.mode!=='off')applyLiveState({mode:'reconnecting'});
+  }finally{liveReading=false;}
+}
+
+function applyLiveState(update) {
+  liveState=update;
+  const me=update.mode==='live'&&update.members?.find(pin=>pin.id===member?.id);
+  if(me&&!liveCentered){
+    mapPoint={lat:me.lat,lng:me.lng};
+    mapZoom=13;
+    liveCentered=true;
+  }
+  if(update.mode==='off'){
+    liveCentered=false;
+    chosenPin=null;
+  }
+  syncLiveMap();
+}
+
+function liveMapPage() {
+  return `<section class="page live-map-page"><h1 class="page-title">Live Map</h1>
+    <p class="live-map-intro">Go live to see nearby TEC members who are also sharing. Location history is never saved.</p>
+    <div class="live-map" aria-label="Live street map">
+      <div class="live-map-tiles"></div><div class="live-map-pins"></div>
+      <div class="live-map-tools" aria-label="Map controls">
+        <button type="button" data-live-map="zoom-in" aria-label="Zoom in">+</button>
+        <button type="button" data-live-map="zoom-out" aria-label="Zoom out">−</button>
+        <button type="button" data-live-map="recenter">Recenter</button>
+      </div>
+      <a class="live-map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+    </div>
+    <div class="live-member-detail" hidden></div>
+    <p class="live-map-message" role="status"></p>
+    <button class="action full" type="button" data-live-map="share">Go Live</button>
+  </section>`;
+}
+
+function mountLiveMap(viewport) {
+  if(viewport===liveMapViewport)return;
+  liveMapViewport=viewport;
+  const fingers=new Map();
+  let pinchDistance=0;
+  viewport.addEventListener('pointerdown',event=>{
+    if(event.target.closest('button,a'))return;
+    fingers.set(event.pointerId,[event.clientX,event.clientY]);
+    viewport.setPointerCapture(event.pointerId);
+    if(fingers.size===2){
+      const [a,b]=fingers.values();
+      pinchDistance=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    }
+  });
+  viewport.addEventListener('pointermove',event=>{
+    const before=fingers.get(event.pointerId);
+    if(!before)return;
+    fingers.set(event.pointerId,[event.clientX,event.clientY]);
+    if(fingers.size===2){
+      const [a,b]=fingers.values();
+      const current=Math.hypot(a[0]-b[0],a[1]-b[1]);
+      if(current>pinchDistance*1.35||current<pinchDistance/1.35){
+        changeMapZoom(current>pinchDistance?1:-1);
+        pinchDistance=current;
+      }
+      return;
+    }
+    const [x,y]=mapProjection.forward(mapPoint.lat,mapPoint.lng,mapZoom);
+    mapPoint=mapProjection.reverse(x+before[0]-event.clientX,y+before[1]-event.clientY,mapZoom);
+    drawLiveMap();
+  });
+  for(const action of ['pointerup','pointercancel','lostpointercapture']){
+    viewport.addEventListener(action,event=>fingers.delete(event.pointerId));
+  }
+}
+
+function drawLiveMap() {
+  const viewport=$('.live-map');
+  if(!viewport)return;
+  mountLiveMap(viewport);
+  const tileLayer=viewport.querySelector('.live-map-tiles');
+  const pinLayer=viewport.querySelector('.live-map-pins');
+  const rect=viewport.getBoundingClientRect();
+  const [x,y]=mapProjection.forward(mapPoint.lat,mapPoint.lng,mapZoom);
+  const left=x-rect.width/2,top=y-rect.height/2;
+  const keep=new Set();
+  const tiles=2**mapZoom;
+  for(let tx=Math.floor(left/256);tx<=Math.floor((left+rect.width)/256);tx++){
+    for(let ty=Math.max(0,Math.floor(top/256));ty<tiles&&ty<=Math.floor((top+rect.height)/256);ty++){
+      const key=`${mapZoom},${tx},${ty}`;
+      keep.add(key);
+      let tile=tileLayer.querySelector(`[data-tile="${key}"]`);
+      if(!tile){
+        const wrapped=(tx%tiles+tiles)%tiles;
+        tile=document.createElement('img');
+        tile.alt='';
+        tile.draggable=false;
+        tile.dataset.tile=key;
+        tile.src=`https://tile.openstreetmap.org/${mapZoom}/${wrapped}/${ty}.png`;
+        tileLayer.append(tile);
+      }
+      tile.style.transform=`translate(${tx*256-left}px,${ty*256-top}px)`;
+    }
+  }
+  for(const tile of [...tileLayer.children])if(!keep.has(tile.dataset.tile))tile.remove();
+  const pins=liveState.mode==='live'?(liveState.members||[]):[];
+  const visible=new Set();
+  for(const pin of pins){
+    if(!/^[\w-]{1,80}$/.test(pin.id))continue;
+    const [px,py]=mapProjection.forward(pin.lat,pin.lng,mapZoom);
+    const offset=(px-x+tiles*256*1.5)%(tiles*256)-tiles*128;
+    const pxOnMap=offset+rect.width/2,pyOnMap=py-top;
+    if(pxOnMap<0||pxOnMap>rect.width||pyOnMap<0||pyOnMap>rect.height)continue;
+    visible.add(pin.id);
+    let marker=pinLayer.querySelector(`[data-live-pin="${pin.id}"]`);
+    if(!marker){
+      marker=document.createElement('button');
+      marker.type='button';
+      marker.className='live-member-pin';
+      marker.dataset.livePin=pin.id;
+      pinLayer.append(marker);
+    }
+    marker.textContent=pin.id===member?.id?'You':pin.name;
+    marker.classList.toggle('live-pin-self',pin.id===member?.id);
+    marker.style.left=pxOnMap+'px';
+    marker.style.top=pyOnMap+'px';
+  }
+  for(const marker of [...pinLayer.children])if(!visible.has(marker.dataset.livePin))marker.remove();
+  const detail=$('.live-member-detail');
+  const chosen=pins.find(pin=>pin.id===chosenPin);
+  detail.hidden=!chosen;
+  detail.textContent=chosen?(chosen.id===member?.id?'You':chosen.name)+' · Live now':'';
+}
+
+function changeMapZoom(delta) {
+  mapZoom=Math.max(5,Math.min(18,mapZoom+delta));
+  drawLiveMap();
+}
+
+function syncLiveMap() {
+  const phase=liveState.mode;
+  const active=phase!=='off';
+  const starting=phase==='countdown'||phase==='starting'||phase==='locating';
+  const banner=$('#live-map-session');
+  const note=phase==='countdown'?`Going live in ${liveState.seconds}s…`:
+    phase==='starting'?'Starting Live Map…':phase==='locating'?'Waiting for your location…':
+    phase==='reconnecting'?'Live Map is reconnecting…':phase==='live'?'Live location sharing is on.':'';
+  if(banner){
+    banner.hidden=!active;
+    banner.querySelector('span').textContent=note;
+    banner.querySelector('button').textContent=starting?'Cancel':'Stop Sharing';
+  }
+  const share=$('[data-live-map="share"]');
+  if(!share)return;
+  share.disabled=!liveAvailable;
+  share.textContent=starting?'Cancel':active?'Stop Sharing':'Go Live';
+  $('.live-map-message').textContent=liveMessage||note||(liveAvailable
+    ?'Your location stays private until the 30-second countdown ends.'
+    :'Live Map is unavailable while the live location service is offline.');
+  drawLiveMap();
+}
+
+async function handleLiveMapClick(button) {
+  const action=button.dataset.liveMap;
+  if(action==='zoom-in'){changeMapZoom(1);return;}
+  if(action==='zoom-out'){changeMapZoom(-1);return;}
+  if(action==='recenter'){
+    const me=liveState.members?.find(pin=>pin.id===member?.id);
+    mapPoint=me?{lat:me.lat,lng:me.lng}:{lat:26.82,lng:-80.12};
+    drawLiveMap();return;
+  }
+  if(!member)return;
+  const owner=member.id;
+  const stop=action==='stop'||liveState.mode!=='off';
+  if(!stop&&!liveAvailable)return;
+  if(!stop&&action!=='confirm'){
+    sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Share your live location?</h2>
+      <p>After 30 seconds, nearby TEC members who are also live can see your current location and display name. Sharing continues when you leave this screen or lock your phone. Stop from TEC or the Android notification. No route history is saved.</p>
+      <button type="button" class="action full" data-live-map="confirm">Go Live</button></div>`,true);
+    return;
+  }
+  button.disabled=true;
+  try{
+    liveMessage='';
+    let response;
+    if(stop)response=await liveBridge('stop',owner);
+    else {
+      dialog.close();
+      response=await liveBridge('start',owner);
+    }
+    if(member?.id===owner){liveStatusToken++;applyLiveState(response);}
+  }catch(error){
+    if(member?.id===owner){liveMessage=error.message;syncLiveMap();}
+  }finally{button.disabled=false;}
+}
+
+document.addEventListener('click',event=>{
+  const pin=event.target.closest('[data-live-pin]');
+  if(pin){chosenPin=pin.dataset.livePin;drawLiveMap();return;}
+  const action=event.target.closest('button[data-live-map]');
+  if(action&&!action.disabled)void handleLiveMapClick(action);
+});
+window.addEventListener('resize',drawLiveMap);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void readLiveState();});
+setInterval(()=>{void readLiveState();},1000);

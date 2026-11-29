@@ -26,6 +26,13 @@
       "env": {
         "TEC_MEMBER_PREVIEW": "1"
       }
+    },
+    "live-map": {
+      "extends": "preview",
+      "env": {
+        "TEC_MEMBER_PREVIEW": "1",
+        "TEC_LIVE_MAP_ANDROID": "1"
+      }
     }
   },
   "submit": {

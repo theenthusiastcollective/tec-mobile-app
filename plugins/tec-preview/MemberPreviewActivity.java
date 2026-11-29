@@ -2,6 +2,7 @@ package com.teccarclub.preview;
 
 import android.Manifest;
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
@@ -21,6 +22,7 @@ import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.pm.PackageInfoCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -76,6 +78,92 @@ public final class MemberPreviewActivity extends ComponentActivity {
             else replyToPush(reply, pendingPermissionRequest, "error", "Allow TEC notifications in Android Settings, then try again.");
         });
 
+    private JavaScriptReplyProxy pendingLiveReply;
+    private String pendingLiveOwner;
+    private int pendingLiveRequest;
+    private final ActivityResultLauncher<String[]> livePermissions = registerForActivityResult(
+        new ActivityResultContracts.RequestMultiplePermissions(), result -> {
+            JavaScriptReplyProxy reply = pendingLiveReply;
+            String owner = pendingLiveOwner;
+            pendingLiveReply = null;
+            pendingLiveOwner = null;
+            if (reply != null) startLiveMap(reply,pendingLiveRequest,owner);
+        });
+
+    private void liveReply(JavaScriptReplyProxy reply,int id,JSONObject data) {
+        try { reply.postMessage(data.put("requestId",id).toString()); }
+        catch (JSONException ignored) {}
+    }
+
+    private void liveError(JavaScriptReplyProxy reply,int id,String message) {
+        try { liveReply(reply,id,new JSONObject().put("error",message)); }
+        catch (JSONException ignored) {}
+    }
+
+    private void startLiveMap(JavaScriptReplyProxy reply,int id,String owner) {
+        if (!MEMBER.equals(web.getUrl())) { liveError(reply,id,"Open Live Map to start sharing."); return; }
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+                && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            liveError(reply,id,"Allow location for TEC in Android Settings to go live.");
+            return;
+        }
+        if (!LiveMapService.noticeAllowed(this)) {
+            liveError(reply,id,"Allow TEC notifications so you can stop sharing from any screen.");
+            return;
+        }
+        try {
+            ContextCompat.startForegroundService(this,new Intent(this,LiveMapService.class).putExtra(LiveMapService.OWNER,owner));
+            liveReply(reply,id,new JSONObject().put("mode","starting"));
+        } catch (Exception ignored) { liveError(reply,id,"Open Live Map to start sharing."); }
+    }
+
+    private void installLiveMapBridge() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
+        try { getPackageManager().getServiceInfo(new ComponentName(this,LiveMapService.class),0); }
+        catch (PackageManager.NameNotFoundException disabled) { return; }
+        WebViewCompat.addWebMessageListener(web,"TecAndroidLiveMap",Collections.singleton("https://"+CLUB_HOST),
+            (view,message,origin,mainFrame,reply) -> {
+                if (!mainFrame || !MEMBER.equals(view.getUrl())) return;
+                int id=0;
+                try {
+                    JSONObject input=new JSONObject(message.getData());
+                    id=input.getInt("requestId");
+                    String owner=input.getString("memberId");
+                    if (!owner.matches("[A-Za-z0-9_-]{1,80}")) throw new JSONException("Invalid member");
+                    switch (input.getString("action")) {
+                        case "state":
+                            LiveMapService.stopForAccountChange(owner);
+                            liveReply(reply,id,LiveMapService.state(owner));
+                            break;
+                        case "stop":
+                            pendingLiveReply=null;
+                            pendingLiveOwner=null;
+                            LiveMapService.stopForAccountChange(null);
+                            liveReply(reply,id,new JSONObject().put("mode","off"));
+                            break;
+                        case "start":
+                            if (pendingLiveReply != null) { liveError(reply,id,"Complete the Android permissions prompt first."); break; }
+                            if ((checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                 || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
+                                 && LiveMapService.noticeAllowed(this)) {
+                                startLiveMap(reply,id,owner);
+                            } else {
+                                pendingLiveReply=reply;
+                                pendingLiveOwner=owner;
+                                pendingLiveRequest=id;
+                                String[] permissions=Build.VERSION.SDK_INT>=33
+                                    ? new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.POST_NOTIFICATIONS}
+                                    : new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION};
+                                livePermissions.launch(permissions);
+                            }
+                            break;
+                        default:
+                            liveError(reply,id,"Unknown Live Map action.");
+                    }
+                } catch (Exception ignored) { liveError(reply,id,"Live Map could not complete this action."); }
+            });
+    }
+
     private String installedVersion() {
         try {
             PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
@@ -105,7 +193,10 @@ public final class MemberPreviewActivity extends ComponentActivity {
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
+        web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()
+                + " TEC-CarClub/1.0 (+https://teccarclub.com)");
         installPushBridge();
+        installLiveMapBridge();
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 if (MEMBER.equals(url) && MEMBER.equals(view.getUrl()) && pendingEmailToken != null) {
@@ -125,6 +216,9 @@ public final class MemberPreviewActivity extends ComponentActivity {
                     // Let WebView handle HTTPS, request bodies and the club's HttpOnly session cookies.
                     if (!request.isForMainFrame() && (path.startsWith("/api/") || path.startsWith("/assets/"))) return null;
                 }
+                if (!request.isForMainFrame() && "GET".equals(request.getMethod())
+                        && "https".equals(uri.getScheme()) && "tile.openstreetmap.org".equals(uri.getAuthority())
+                        && path != null && path.matches("/[0-9]{1,2}/[0-9]+/[0-9]+\\.png")) return null;
                 if (local(uri) && "GET".equals(request.getMethod()) && path != null
                         && (path.equals("/api/perks") || path.matches("/api/media/[A-Za-z0-9_-]+"))) {
                     return publishedResource(path);
