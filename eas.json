@@ -33,6 +33,12 @@
         "TEC_MEMBER_PREVIEW": "1",
         "TEC_LIVE_MAP_ANDROID": "1"
       }
+    },
+    "live-map-play": {
+      "extends": "production",
+      "env": {
+        "TEC_LIVE_MAP_ANDROID": "1"
+      }
     }
   },
   "submit": {
