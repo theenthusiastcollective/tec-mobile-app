@@ -268,7 +268,7 @@ function moveChatBubble(x,y) {
   chatBubble.style.bottom='auto';
 }
 function placeChatBubble() {
-  if (!member || shell.hidden) return;
+  if (!member || shell.hidden || chatDrag) return;
   const b=chatBounds();
   const home = shell.querySelector('.tabbar [data-nav="home"]')?.getBoundingClientRect();
   const x = chatPosition ? (chatPosition.side==='left'?b.left:b.right)

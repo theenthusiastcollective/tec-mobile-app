@@ -110,6 +110,7 @@ function applyLiveState(update) {
 
 function liveMapPage() {
   return `<section class="page live-map-page"><h1 class="page-title">Live Map</h1>
+    <button class="action full" type="button" data-live-map="share">Go Live</button>
     <p class="live-map-intro">Go live to see nearby TEC members who are also sharing. Location history is never saved.</p>
     <div class="live-map" aria-label="Live street map">
       <div class="live-map-tiles"></div><div class="live-map-pins"></div>
@@ -122,7 +123,6 @@ function liveMapPage() {
     </div>
     <div class="live-member-detail" hidden></div>
     <p class="live-map-message" role="status"></p>
-    <button class="action full" type="button" data-live-map="share">Go Live</button>
   </section>`;
 }
 
