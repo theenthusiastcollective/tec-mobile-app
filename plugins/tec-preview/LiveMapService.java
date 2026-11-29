@@ -13,11 +13,13 @@ import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.webkit.CookieManager;
+import com.teccarclub.app.R;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -51,8 +53,13 @@ public final class LiveMapService extends Service {
     private boolean busy;
     private JSONArray nearby = new JSONArray();
     private String mode = "starting";
-    private final LocationListener listener = location -> {
-        if (fix == null || location.getElapsedRealtimeNanos() >= fix.getElapsedRealtimeNanos()) fix = location;
+    private final LocationListener listener = new LocationListener() {
+        @Override public void onLocationChanged(Location location) {
+            if (fix == null || location.getElapsedRealtimeNanos() >= fix.getElapsedRealtimeNanos()) fix = location;
+        }
+        @Override public void onProviderEnabled(String provider) {}
+        @Override public void onProviderDisabled(String provider) {}
+        @Override public void onStatusChanged(String provider,int status,Bundle extras) {}
     };
 
     static boolean noticeAllowed(MemberPreviewActivity activity) {
