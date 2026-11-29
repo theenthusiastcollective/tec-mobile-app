@@ -7,6 +7,8 @@ let liveStatusToken = 0;
 const livePending = new Map();
 let liveReading = false;
 let liveMapViewport;
+let liveMapExpanded = false;
+let pendingLiveStart = null;
 let liveOwner;
 let liveMessage = '';
 let mapPoint = {lat:26.82,lng:-80.12};
@@ -72,6 +74,8 @@ function clearLiveMap(owner) {
   liveOwner=null;
   liveAvailable=false;
   liveState={mode:'off'};
+  liveMapExpanded=false;
+  pendingLiveStart=null;
   liveMessage='';
   liveCentered=false;
   chosenPin=null;
@@ -109,12 +113,16 @@ function applyLiveState(update) {
 }
 
 function liveMapPage() {
-  return `<section class="page live-map-page"><h1 class="page-title">Live Map</h1>
+  return `<section class="page live-map-page${liveMapExpanded?' live-map-expanded':''}" aria-label="Live Map"><h1 class="page-title">Live Map</h1>
     <button class="action full" type="button" data-live-map="share">Go Live</button>
     <p class="live-map-intro">Go live to see nearby TEC members who are also sharing. Location history is never saved.</p>
+    <div class="live-map-expanded-status" role="status"><span></span><strong hidden></strong></div>
     <div class="live-map" aria-label="Live street map">
       <div class="live-map-tiles"></div><div class="live-map-pins"></div>
       <div class="live-map-tools" aria-label="Map controls">
+        <button type="button" class="live-map-size" data-live-map="toggle-size" aria-label="Expand map">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="live-map-expand-icon" d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/><path class="live-map-shrink-icon" d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/></svg>
+        </button>
         <button type="button" data-live-map="zoom-in" aria-label="Zoom in">+</button>
         <button type="button" data-live-map="zoom-out" aria-label="Zoom out">−</button>
         <button type="button" data-live-map="recenter">Recenter</button>
@@ -124,6 +132,19 @@ function liveMapPage() {
     <div class="live-member-detail" hidden></div>
     <p class="live-map-message" role="status"></p>
   </section>`;
+}
+
+function setLiveMapExpanded(expanded) {
+  liveMapExpanded=expanded;
+  $('.live-map-page')?.classList.toggle('live-map-expanded',expanded);
+  syncLiveMap();
+}
+
+function shrinkLiveMap() {
+  if(!liveMapExpanded||view!=='liveMap')return false;
+  setLiveMapExpanded(false);
+  $('[data-live-map="toggle-size"]')?.focus();
+  return true;
 }
 
 function mountLiveMap(viewport) {
@@ -226,15 +247,15 @@ function changeMapZoom(delta) {
 }
 
 function syncLiveMap() {
-  const phase=liveState.mode;
+  const phase=pendingLiveStart&&liveState.mode==='off'?'starting':liveState.mode;
   const active=phase!=='off';
-  const starting=phase==='countdown'||phase==='starting'||phase==='locating';
+  const countdown=phase==='countdown';
+  const starting=countdown||phase==='starting'||phase==='locating';
   const banner=$('#live-map-session');
   const note=phase==='countdown'?`Going live in ${liveState.seconds}s…`:
     phase==='starting'?'Starting Live Map…':phase==='locating'?'Waiting for your location…':
     phase==='reconnecting'?'Live Map is reconnecting…':phase==='live'?'Live location sharing is on.':'';
   if(banner){
-    const countdown=phase==='countdown';
     const timer=banner.querySelector('.live-session-countdown');
     banner.hidden=!active;
     banner.querySelector('.live-session-label').textContent=countdown?'Going live in':note;
@@ -245,16 +266,27 @@ function syncLiveMap() {
   }
   const share=$('[data-live-map="share"]');
   if(!share)return;
-  share.disabled=!liveAvailable;
+  share.disabled=!active&&!liveAvailable;
   share.textContent=starting?'Cancel':active?'Stop Sharing':'Go Live';
-  $('.live-map-message').textContent=liveMessage||note||(liveAvailable
+  const idleNote=liveAvailable
     ?'Your location stays private until the 30-second countdown ends.'
-    :'Live Map is unavailable while the live location service is offline.');
+    :'Live Map is unavailable while the live location service is offline.';
+  $('.live-map-message').textContent=liveMessage||note||idleNote;
+  const expandedStatus=$('.live-map-expanded-status');
+  const statusLabel=expandedStatus.querySelector('span');
+  const seconds=expandedStatus.querySelector('strong');
+  const statusText=liveMessage||(countdown?'Going live in':phase==='live'?'You’re Live':note)||idleNote;
+  const secondsText=countdown?`${liveState.seconds}s`:'';
+  if(statusLabel.textContent!==statusText)statusLabel.textContent=statusText;
+  seconds.hidden=!countdown;
+  if(seconds.textContent!==secondsText)seconds.textContent=secondsText;
+  $('[data-live-map="toggle-size"]').setAttribute('aria-label',liveMapExpanded?'Shrink map':'Expand map');
   drawLiveMap();
 }
 
 async function handleLiveMapClick(button) {
   const action=button.dataset.liveMap;
+  if(action==='toggle-size'){setLiveMapExpanded(!liveMapExpanded);return;}
   if(action==='zoom-in'){changeMapZoom(1);return;}
   if(action==='zoom-out'){changeMapZoom(-1);return;}
   if(action==='recenter'){
@@ -264,7 +296,7 @@ async function handleLiveMapClick(button) {
   }
   if(!member)return;
   const owner=member.id;
-  const stop=action==='stop'||liveState.mode!=='off';
+  const stop=action==='stop'||pendingLiveStart||liveState.mode!=='off';
   if(!stop&&!liveAvailable)return;
   if(!stop&&action!=='confirm'){
     sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Share your live location?</h2>
@@ -272,6 +304,8 @@ async function handleLiveMapClick(button) {
       <button type="button" class="action full" data-live-map="confirm">Go Live</button></div>`,true);
     return;
   }
+  const start=stop?null:{};
+  pendingLiveStart=start;
   button.disabled=true;
   try{
     liveMessage='';
@@ -279,11 +313,21 @@ async function handleLiveMapClick(button) {
     if(stop)response=await liveBridge('stop',owner);
     else {
       dialog.close();
+      setLiveMapExpanded(true);
+      $('[data-live-map="toggle-size"]')?.focus();
       response=await liveBridge('start',owner);
     }
-    if(member?.id===owner){liveStatusToken++;applyLiveState(response);}
+    if(member?.id===owner&&(!start||pendingLiveStart===start)){
+      pendingLiveStart=null;
+      liveStatusToken++;
+      applyLiveState(response);
+    }
   }catch(error){
-    if(member?.id===owner){liveMessage=error.message;syncLiveMap();}
+    if(member?.id===owner&&(!start||pendingLiveStart===start)){
+      pendingLiveStart=null;
+      liveMessage=error.message;
+      syncLiveMap();
+    }
   }finally{button.disabled=false;}
 }
 

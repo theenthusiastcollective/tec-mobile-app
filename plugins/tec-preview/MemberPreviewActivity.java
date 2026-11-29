@@ -253,6 +253,7 @@ public final class MemberPreviewActivity extends ComponentActivity {
             @Override public void handleOnBackPressed() {
                 web.evaluateJavascript("(function(){const dialog=document.querySelector('dialog[open]');"
                         + "if(dialog){dialog.close();return true;}"
+                        + "if(typeof shrinkLiveMap==='function' && shrinkLiveMap())return true;"
                         + "if((location.hash==='#app' || location.pathname==='/_tec-android/member.html') && typeof view!=='undefined' && view!=='home'){go('home');return true;}"
                         + "return false;})()", handled -> {
                     if ("true".equals(handled)) return;
