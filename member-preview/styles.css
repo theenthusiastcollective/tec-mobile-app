@@ -423,3 +423,6 @@ img.member-list-thumbnail {
 .live-member-pin{position:absolute;pointer-events:auto;transform:translate(-50%,-100%);max-width:132px;min-height:38px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid #c9ecd8;border-radius:14px 14px 14px 3px;background:#173c2c;padding:5px 8px;font-weight:700}
 .live-pin-self{background:#8c2230;border-color:#ffc1c4}
 .live-member-detail{margin-top:8px;color:#e2f5e9;font-size:.875rem}
+
+.tabbar .tab-live{color:#eafff1;background:linear-gradient(170deg,#237750,#13492f 57%,#0d3022);border:1px solid #6ab791;border-radius:8px;box-shadow:0 3px 7px #000c,inset 0 1px #bef8d530;font-weight:850;letter-spacing:.05em}
+.tabbar .tab-live[aria-current=page]{color:#fff;background:linear-gradient(170deg,#32875c,#18553b 60%,#123a29);border-color:#8adeb3}

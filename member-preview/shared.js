@@ -4,7 +4,15 @@ icons.cruise='<path d="m7 21 3-18m7 18L14 3m-2 15v-3m0-4V8"/>';
 icons.perks='<path d="M3 4h9l9 9-8 8-10-10z"/><circle cx="8" cy="8" r="1.2"/>';
 const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name]||''}</svg>`;
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function nav(){const labels={home:'Home',events:'Events',cruise:'Cruise',perks:'Perks',[isMemberApp?'members':'garage']:isMemberApp?'Members':'Garage',photos:'Photos'};$('.tabbar').innerHTML=Object.entries(labels).map(([id,label])=>`<button class="tab" data-nav="${id}" ${view===id?'aria-current="page"':''}>${icon(id)}<span>${label}</span></button>`).join('')}
+function nav(){
+  const liveMap=isMemberApp && !!window.TecAndroidLiveMap;
+  const labels={home:'Home',events:'Events',[liveMap?'liveMap':'cruise']:liveMap?'LIVE':'Cruise',
+    perks:'Perks',[isMemberApp?'members':'garage']:isMemberApp?'Members':'Garage',photos:'Photos'};
+  $('.tabbar').innerHTML=Object.entries(labels).map(([id,label])=>{
+    const live=id==='liveMap';
+    return `<button type="button" class="tab${live?' tab-live':''}" data-nav="${id}" ${view===id?'aria-current="page"':''}>${icon(live?'pin':id)}<span>${label}</span></button>`;
+  }).join('');
+}
 function toast(message){const node=$('#toast');node.textContent=message;node.classList.add('toast-show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>node.classList.remove('toast-show'),4500)}
 function eventTicket(e,compact=false,index=0){
   const poster=!e.thumbnail ? '' : `<button class="ticket-flyer" data-flyer="${esc(e.id)}" aria-label="View flyer: ${esc(e.title)}"><img src="${esc(e.thumbnail)}" alt="${esc(e.title)} — official event flyer" ${compact&&index===0?'fetchpriority="high"':'loading="lazy"'}></button>`;
