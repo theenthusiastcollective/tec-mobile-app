@@ -34,6 +34,34 @@ function activeDirectPanel() {
   return dialog.open ? dialog.querySelector('.direct-chat-panel') : null;
 }
 
+function directRecipientPicker() {
+  return `<label class="dm-recipient-picker">
+    Choose Recipient
+    <select data-dm-recipient disabled><option value="">Loading members…</option></select>
+    <span class="dm-recipient-status" role="status"></span>
+  </label>`;
+}
+
+async function loadDirectRecipients(panel) {
+  const {owner,peerId} = panel.directState;
+  const select = panel.querySelector('[data-dm-recipient]');
+  const placeholder = select.options[0];
+  const status = panel.querySelector('.dm-recipient-status');
+  try {
+    const {recipients} = await request('/api/direct-messages?recipients=1');
+    if (panel !== activeDirectPanel() || owner !== member?.id) return;
+    placeholder.textContent = recipients.length ? 'Select a member' : 'No members available';
+    placeholder.disabled = true;
+    for (const {id,name} of recipients) select.add(new Option(name,id));
+    select.value = recipients.some(recipient => recipient.id === peerId) ? peerId : '';
+    select.disabled = !recipients.length;
+  } catch {
+    if (panel !== activeDirectPanel() || owner !== member?.id) return;
+    placeholder.textContent = 'Members unavailable';
+    status.textContent = 'Reopen Direct Messages to try again.';
+  }
+}
+
 async function refreshDirectUnread() {
   if (!member || document.hidden) return;
   const owner = member.id, requestId = ++directUnreadRequest;
@@ -49,21 +77,24 @@ function openDirectInbox() {
   modalRequest++;
   sheet(`<div class="form-sheet chat-sheet direct-chat-panel">${closeButton()}
     <h2 id="sheet-title">TEC member chat</h2>${chatTabs(true)}
+    ${directRecipientPicker()}
     ${window.TecAndroidPush ? '<div class="dm-push-controls"></div>' : ''}
     <p class="chat-status" role="status">Loading conversations…</p>
     <ul class="dm-inbox"></ul>
   </div>`,true);
   const panel = activeDirectPanel();
   panel.directState = {owner:member.id};
+  void loadDirectRecipients(panel);
   void refreshDirectPushControl(panel);
   void refreshDirectPanel();
 }
 
-function openDirectThread(peerId) {
+function openDirectThread(peerId,drafts=new Map()) {
   if (!member || typeof peerId !== 'string' || peerId === member.id || !/^[\w-]{1,90}$/.test(peerId)) return;
   modalRequest++;
   sheet(`<div class="form-sheet chat-sheet direct-chat-panel">${closeButton()}
     <h2 id="sheet-title">Direct Messages</h2>${chatTabs(true)}
+    ${directRecipientPicker()}
     <div class="dm-thread-tools">
       <button type="button" class="action secondary" data-action="direct-inbox">Back to inbox</button>
       <button type="button" class="action secondary" data-action="direct-block" hidden>Block</button>
@@ -78,9 +109,33 @@ function openDirectThread(peerId) {
     </form>
   </div>`,true);
   const panel = activeDirectPanel();
-  panel.directState = {owner:member.id,peerId,messages:new Map(),readThrough:0,loaded:false};
+  panel.directState = {owner:member.id,peerId,drafts,messages:new Map(),readThrough:0,loaded:false};
+  const form = panel.querySelector('form');
+  const draft = drafts.get(peerId);
+  if (draft) {
+    form.elements.message.value = draft.text;
+    form.pendingMessage = draft.pendingMessage;
+    drafts.delete(peerId);
+  }
+  void loadDirectRecipients(panel);
   void refreshDirectPanel();
 }
+
+document.addEventListener('change',event => {
+  const select = event.target;
+  const panel = activeDirectPanel();
+  const state = panel?.directState;
+  if (!state || state.owner !== member?.id || select !== panel.querySelector('[data-dm-recipient]')) return;
+  if (!select.value || select.value === state.peerId) return;
+  const form = panel.querySelector('form');
+  if (form?.dataset.saving) {
+    select.value = state.peerId;
+    return;
+  }
+  const text = form?.elements.message.value;
+  if (text) state.drafts.set(state.peerId,{text,pendingMessage:form.pendingMessage});
+  openDirectThread(select.value,state.drafts);
+});
 
 const directPath = peerId => '/api/direct-messages/' + encodeURIComponent(peerId);
 
@@ -100,7 +155,7 @@ async function refreshDirectPanel({older=false}={}) {
         ${item.unread ? `<span class="dm-count" aria-label="${item.unread} unread">${item.unread > 99 ? '99+' : item.unread}</span>` : ''}
       </button></li>`).join('');
       if (list.innerHTML !== html) list.innerHTML = html;
-      status.textContent = conversations.length ? '' : 'No private messages yet. Tap a chat bubble on the Members page to start.';
+      status.textContent = conversations.length ? '' : 'No private messages yet.';
       return;
     }
     const before = older ? Math.min(...state.messages.keys()) : 0;

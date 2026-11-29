@@ -354,6 +354,9 @@ dialog[open] {
 .chat-tabs [aria-pressed=true]{border-color:#e57b7b;background:#4b2222}
 .dm-tab-unread,.dm-count{display:inline-grid;place-items:center;min-width:1.5em;padding:2px 5px;border-radius:99px;background:#a52830;color:#fff;font-size:11px}
 .dm-tab-unread{margin-left:4px}
+.form-sheet .dm-recipient-picker{display:grid;gap:5px;margin:0 0 12px;color:var(--text)}
+.dm-recipient-picker select{width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid #454a53;border-radius:6px;background:var(--panel);color:var(--text);font-size:14px}
+.dm-recipient-status:empty{display:none}
 .dm-inbox{display:grid;gap:6px;max-height:48dvh;overflow-y:auto;list-style:none;margin:12px 0 0;padding:0}
 .dm-conversation{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;padding:10px;border-radius:7px;border:1px solid #ffffff24;background:#252932;text-align:left}
 .dm-conversation-copy{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
