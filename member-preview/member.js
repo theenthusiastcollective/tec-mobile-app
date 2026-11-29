@@ -13,7 +13,7 @@ let announcementOpening = 0;
 let pendingAnnouncement;
 let pushSequence = 0;
 let pushOperation = Promise.resolve();
-let lastPushSync = 0;
+const lastPushSync = new Map();
 const pushReplies = new Map();
 const bell = $('[data-action="updates"]');
 const myGarageShortcut = document.createElement('button');
@@ -30,7 +30,7 @@ if (window.TecAndroidPush) window.TecAndroidPush.onmessage = ({data}) => {
   if (reply) reply(answer);
 };
 
-function pushDevice(action, memberId) {
+function pushDevice(action, memberId, channel = 'announcements') {
   const requestId = ++pushSequence;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -44,7 +44,7 @@ function pushDevice(action, memberId) {
       else resolve(answer);
     });
     try {
-      window.TecAndroidPush.postMessage(JSON.stringify({action,memberId,requestId}));
+      window.TecAndroidPush.postMessage(JSON.stringify({action,memberId,requestId,channel}));
     } catch (error) {
       clearTimeout(timer);
       pushReplies.delete(requestId);
@@ -60,32 +60,36 @@ function queuePushUpdate(update) {
 }
 
 function syncPush(memberId) {
-  if (!window.TecAndroidPush || Date.now() - lastPushSync < 3600000) return;
-  void queuePushUpdate(async () => {
-    if (member?.id !== memberId || Date.now() - lastPushSync < 3600000) return;
-    const {enabled,allowed} = await pushDevice('state',memberId);
-    if (!enabled || !allowed) return;
-    const {installationId,token} = await pushDevice('sync',memberId);
-    if (member?.id !== memberId) return;
-    await request('/api/android/push-device','PUT',{installationId,token});
-    lastPushSync = Date.now();
-  }).catch(() => undefined);
+  if (!window.TecAndroidPush) return;
+  for (const channel of ['announcements',directPushChannel]) {
+    const needsSync = () => Date.now() - (lastPushSync.get(channel) || 0) >= 3600000;
+    if (!needsSync()) continue;
+    void queuePushUpdate(async () => {
+      if (member?.id !== memberId || !needsSync()) return;
+      const {enabled,allowed} = await pushDevice('state',memberId,channel);
+      if (!enabled || !allowed) return;
+      const {installationId,token} = await pushDevice('sync',memberId,channel);
+      if (member?.id !== memberId) return;
+      await request('/api/android/push-device','PUT',{installationId,token,channel});
+      lastPushSync.set(channel,Date.now());
+    }).catch(() => undefined);
+  }
 }
 
-async function changePush(enable, memberId) {
+async function changePush(enable, memberId, channel = 'announcements') {
   await queuePushUpdate(async () => {
     if (member?.id !== memberId) return;
     if (enable) {
-      const {installationId,token} = await pushDevice('enable',memberId);
+      const {installationId,token} = await pushDevice('enable',memberId,channel);
       if (member?.id !== memberId) return;
-      await request('/api/android/push-device','PUT',{installationId,token});
+      await request('/api/android/push-device','PUT',{installationId,token,channel});
       if (member?.id !== memberId) return;
-      await pushDevice('activate',memberId);
-      lastPushSync = Date.now();
+      await pushDevice('activate',memberId,channel);
+      lastPushSync.set(channel,Date.now());
     } else {
-      const {installationId} = await pushDevice('clear',memberId);
-      await request('/api/android/push-device','DELETE',{installationId});
-      lastPushSync = 0;
+      const {installationId} = await pushDevice('clear',memberId,channel);
+      await request('/api/android/push-device','DELETE',{installationId,channel});
+      lastPushSync.delete(channel);
     }
   });
 }
@@ -280,20 +284,26 @@ chatBubble.addEventListener('pointercancel',finishChatDrag);
 chatBubble.addEventListener('click',event=>{
   if (chatDragged && event.detail!==0){chatDragged=false;return;}
   if(!member)return;
-  sheet(`<div class="form-sheet chat-sheet">${closeButton()}<h2 id="sheet-title">TEC member chat</h2>
+  if (directUnread) openDirectInbox();
+  else openGroupChat();
+});
+function openGroupChat() {
+  if (!member) return;
+  modalRequest++;
+  sheet(`<div class="form-sheet chat-sheet group-chat-panel">${closeButton()}<h2 id="sheet-title">TEC member chat</h2>${chatTabs(false)}
     <div class="chat-thread" role="log" aria-label="Chat messages"></div>
     <p class="chat-status" role="status">Loading messages…</p>
     <form class="chat-composer" data-form="chat-message">
     <textarea aria-label="Message" placeholder="Write a message…" name="message" maxlength="1000" rows="1" required disabled></textarea>
     <button class="action" disabled>Send</button>${errorLine}</form></div>`,true);
   void refreshChat();
-});
+}
 function chatRead(key) {
   try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; }
 }
 function chatUnread(show) {
-  chatBubble.querySelector('.chat-unread').hidden=!show;
-  chatBubble.setAttribute('aria-label',show?'TEC member chat, unread messages':'TEC member chat');
+  groupUnread = show;
+  updateChatIndicator();
 }
 async function refreshChat() {
   if (!member || document.hidden) return;
@@ -301,7 +311,7 @@ async function refreshChat() {
   try {
     const {messages,paused}=await request('/api/chat');
     if (requestId!==chatRequest || member?.id!==owner) return;
-    const panel=dialog.open && dialog.querySelector('.chat-sheet');
+    const panel=dialog.open && dialog.querySelector('.group-chat-panel');
     const key='tec-chat-read:'+owner, lastRead=chatRead(key);
     if(!panel){
       chatUnread(messages.some(message=>message.id>lastRead && message.memberId!==owner));
@@ -331,22 +341,24 @@ async function refreshChat() {
       chatUnread(false);
     }else chatUnread(messages.some(message=>message.id>lastRead && message.memberId!==owner));
   }catch(error){
-    const status=dialog.open && dialog.querySelector('.chat-status');
+    const status=dialog.open && dialog.querySelector('.group-chat-panel .chat-status');
     if(requestId===chatRequest && member?.id===owner && status)status.textContent=error.message;
   }
 }
 setInterval(()=>{
   if(!member || document.hidden)return;
-  if(!dialog.open || dialog.querySelector('.chat-sheet'))void refreshChat();
+  if(!dialog.open || dialog.querySelector('.group-chat-panel'))void refreshChat();
+  void refreshDirectUnread();
+  void refreshDirectPanel();
 },5000);
 
 function resetSession(message='') {
   revision++; modalRequest++; member=null; vehicles=[]; events=[]; photos=[]; memberGarages=[]; rsvps={};
   previousEvents=[]; galleryEventId=''; eventPhotos=[]; galleryStatus=''; galleryRequest++;
-  lastPushSync = 0;
+  lastPushSync.clear();
   dataError=''; loading=false; view='home'; filter='all'; publishedPerks=[];
   announcementRequest++; setBellUnread(false);
-  chatRequest++; chatUnread(false);
+  chatRequest++; directUnreadRequest++; directUnread=0; chatUnread(false);
   dialog.close(); $('#sheet-content').replaceChildren(); $('#app-main').replaceChildren();
   shell.hidden=true; splash.hidden=false;
   showLogin(message);
@@ -454,7 +466,8 @@ async function startMember() {
   }
   dialog.close(); setMember(profile); placeChatBubble(); void refreshChat();
   syncPush(member.id);
-  if (pendingAnnouncement) void showPushAnnouncement();
+  void refreshDirectUnread();
+  if (!consumeDirectPush() && pendingAnnouncement) void showPushAnnouncement();
   else void refreshAnnouncements();
   await refresh();
 }
@@ -503,10 +516,10 @@ function garagePage() {
     </section>`;
 }
 function membersPage() {
-  const rows = memberGarages.map(garage => `<li><button type="button" class="member-list-row" data-member-garage="${esc(garage.id)}">
+  const rows = memberGarages.map(garage => `<li class="member-list-row"><button type="button" class="member-list-profile" data-member-garage="${esc(garage.id)}">
     ${garage.image ? `<img class="member-list-thumbnail" src="${esc(garage.image)}" alt="" loading="lazy">` : '<span class="member-list-thumbnail build-placeholder">No Pictures Yet</span>'}
     <span class="member-list-copy"><strong>${esc(garage.owner)}</strong><small>${esc(garage.title)}</small></span>
-  </button></li>`).join('');
+  </button>${directMessageButton(garage.id,garage.owner)}</li>`).join('');
   return `<section class="page"><h1 class="page-title">Members</h1>${rows ? `<ul class="member-list">${rows}</ul>` : '<p class="empty-state">No member garages yet.</p>'}</section>`;
 }
 function galleryEventOptions(defaultLabel) {
@@ -628,7 +641,7 @@ function showMemberGarage(id) {
     </article>`).join('');
   sheet(`<div class="media-dialog-tools">${closeButton()}</div>
     <div class="sheet-body member-garage-body">
-      <h2 id="sheet-title">${esc(garage.owner)}’s Garage</h2>${cards}
+      <div class="member-garage-title"><h2 id="sheet-title">${esc(garage.owner)}’s Garage</h2>${directMessageButton(garage.id,garage.owner)}</div>${cards}
     </div>`, true);
 }
 function vehicleDetails(v) {
@@ -720,6 +733,7 @@ async function submitForm(form) {
     await request('/api/auth/recovery-code','POST',{email:data.get('email'),code:data.get('code')});
     form.reset();await startMember();return;
   }
+  if(kind==='direct-message')return sendDirectMessage(form,String(data.get('message')));
   if(kind==='chat-message'){
     await request('/api/chat','POST',{message:data.get('message')});
     form.reset();await refreshChat();return;
@@ -761,7 +775,9 @@ async function submitForm(form) {
     form.reset();await startMember();toast('Your new password is saved.');return;
   }
   if(kind==='logout'){
-    if (member && window.TecAndroidPush) await changePush(false,member.id).catch(() => undefined);
+    if (member && window.TecAndroidPush) {
+      await Promise.allSettled(['announcements',directPushChannel].map(channel=>changePush(false,member.id,channel)));
+    }
     await request('/api/auth/signout','POST',{});resetSession();return;
   }
   if(!member)return;
@@ -821,7 +837,7 @@ document.addEventListener('submit',async event=>{
   form.dataset.saving='1';const submit=form.querySelector('button');submit.disabled=true;
   try{await submitForm(form);}
   catch(error){form.querySelector('.form-error').textContent=error.message;}
-  finally{delete form.dataset.saving;submit.disabled=form.dataset.form==='chat-message' && form.elements.message.disabled;}
+  finally{delete form.dataset.saving;submit.disabled=['chat-message','direct-message'].includes(form.dataset.form) && form.elements.message.disabled;}
 });
 document.addEventListener('click',async event=>{
   const button=event.target.closest('button,a');
@@ -842,6 +858,7 @@ document.addEventListener('click',async event=>{
     sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Reset password</h2><form data-form="recover"><label>TEC account email<input type="email" name="email" required></label>${errorLine}<button class="action full">Send verification code</button></form>${recoveryEmail() ? '<button class="small-link" data-action="have-code">I have a verification code</button>' : ''}</div>`);return;
   }
   if(!member)return;
+  if(handleDirectChatClick(button))return;
   if(d.nav)go(d.nav);
   else if(d.filter){filter=d.filter;render();}
   else if(d.event)await showEvent(d.event);
@@ -900,6 +917,8 @@ document.addEventListener('change',event=>{
 document.addEventListener('visibilitychange',()=>{
   if (document.hidden || !member) return;
   syncPush(member.id);
+  void refreshDirectUnread();
+  void refreshDirectPanel();
   if (dialog.open) return;
   void refreshAnnouncements();
   void refreshChat();

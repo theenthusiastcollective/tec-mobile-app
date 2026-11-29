@@ -55,8 +55,9 @@ public final class MemberPreviewActivity extends ComponentActivity {
     private static final String MEMBER = "https://" + CLUB_HOST + MEMBER_ROOT + "member.html";
     private WebView web;
     private String pendingEmailToken;
-    private String pendingAnnouncementId;
-    private String pendingAnnouncementMember;
+    private String pendingPushTarget;
+    private String pendingPushMember;
+    private boolean pendingDirectPush;
     private JavaScriptReplyProxy pendingPermissionReply;
     private int pendingPermissionRequest;
     private ValueCallback<Uri[]> pendingPhotos;
@@ -112,7 +113,7 @@ public final class MemberPreviewActivity extends ComponentActivity {
                     pendingEmailToken = null;
                     view.evaluateJavascript("window.tecReceiveEmailLink(" + org.json.JSONObject.quote(token) + ")", null);
                 }
-                if (MEMBER.equals(url) && MEMBER.equals(view.getUrl())) deliverAnnouncement();
+                if (MEMBER.equals(url) && MEMBER.equals(view.getUrl())) deliverPush();
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -165,38 +166,42 @@ public final class MemberPreviewActivity extends ComponentActivity {
                 });
             }
         });
-        if (!openAnnouncement(getIntent(), false) && !openEmailLink(getIntent())
+        if (!openPush(getIntent(), false) && !openEmailLink(getIntent())
                 && (saved == null || web.restoreState(saved) == null)) web.loadUrl(HOME);
     }
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (!openAnnouncement(intent, true)) openEmailLink(intent);
+        if (!openPush(intent, true)) openEmailLink(intent);
     }
 
-    private boolean openAnnouncement(Intent intent, boolean existingWebView) {
-        if (intent == null || !AnnouncementMessagingService.ACTION.equals(intent.getAction())) return false;
+    private boolean openPush(Intent intent, boolean existingWebView) {
+        if (intent == null) return false;
+        boolean direct = AnnouncementMessagingService.DIRECT_ACTION.equals(intent.getAction());
+        if (!direct && !AnnouncementMessagingService.ACTION.equals(intent.getAction())) return false;
         String id = intent.getStringExtra(AnnouncementMessagingService.ID);
         String memberId = intent.getStringExtra(AnnouncementMessagingService.MEMBER);
-        if (!AnnouncementMessagingService.validAnnouncement(id)
-                || !AnnouncementMessagingService.optedIn(this, memberId)) return false;
-        pendingAnnouncementId = id;
-        pendingAnnouncementMember = memberId;
+        if ((direct ? !AnnouncementMessagingService.validPeer(id) : !AnnouncementMessagingService.validAnnouncement(id))
+                || !AnnouncementMessagingService.optedIn(this, memberId, direct)) return false;
+        pendingDirectPush = direct;
+        pendingPushTarget = id;
+        pendingPushMember = memberId;
         setIntent(new Intent(this, MemberPreviewActivity.class));
-        if (existingWebView && MEMBER.equals(web.getUrl())) deliverAnnouncement();
+        if (existingWebView && MEMBER.equals(web.getUrl())) deliverPush();
         else web.loadUrl(MEMBER);
         return true;
     }
 
-    private void deliverAnnouncement() {
-        if (pendingAnnouncementId == null) return;
-        String script = "typeof window.tecOpenAnnouncement === 'function' && (window.tecOpenAnnouncement("
-                + JSONObject.quote(pendingAnnouncementId) + "," + JSONObject.quote(pendingAnnouncementMember) + "), true)";
-        String delivered = pendingAnnouncementId;
+    private void deliverPush() {
+        if (pendingPushTarget == null) return;
+        String callback = pendingDirectPush ? "window.tecOpenDirectMessage" : "window.tecOpenAnnouncement";
+        String script = "typeof " + callback + " === 'function' && (" + callback + "("
+                + JSONObject.quote(pendingPushTarget) + "," + JSONObject.quote(pendingPushMember) + "), true)";
+        String delivered = pendingPushTarget;
         web.evaluateJavascript(script, result -> {
-            if ("true".equals(result) && delivered.equals(pendingAnnouncementId)) {
-                pendingAnnouncementId = null;
-                pendingAnnouncementMember = null;
+            if ("true".equals(result) && delivered.equals(pendingPushTarget)) {
+                pendingPushTarget = null;
+                pendingPushMember = null;
             }
         });
     }
@@ -213,16 +218,17 @@ public final class MemberPreviewActivity extends ComponentActivity {
                     requestId = request.getInt("requestId");
                     String memberId = request.getString("memberId");
                     if (!memberId.matches("[A-Za-z0-9_-]{1,80}")) throw new JSONException("Invalid member");
+                    boolean direct = "direct-messages".equals(request.optString("channel"));
                     switch (request.getString("action")) {
                         case "state":
                             AnnouncementMessagingService.verifyMember(this, memberId);
                             reply.postMessage(new JSONObject().put("requestId", requestId).put("installationId", pushInstallationId())
-                                    .put("enabled", AnnouncementMessagingService.optedIn(this, memberId))
-                                    .put("allowed", AnnouncementMessagingService.allowed(this)).toString());
+                                    .put("enabled", AnnouncementMessagingService.optedIn(this, memberId, direct))
+                                    .put("allowed", AnnouncementMessagingService.allowed(this, direct)).toString());
                             break;
                         case "enable":
-                            AnnouncementMessagingService.createChannel(this);
-                            if (AnnouncementMessagingService.allowed(this)) replyWithPushToken(reply, requestId);
+                            AnnouncementMessagingService.createChannel(this, direct);
+                            if (AnnouncementMessagingService.allowed(this, direct)) replyWithPushToken(reply, requestId);
                             else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                                     && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                                     && pendingPermissionReply == null) {
@@ -232,18 +238,18 @@ public final class MemberPreviewActivity extends ComponentActivity {
                             } else replyToPush(reply, requestId, "error", "Allow TEC notifications in Android Settings, then try again.");
                             break;
                         case "sync":
-                            if (AnnouncementMessagingService.optedIn(this, memberId)
-                                    && AnnouncementMessagingService.allowed(this)) replyWithPushToken(reply, requestId);
+                            if (AnnouncementMessagingService.optedIn(this, memberId, direct)
+                                    && AnnouncementMessagingService.allowed(this, direct)) replyWithPushToken(reply, requestId);
                             else replyToPush(reply, requestId, "error", "Android push is disabled.");
                             break;
                         case "activate":
                         case "clear":
                             boolean enabled = "activate".equals(request.getString("action"));
-                            if (enabled && !AnnouncementMessagingService.allowed(this)) {
+                            if (enabled && !AnnouncementMessagingService.allowed(this, direct)) {
                                 replyToPush(reply, requestId, "error", "Android notification permission changed.");
                                 break;
                             }
-                            AnnouncementMessagingService.setOptIn(this, memberId, enabled);
+                            AnnouncementMessagingService.setOptIn(this, memberId, enabled, direct);
                             replyToPush(reply, requestId, "installationId", pushInstallationId());
                             break;
                         case "signedOut":

@@ -272,8 +272,9 @@ dialog[open] {
 .build-caption{width:100%;flex:1}
 .member-garage-body .vehicle-card{margin-top:16px}
 
-.chat-bubble{position:fixed;left:9px;bottom:80px;z-index:6;width:48px;height:48px;padding:0;display:grid;place-items:center;border:1px solid #ef777788;border-radius:10px;background:linear-gradient(170deg,#a2252c,#71111b 55%,#390a10);color:#fff;box-shadow:0 2px 6px #0009;touch-action:none}
-.chat-bubble svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.chat-bubble{position:fixed;left:9px;bottom:80px;z-index:6;touch-action:none}
+.chat-bubble,.member-message-button{width:48px;height:48px;padding:0;display:grid;place-items:center;border:1px solid #ef777788;border-radius:10px;background:linear-gradient(170deg,#a2252c,#71111b 55%,#390a10);color:#fff;box-shadow:0 2px 6px #0009}
+.chat-bubble svg,.member-message-button svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .chat-bubble:has(.chat-unread:not([hidden])){border-color:#70f8a2;background:linear-gradient(170deg,#198648,#106137 55%,#073722);box-shadow:0 0 0 2px #36e77966,0 2px 6px #0009}
 .form-sheet.chat-sheet{padding:16px}
 .chat-sheet h2{margin:4px 64px 14px 0;font-size:clamp(.75rem,3.2vw,.9rem)}
@@ -342,7 +343,25 @@ dialog[open] {
 .member-list-row{width:100%;display:flex;align-items:center;gap:12px;padding:8px;text-align:left;border:1px solid #8b3b3b66;border-radius:10px;background:linear-gradient(125deg,#24191d,#14181e 73%)}
 .member-list-thumbnail{display:block;flex:0 0 68px;width:68px;height:48px;object-fit:cover;border:1px solid var(--line);border-radius:6px}
 .member-list-thumbnail.build-placeholder{display:grid;place-items:center;text-align:center;padding:2px;font-size:9px}
+.member-list-profile{display:flex;align-items:center;gap:12px;flex:1;min-width:0;text-align:left;padding:0;background:none}
 .member-list-copy{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.member-message-button{flex:0 0 44px;width:44px;height:44px;margin-left:auto}
+.member-message-button svg{width:27px;height:27px}
+.member-garage-title{display:flex;align-items:center;gap:10px}
+.member-garage-title h2{flex:1;min-width:0;overflow-wrap:anywhere}
+.chat-tabs{display:flex;gap:7px;margin:0 0 12px}
+.chat-tabs .action{flex:1;min-width:0;padding:8px 7px}
+.chat-tabs [aria-pressed=true]{border-color:#e57b7b;background:#4b2222}
+.dm-tab-unread,.dm-count{display:inline-grid;place-items:center;min-width:1.5em;padding:2px 5px;border-radius:99px;background:#a52830;color:#fff;font-size:11px}
+.dm-tab-unread{margin-left:4px}
+.dm-inbox{display:grid;gap:6px;max-height:48dvh;overflow-y:auto;list-style:none;margin:12px 0 0;padding:0}
+.dm-conversation{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;padding:10px;border-radius:7px;border:1px solid #ffffff24;background:#252932;text-align:left}
+.dm-conversation-copy{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.dm-conversation-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ccc}
+.dm-thread-tools{display:flex;justify-content:space-between;gap:8px}
+.dm-thread-tools .action,.dm-older,.dm-push-controls .action{padding:6px 10px;min-height:36px}
+.dm-peer{margin:10px 0;font-size:1rem;overflow-wrap:anywhere}
+.dm-older{margin-bottom:8px}
 .member-list-copy small{color:var(--muted);line-height:1.3}
 
 .member-list-row {
