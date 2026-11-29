@@ -3,6 +3,7 @@ package com.teccarclub.preview;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.app.Notification;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -10,8 +11,10 @@ import android.net.Uri;
 import android.os.Build;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
+import com.teccarclub.app.R;
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
+import java.util.Map;
 
 public final class AnnouncementMessagingService extends FirebaseMessagingService {
     static final String CHANNEL = "tec-announcements";
@@ -19,6 +22,8 @@ public final class AnnouncementMessagingService extends FirebaseMessagingService
     static final String MEMBER = "announcementMember";
     static final String ID = "announcementId";
     private static final String OWNER = "member";
+    private static final String GENERIC_TITLE = "New TEC announcement";
+    private static final String GENERIC_BODY = "Tap to read the organizer’s update.";
 
     static SharedPreferences settings(Context context) {
         return context.getSharedPreferences("tec-android-push", Context.MODE_PRIVATE);
@@ -66,8 +71,9 @@ public final class AnnouncementMessagingService extends FirebaseMessagingService
     }
 
     @Override public void onMessageReceived(RemoteMessage message) {
-        String announcementId = message.getData().get(ID);
-        String memberId = message.getData().get("memberId");
+        Map<String, String> data = message.getData();
+        String announcementId = data.get(ID);
+        String memberId = data.get("memberId");
         if (!validAnnouncement(announcementId) || !optedIn(this, memberId)) return;
         createChannel(this);
         if (!allowed(this)) return;
@@ -78,14 +84,25 @@ public final class AnnouncementMessagingService extends FirebaseMessagingService
                 .putExtra(MEMBER, memberId)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent tap = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        String title = data.get("title");
+        String body = data.get("body");
+        Notification publicVersion = new NotificationCompat.Builder(this, CHANNEL)
+                .setSmallIcon(R.drawable.ic_tec_announcement)
+                .setContentTitle(GENERIC_TITLE)
+                .setContentText(GENERIC_BODY)
+                .build();
         NotificationCompat.Builder notification = new NotificationCompat.Builder(this, CHANNEL)
-                .setSmallIcon(android.R.drawable.stat_notify_more)
-                .setContentTitle("New TEC announcement")
-                .setContentText("Tap to read the organizer’s update.")
+                .setSmallIcon(R.drawable.ic_tec_announcement)
+                .setContentTitle(title == null || title.isEmpty() ? GENERIC_TITLE : title)
+                .setContentText(body == null || body.isEmpty() ? GENERIC_BODY : body)
                 .setContentIntent(tap)
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(true)
-                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE);
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(publicVersion);
+        if (body != null && !body.isEmpty()) {
+            notification.setStyle(new NotificationCompat.BigTextStyle().bigText(body));
+        }
         synchronized (AnnouncementMessagingService.class) {
             if (!optedIn(this, memberId)) return;
             try {

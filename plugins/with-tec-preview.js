@@ -63,11 +63,15 @@ module.exports = function withTecPreview(config) {
     const main = path.join(mod.modRequest.platformProjectRoot, 'app', 'src', 'main');
     const codeDir = path.join(main, 'java', 'com', 'teccarclub', 'preview');
     const assets = path.join(main, 'assets', 'member-preview');
+    const drawables = path.join(main, 'res', 'drawable');
     await fs.mkdir(codeDir, { recursive: true });
     await fs.copyFile(path.join(__dirname, 'tec-preview', 'MemberPreviewActivity.java'),
       path.join(codeDir, 'MemberPreviewActivity.java'));
     await fs.copyFile(path.join(__dirname, 'tec-preview', 'AnnouncementMessagingService.java'),
       path.join(codeDir, 'AnnouncementMessagingService.java'));
+    await fs.mkdir(drawables, { recursive: true });
+    await fs.copyFile(path.join(__dirname, 'tec-preview', 'res', 'drawable', 'ic_tec_announcement.xml'),
+      path.join(drawables, 'ic_tec_announcement.xml'));
     await fs.rm(assets, { recursive: true, force: true });
     await fs.cp(path.join(root, 'member-preview'), assets, { recursive: true });
     const shell = await fs.readFile(path.join(assets, 'index.html'), 'utf8');
