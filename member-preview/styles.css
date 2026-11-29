@@ -380,6 +380,8 @@ img.member-list-thumbnail {
 }
 
 .vehicle-edit-action{min-height:38px;margin-top:12px;padding:8px 13px}
+.primary-vehicle-choice{display:flex;align-items:center;gap:8px;width:fit-content;min-height:44px;margin-top:4px;color:var(--text);font-size:14px}
+.primary-vehicle-choice input{width:16px;height:16px;margin:0;accent-color:#c52c35}
 
 .garage-photo-rail {
   display: grid;

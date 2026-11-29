@@ -4,6 +4,7 @@ const statusLabels = {going:'Going', interested:'Interested', declined:'Can’t 
 const previewLabel = () => '';
 const firstName = () => member.name.trim().split(/\s+/)[0];
 let member = null, vehicles = [], memberGarages = [], events = [], photos = [];
+let primaryVehicleSave;
 let rsvps = {}, view = 'home', filter = 'all', toastTimer, revision = 0, modalRequest = 0;
 let previousEvents = [], galleryEventId = '', eventPhotos = [], galleryStatus = '', galleryRequest = 0;
 let dataError = '', loading = false;
@@ -193,6 +194,11 @@ const selected = (a,b) => a === b ? ' selected' : '';
 function asVehicle(row, owner, personal) {
   return {...row, owner, personal, title:[row.year,row.make,row.model].filter(Boolean).join(' '), image:clubImage(row.imageUrl)};
 }
+function memberGarageRecord(id, garageVehicles) {
+  const cover = garageVehicles.find(vehicle => vehicle.primary)
+    || garageVehicles.find(vehicle => vehicle.image) || garageVehicles[0];
+  return {...cover, id, vehicles:garageVehicles};
+}
 function asEvent(row) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date)) return null;
   const date = new Date(row.date + 'T12:00:00Z');
@@ -353,7 +359,7 @@ setInterval(()=>{
 },5000);
 
 function resetSession(message='') {
-  revision++; modalRequest++; member=null; vehicles=[]; events=[]; photos=[]; memberGarages=[]; rsvps={};
+  revision++; modalRequest++; member=null; vehicles=[]; events=[]; photos=[]; memberGarages=[]; rsvps={}; primaryVehicleSave=null;
   previousEvents=[]; galleryEventId=''; eventPhotos=[]; galleryStatus=''; galleryRequest++;
   lastPushSync.clear();
   dataError=''; loading=false; view='home'; filter='all'; publishedPerks=[];
@@ -491,11 +497,8 @@ async function refresh() {
     events = activeEvents.filter(e => !hasEnded(e)).sort((a,b) => Date.parse(a.start)-Date.parse(b.start));
     previousEvents = activeEvents.filter(hasEnded).sort((a,b) => b.isoDate.localeCompare(a.isoDate));
     rsvps=Object.fromEntries(events.filter(e=>e.myRsvp).map(e=>[e.id,statusLabels[e.myRsvp.status]]));
-    memberGarages = garages.members.filter(owner => owner.vehicles.length).map(owner => {
-      const garageVehicles = owner.vehicles.map(row => asVehicle(row, owner.name, false));
-      const cover = garageVehicles.find(vehicle => vehicle.image) || garageVehicles[0];
-      return {...cover, id: owner.id, vehicles: garageVehicles};
-    });
+    memberGarages = garages.members.filter(owner => owner.vehicles.length).map(owner =>
+      memberGarageRecord(owner.id,owner.vehicles.map(row => asVehicle(row,owner.name,false))));
     photos=gallery.photos.filter(photo=>clubImage(photo.url));
     if (galleryEventId) {
       if (previousEvents.some(e => e.id === galleryEventId)) void loadGalleryEvent(galleryEventId);
@@ -511,9 +514,44 @@ async function refresh() {
   }
 }
 function garagePage() {
-  return `<section class="page"><h1 class="page-title">MY GARAGE</h1>${vehicles.map(v=>`<article class="vehicle-card">${garagePhotoRail(v)}<div class="vehicle-copy"><h2>${esc(v.title)}</h2><p>${esc(v.mods)}</p><button class="action secondary" data-vehicle="${esc(v.id)}">View/Edit</button></div></article>`).join('')}
+  return `<section class="page"><h1 class="page-title">MY GARAGE</h1>${vehicles.map(v=>`<article class="vehicle-card">${garagePhotoRail(v)}
+    <div class="vehicle-copy"><h2>${esc(v.title)}</h2><p>${esc(v.mods)}</p>
+      <button class="action secondary" data-vehicle="${esc(v.id)}">View/Edit</button>
+      ${vehicles.length>1 ? `<label class="primary-vehicle-choice"><input type="checkbox" data-primary-vehicle="${esc(v.id)}"
+        aria-label="Make ${esc(v.title)} the primary vehicle" ${v.primary?'checked':''} ${primaryVehicleSave?'disabled':''}> Make Primary Vehicle</label>` : ''}
+    </div></article>`).join('')}
     <button class="action full" data-action="add-vehicle">${vehicles.length?'Add vehicle':'Create Garage'}</button>
     </section>`;
+}
+async function savePrimaryVehicle(input) {
+  if (!member || primaryVehicleSave) return;
+  const restoreFocus = document.activeElement===input;
+  const save = {owner:member.id};
+  primaryVehicleSave = save;
+  document.querySelectorAll('[data-primary-vehicle]').forEach(choice => {choice.disabled=true;});
+  try {
+    const {primaryVehicleId} = await request('/api/garage/primary','PUT',{
+      vehicleId:input.dataset.primaryVehicle, primary:input.checked
+    });
+    if (primaryVehicleSave!==save || member?.id!==save.owner) return;
+    const markPrimary = vehicle => ({...vehicle,primary:vehicle.id===primaryVehicleId});
+    vehicles = vehicles.map(markPrimary);
+    memberGarages = memberGarages.map(garage => garage.id===save.owner
+      ? memberGarageRecord(garage.id,garage.vehicles.map(markPrimary))
+      : garage);
+    toast(primaryVehicleId ? 'Primary vehicle updated.' : 'Primary vehicle cleared.');
+  } catch(error) {
+    if (primaryVehicleSave===save) toast(error.message);
+  } finally {
+    if (primaryVehicleSave===save) {
+      primaryVehicleSave = null;
+      const shouldRestoreFocus = restoreFocus && document.activeElement===document.body;
+      render();
+      if (shouldRestoreFocus) {
+        document.querySelector(`[data-primary-vehicle="${CSS.escape(input.dataset.primaryVehicle)}"]`)?.focus({preventScroll:true});
+      }
+    }
+  }
 }
 function membersPage() {
   const rows = memberGarages.map(garage => `<li class="member-list-row"><button type="button" class="member-list-profile" data-member-garage="${esc(garage.id)}">
@@ -899,6 +937,10 @@ dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();
 window.addEventListener('pageshow',event=>{if(event.persisted)startMember().catch(error=>resetSession(error.message));});
 document.addEventListener('change',event=>{
   const input=event.target;
+  if(input.matches('input[data-primary-vehicle]')){
+    void savePrimaryVehicle(input);
+    return;
+  }
   if(input.id==='gallery-event-filter'){
     void loadGalleryEvent(input.value);
     return;
