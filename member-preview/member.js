@@ -29,7 +29,9 @@ if(window.TecAndroidLiveMap) $('.header-actions').prepend(liveMapButton);
 const liveMapSession = document.createElement('div');
 liveMapSession.id='live-map-session';
 liveMapSession.hidden=true;
-liveMapSession.innerHTML='<span></span><button type="button" class="action secondary" data-live-map="stop">Stop Sharing</button>';
+liveMapSession.innerHTML=`<div class="live-session-status">
+  <span class="live-session-label"></span><strong class="live-session-countdown" hidden></strong>
+  </div><button type="button" class="action secondary" data-live-map="stop">Stop Sharing</button>`;
 $('.app-footer').prepend(liveMapSession);
 myGarageShortcut.className = 'my-garage-shortcut';
 myGarageShortcut.dataset.nav = 'garage';
@@ -253,7 +255,8 @@ try {
 } catch {}
 
 function chatBounds() {
-  const navTop = shell.querySelector('.tabbar').getBoundingClientRect().top;
+  const anchor = liveMapSession.hidden ? shell.querySelector('.tabbar') : liveMapSession;
+  const navTop = anchor.getBoundingClientRect().top;
   const bottom = navTop - chatBubble.offsetHeight - 12;
   return {left:9,right:Math.max(9,innerWidth-chatBubble.offsetWidth-9),top:Math.min(10,bottom),bottom};
 }

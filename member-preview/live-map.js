@@ -234,9 +234,14 @@ function syncLiveMap() {
     phase==='starting'?'Starting Live Map…':phase==='locating'?'Waiting for your location…':
     phase==='reconnecting'?'Live Map is reconnecting…':phase==='live'?'Live location sharing is on.':'';
   if(banner){
+    const countdown=phase==='countdown';
+    const timer=banner.querySelector('.live-session-countdown');
     banner.hidden=!active;
-    banner.querySelector('span').textContent=note;
+    banner.querySelector('.live-session-label').textContent=countdown?'Going live in':note;
+    timer.hidden=!countdown;
+    if(countdown)timer.textContent=`${liveState.seconds}s`;
     banner.querySelector('button').textContent=starting?'Cancel':'Stop Sharing';
+    placeChatBubble();
   }
   const share=$('[data-live-map="share"]');
   if(!share)return;
