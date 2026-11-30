@@ -466,5 +466,24 @@ img.member-list-thumbnail {
 .live-pin-self{background:#8c2230;border-color:#ffc1c4}
 .live-member-detail{margin-top:8px;color:#e2f5e9;font-size:.875rem}
 
-.tabbar .tab-live{color:#eafff1;background:linear-gradient(170deg,#237750,#13492f 57%,#0d3022);border:1px solid #6ab791;border-radius:8px;box-shadow:0 3px 7px #000c,inset 0 1px #bef8d530;font-weight:850;letter-spacing:.05em}
-.tabbar .tab-live[aria-current=page]{color:#fff;background:linear-gradient(170deg,#32875c,#18553b 60%,#123a29);border-color:#8adeb3}
+.app-footer:has(.tab-live):has(#live-map-session:not([hidden])) .tabbar{margin-top:12px}
+.tabbar .tab-live{
+  --live-face:radial-gradient(ellipse at 35% 16%,#749f88 0%,#34684f 31%,#184331 54%,#0b241b 86%);
+  position:relative;z-index:1;align-self:start;justify-self:center;
+  width:clamp(44px,14vw,58px);max-width:100%;min-height:0;aspect-ratio:1;
+  margin:-17px 0 0;padding:0;gap:2px;border:3px solid transparent;border-radius:50%;
+  background:var(--live-face) padding-box,
+    conic-gradient(from 25deg,#e0e8e4,#626c69 24%,#b2bfba 40%,#363e3b 59%,#889691 76%,#f2f8f5 93%,#e0e8e4) border-box;
+  box-shadow:0 7px 12px #000c,0 1px 0 2px #080c0a,inset 0 1px 1px #e9fff46b,inset 0 -2px 3px #030b08c9;
+  color:#f0fff5;font-weight:850;letter-spacing:.05em;text-shadow:0 1px 2px #000c;
+}
+.tabbar .tab-live[aria-current=page]{
+  --live-face:radial-gradient(ellipse at 35% 16%,#85b99a 0%,#3c7959 32%,#1d4d38 57%,#0c2a1e 86%);
+  color:#fff;
+}
+.tabbar .tab-live svg{width:19px;height:19px;stroke-width:1.9;filter:drop-shadow(0 1px 1px #0008)}
+.tabbar .tab-live::after{
+  content:'';position:absolute;bottom:-8px;left:50%;width:21px;height:2px;border-radius:2px;
+  transform:translateX(-50%);background:linear-gradient(90deg,#38ac72,#c1ffd3,#38ac72);
+  box-shadow:0 0 7px #61ef9da8;pointer-events:none;
+}
