@@ -33,6 +33,20 @@
         1.8 0 0 0 -.49
         0   0 0 1 0"/>
      </filter>
+     <filter id="dashboard-nav-live-face" color-interpolation-filters="sRGB">
+      <feComponentTransfer>
+       <feFuncR type="table" tableValues=".22 .63 .9 .99 1"/>
+       <feFuncG type="table" tableValues=".01 .07 .24 .64 1"/>
+       <feFuncB type="table" tableValues=".03 .09 .28 .67 1"/>
+      </feComponentTransfer>
+     </filter>
+     <filter id="dashboard-nav-live-led" color-interpolation-filters="sRGB">
+      <feComponentTransfer>
+       <feFuncR type="table" tableValues=".22 .63 .9 .99 1"/>
+       <feFuncG type="table" tableValues=".01 .07 .24 .27 .37"/>
+       <feFuncB type="table" tableValues=".03 .09 .28 .28 .33"/>
+      </feComponentTransfer>
+     </filter>
     </defs>
    </svg>
    <nav class="tabbar" aria-label="App navigation"></nav>

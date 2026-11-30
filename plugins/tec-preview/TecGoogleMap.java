@@ -3,7 +3,6 @@ package com.teccarclub.preview;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Point;
 import android.graphics.Rect;
@@ -251,9 +250,11 @@ final class TecGoogleMap {
         int height = (int) Math.ceil(27 * density);
         Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
-        paint.setColor(own ? 0xff176243 : 0xff273940);
+        paint.setColor(0xff3a2700);
         canvas.drawRoundRect(0, 0, width, height, 8 * density, 8 * density, paint);
-        paint.setColor(Color.WHITE);
+        paint.setColor(own ? 0xffffb137 : 0xffffc857);
+        canvas.drawRoundRect(density, density, width - density, height - density, 7 * density, 7 * density, paint);
+        paint.setColor(0xff211600);
         canvas.drawText(label, 9 * density, (height - paint.ascent() - paint.descent()) / 2, paint);
         return bitmap;
     }
@@ -264,7 +265,7 @@ final class TecGoogleMap {
             overlay.removeCallbacks(loadTimeout);
             overlay.setVisibility(View.GONE);
         }
-        updateMarkers(null);
+        updateMarkers(null, "");
     }
 
     void unavailable() {

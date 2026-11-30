@@ -263,7 +263,7 @@ function updateGoogleMap() {
   const surface=$('.google-live-map .live-map-native-surface');
   const clip=$('.live-map-expanded')||$('#app-scroll');
   let update={action:'hide'};
-  if(member && surface && clip && !dialog.open && !document.hidden){
+  if(surface && clip && member && !dialog.open && !document.hidden){
     const area=surface.getBoundingClientRect().toJSON();
     const bounds=clip.getBoundingClientRect().toJSON();
     if(area.width>0 && area.height>0 && area.bottom>bounds.top && area.top<bounds.bottom){
