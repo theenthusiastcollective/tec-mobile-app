@@ -5,6 +5,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.view.Gravity;
@@ -49,10 +50,14 @@ final class TecGoogleMap {
     private final Rect visibleBounds = new Rect();
     private FrameLayout overlay;
     private MapView view;
+    private TecMapControls controls;
     private GoogleMap map;
     private JavaScriptReplyProxy reply;
     private JSONObject lastUpdate;
     private int cameraVersion = -1;
+    private boolean follow = true;
+    private boolean nightStyle;
+    private int bottomPadding;
     private boolean started, resumed, loaded, failed;
     private final Runnable loadTimeout = () -> {
         if (map == null) unavailable();
@@ -106,6 +111,7 @@ final class TecGoogleMap {
             view.setLayoutParams(inner);
         }
         overlay.setVisibility(View.VISIBLE);
+        controls.update(update.optJSONObject("controls"), update.optBoolean("satellite"), update.optBoolean("daylight"));
         updateMap();
     }
 
@@ -122,6 +128,10 @@ final class TecGoogleMap {
         host.addView(overlay);
         view = new MapView(context);
         overlay.addView(view);
+        controls = new TecMapControls(context, action -> notifyWeb("control:" + action));
+        overlay.addView(controls, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        controls.setVisibility(View.GONE);
         view.onCreate(null);
         if (started) view.onStart();
         if (resumed) view.onResume();
@@ -131,6 +141,9 @@ final class TecGoogleMap {
             map.getUiSettings().setTiltGesturesEnabled(false);
             map.setMinZoomPreference(5);
             map.setMaxZoomPreference(18);
+            map.setOnCameraMoveStartedListener(reason -> {
+                if (reason == GoogleMap.OnCameraMoveStartedListener.REASON_GESTURE) follow = false;
+            });
             map.setOnMapLoadedCallback(() -> {
                 loaded = true;
                 overlay.removeCallbacks(loadTimeout);
@@ -143,9 +156,17 @@ final class TecGoogleMap {
     private void updateMap() {
         if (map == null || lastUpdate == null || failed) return;
         int type = lastUpdate.optBoolean("satellite") ? GoogleMap.MAP_TYPE_HYBRID : GoogleMap.MAP_TYPE_NORMAL;
-        if (map.getMapType() != type || cameraVersion == -1) {
+        boolean applyNight = type == GoogleMap.MAP_TYPE_NORMAL && !lastUpdate.optBoolean("daylight");
+        if (map.getMapType() != type || nightStyle != applyNight || cameraVersion == -1) {
             map.setMapType(type);
-            map.setMapStyle(type == GoogleMap.MAP_TYPE_NORMAL ? new MapStyleOptions(STREET_STYLE) : null);
+            map.setMapStyle(applyNight ? new MapStyleOptions(STREET_STYLE) : null);
+            nightStyle = applyNight;
+        }
+        JSONObject mapControls = lastUpdate.optJSONObject("controls");
+        int padding = mapControls == null ? 0 : dp(mapControls.optBoolean("backup") ? 118 : 70);
+        if (bottomPadding != padding) {
+            map.setPadding(0, 0, 0, padding);
+            bottomPadding = padding;
         }
         int requestedCamera = lastUpdate.optInt("cameraVersion");
         if (requestedCamera != cameraVersion) {
@@ -154,16 +175,19 @@ final class TecGoogleMap {
                     ? map.getCameraPosition().zoom : (float) lastUpdate.optDouble("zoom", 11);
             if (center != null) map.moveCamera(CameraUpdateFactory.newLatLngZoom(position(center), zoom));
             cameraVersion = requestedCamera;
+            follow = true;
         }
-        updateMarkers(lastUpdate.optJSONArray("pins"));
+        LatLng own = updateMarkers(lastUpdate.optJSONArray("pins"));
+        if (follow && own != null) keepInView(own, mapControls != null);
     }
 
     private static LatLng position(JSONObject point) {
         return new LatLng(point.optDouble("lat", 0), point.optDouble("lng", 0));
     }
 
-    private void updateMarkers(JSONArray pins) {
+    private LatLng updateMarkers(JSONArray pins) {
         Set<String> seen = new HashSet<>();
+        LatLng ownPosition = null;
         for (int i = 0; pins != null && i < pins.length(); i++) {
             JSONObject pin = pins.optJSONObject(i);
             if (pin == null) continue;
@@ -171,6 +195,7 @@ final class TecGoogleMap {
             String name = pin.optString("label");
             boolean own = pin.optBoolean("own");
             LatLng point = position(pin);
+            if (own) ownPosition = point;
             seen.add(id);
             Marker marker = markers.get(id);
             if (marker == null) {
@@ -193,6 +218,26 @@ final class TecGoogleMap {
                 entries.remove();
             }
         }
+        return ownPosition;
+    }
+
+    private void keepInView(LatLng own, boolean expanded) {
+        if (view.getWidth() <= 0 || view.getHeight() <= 0) return;
+        Rect usable = new Rect(visibleBounds);
+        usable.offset(-mapBounds.left, -mapBounds.top);
+        usable.inset(usable.width() / 7, usable.height() / 7);
+        if (expanded) {
+            usable.top = Math.max(usable.top, dp(110));
+            usable.bottom = Math.min(usable.bottom, view.getHeight() - bottomPadding - dp(16));
+            usable.right = Math.min(usable.right, view.getWidth() - dp(90));
+        }
+        if (usable.width() < dp(70) || usable.height() < dp(70)) return;
+        Point pin = map.getProjection().toScreenLocation(own);
+        if (!usable.contains(pin.x, pin.y)) map.animateCamera(CameraUpdateFactory.newLatLng(own));
+    }
+
+    private int dp(int value) {
+        return Math.round(value * context.getResources().getDisplayMetrics().density);
     }
 
     private Bitmap memberLabel(String label, boolean own) {

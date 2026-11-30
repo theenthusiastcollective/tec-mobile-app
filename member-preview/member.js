@@ -634,6 +634,7 @@ function render() {
 }
 function go(next) {
   if(!Object.hasOwn(views,next))return;
+  if(next==='liveMap'&&view!=='liveMap')liveMapExpanded=true;
   if (next === 'photos' && view !== 'photos') {
     galleryEventId = '';
     eventPhotos = [];

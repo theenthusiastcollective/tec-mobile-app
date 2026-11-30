@@ -91,6 +91,8 @@ module.exports = function withTecPreview(config) {
       path.join(codeDir, 'LiveMapService.java'));
     await fs.copyFile(path.join(__dirname, 'tec-preview', 'TecGoogleMap.java'),
       path.join(codeDir, 'TecGoogleMap.java'));
+    await fs.copyFile(path.join(__dirname, 'tec-preview', 'TecMapControls.java'),
+      path.join(codeDir, 'TecMapControls.java'));
     await fs.mkdir(drawables, { recursive: true });
     await fs.copyFile(path.join(__dirname, 'tec-preview', 'res', 'drawable', 'ic_tec_announcement.xml'),
       path.join(drawables, 'ic_tec_announcement.xml'));

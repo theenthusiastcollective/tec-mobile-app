@@ -14,11 +14,14 @@ let liveMessage = '';
 let mapPoint = {lat:26.82,lng:-80.12};
 let mapZoom = 11;
 let liveCentered = false;
+let followBackupMap = true;
 let chosenPin = null;
 const googleMapBridge = window.TecGoogleMap;
 let googleMapAvailable = Boolean(googleMapBridge);
 let googleTilesPending = false;
 let googleSatellite = false;
+let googleDaylight = false;
+try { googleDaylight=localStorage.getItem('tec-map-daylight')==='true'; } catch {}
 let googleCameraVersion = 0;
 let googleKeepZoom = false;
 let googleMapFrame = 0;
@@ -86,6 +89,7 @@ function clearLiveMap(owner) {
   pendingLiveStart=null;
   liveMessage='';
   liveCentered=false;
+  followBackupMap=true;
   chosenPin=null;
   mapPoint={lat:26.82,lng:-80.12};
   mapZoom=11;
@@ -115,6 +119,7 @@ function applyLiveState(update) {
     mapPoint={lat:me.lat,lng:me.lng};
     mapZoom=13;
     liveCentered=true;
+    followBackupMap=true;
     googleKeepZoom=false;
     googleCameraVersion++;
   }
@@ -141,6 +146,7 @@ function liveMapPage() {
         <button type="button" data-live-map="zoom-out" aria-label="Zoom out">−</button>
         <button type="button" data-live-map="recenter">Recenter</button>
         <button type="button" class="live-map-satellite" data-live-map="satellite" aria-pressed="false">Satellite</button>
+        <button type="button" class="live-map-theme" data-live-map="theme" aria-label="Switch to Daylight">☀</button>
       </div>
       <a class="live-map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
     </div>
@@ -180,6 +186,7 @@ function mountLiveMap(viewport) {
   viewport.addEventListener('pointermove',event=>{
     const before=fingers.get(event.pointerId);
     if(!before)return;
+    followBackupMap=false;
     fingers.set(event.pointerId,[event.clientX,event.clientY]);
     if(fingers.size===2){
       const [a,b]=fingers.values();
@@ -214,7 +221,15 @@ function updateGoogleMap() {
         .map(pin=>({id:pin.id,lat:pin.lat,lng:pin.lng,own:pin.id===member.id,
           label:pin.id===member.id?'You':Array.from(String(pin.name||'TEC member')).slice(0,32).join('')}));
       update={action:'update',area,clip:bounds,viewportWidth:innerWidth,pins,
-        satellite:googleSatellite,center:mapPoint,zoom:mapZoom,cameraVersion:googleCameraVersion,keepZoom:googleKeepZoom};
+        satellite:googleSatellite,daylight:googleDaylight,center:mapPoint,zoom:mapZoom,
+        cameraVersion:googleCameraVersion,keepZoom:googleKeepZoom};
+      if(liveMapExpanded){
+        const share=$('[data-live-map="share"]');
+        const status=$('.live-map-expanded-status');
+        update.controls={action:share.textContent,enabled:!share.disabled,
+          status:status.querySelector('span').textContent,seconds:status.querySelector('strong').textContent,
+          backup:googleTilesPending};
+      }
     }
   }
   const payload=JSON.stringify(update);
@@ -236,12 +251,24 @@ function drawLiveMap() {
   $('[data-live-map="backup"]').hidden=!googleMapAvailable||!googleTilesPending;
   if(googleMapAvailable){
     viewport.querySelector('.live-map-satellite').setAttribute('aria-pressed',String(googleSatellite));
+    const theme=viewport.querySelector('.live-map-theme');
+    theme.textContent=googleDaylight?'☾':'☀';
+    theme.setAttribute('aria-label',googleDaylight?'Switch to Night':'Switch to Daylight');
+    theme.hidden=googleSatellite;
     return;
   }
   mountLiveMap(viewport);
   const tileLayer=viewport.querySelector('.live-map-tiles');
   const pinLayer=viewport.querySelector('.live-map-pins');
   const rect=viewport.getBoundingClientRect();
+  const own=followBackupMap&&liveState.mode==='live'&&liveState.members?.find(pin=>pin.id===member?.id);
+  if(own&&rect.width>0&&rect.height>0){
+    const [cx,cy]=mapProjection.forward(mapPoint.lat,mapPoint.lng,mapZoom);
+    const [px,py]=mapProjection.forward(own.lat,own.lng,mapZoom);
+    const span=mapTileSize*2**mapZoom;
+    const dx=((px-cx+span*1.5)%span)-span/2;
+    if(Math.abs(dx)>rect.width*.34||Math.abs(py-cy)>rect.height*.32)mapPoint={lat:own.lat,lng:own.lng};
+  }
   const [x,y]=mapProjection.forward(mapPoint.lat,mapPoint.lng,mapZoom);
   const left=x-rect.width/2,top=y-rect.height/2;
   const keep=new Set();
@@ -350,9 +377,15 @@ async function handleLiveMapClick(button) {
     return;
   }
   if(action==='satellite'){googleSatellite=!googleSatellite;drawLiveMap();return;}
+  if(action==='theme'){
+    googleDaylight=!googleDaylight;
+    try { localStorage.setItem('tec-map-daylight',String(googleDaylight)); } catch {}
+    drawLiveMap();return;
+  }
   if(action==='zoom-in'){changeMapZoom(1);return;}
   if(action==='zoom-out'){changeMapZoom(-1);return;}
   if(action==='recenter'){
+    followBackupMap=true;
     const me=liveState.members?.find(pin=>pin.id===member?.id);
     mapPoint=me?{lat:me.lat,lng:me.lng}:{lat:26.82,lng:-80.12};
     googleKeepZoom=true;
@@ -405,6 +438,12 @@ document.addEventListener('click',event=>{
 window.addEventListener('resize',drawLiveMap);
 if(googleMapAvailable){
   googleMapBridge.onmessage=event=>{
+    if(event.data.startsWith('control:')){
+      const action=event.data.slice(8);
+      const button=$(`[data-live-map="${CSS.escape(action)}"]`);
+      if(button&&!button.disabled)void handleLiveMapClick(button);
+      return;
+    }
     if(event.data==='unavailable')googleMapAvailable=false;
     googleTilesPending=event.data==='tiles-pending';
     drawLiveMap();
