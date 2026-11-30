@@ -239,7 +239,7 @@ final class TecMemberController: UIViewController, WKNavigationDelegate, WKUIDel
             guard isMemberPage(browser.url) else { return }
             browser.callAsyncJavaScript("window.TecIOS.complete(page, id, result)",
                                         arguments: ["page": page, "id": id, "result": result],
-                                        in: nil, contentWorld: .page, completionHandler: nil)
+                                        in: nil, in: .page, completionHandler: nil)
         }
     }
 
@@ -303,7 +303,7 @@ private final class MemberBridge: NSObject, WKScriptMessageHandler {
 }
 
 @MainActor
-private final class TecLocationSharing: NSObject, CLLocationManagerDelegate {
+private final class TecLocationSharing: NSObject, @preconcurrency CLLocationManagerDelegate {
     private let club: ClubConnection
     private let manager = CLLocationManager()
     private var permissionReply: CheckedContinuation<Bool, Never>?
