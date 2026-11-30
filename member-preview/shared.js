@@ -50,8 +50,11 @@ function cruisePage() {
 let publishedPerks = [];
 let perksRequest = 0;
 
+function perksContent() {
+  return '<p class="page-subtitle"><small>Mention The Enthusiast Collective to receive a discount.</small></p><div class="perk-list" id="perk-list" aria-live="polite">Loading offers…</div>';
+}
 function perksPage() {
-  return '<section class="page"><h1 class="page-title">Member Perks</h1><p class="page-subtitle"><small>Mention The Enthusiast Collective to receive a discount.</small></p><div class="perk-list" id="perk-list" aria-live="polite">Loading offers…</div></section>';
+  return `<section class="page"><h1 class="page-title">Member Perks</h1>${perksContent()}</section>`;
 }
 async function loadPerks() {
   const list = $('#perk-list');

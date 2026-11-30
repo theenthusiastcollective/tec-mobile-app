@@ -396,7 +396,6 @@ function syncLiveMap() {
     timer.hidden=!countdown;
     if(countdown)timer.textContent=`${liveState.seconds}s`;
     banner.querySelector('button').textContent=starting?'Cancel':'Stop Sharing';
-    placeChatBubble();
   }
   const share=$('[data-live-map="share"]');
   if(!share){scheduleGoogleMap();return;}
