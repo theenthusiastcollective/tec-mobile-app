@@ -547,13 +547,25 @@ img.member-list-thumbnail {
   box-shadow: none;
 }
 .tabbar.dashboard-nav .tab[data-nav="liveMap"] { position: static; margin-block: 0; border-radius: 50%; }
-.tabbar.dashboard-nav .tab[data-nav="liveMap"]::before {
+.tabbar.dashboard-nav .tab[data-nav="liveMap"]::before,
+.tabbar.dashboard-nav .tab[data-nav="liveMap"]::after {
   content: '';
+  display: block;
   position: absolute;
   inset: 0;
-  z-index: -2;
+  width: auto;
+  height: auto;
   pointer-events: none;
   background: var(--dashboard-art) center / 100% 100% no-repeat;
+  box-shadow: none;
+}
+.tabbar.dashboard-nav .tab[data-nav="liveMap"]::before {
+  z-index: -3;
+  clip-path: ellipse(8.2% 44.5% at 41.2% 49.2%);
+  filter: url(#dashboard-nav-live-chrome);
+}
+.tabbar.dashboard-nav .tab[data-nav="liveMap"]::after {
+  z-index: -2;
   clip-path: ellipse(6.35% 34.8% at 41.2% 49.2%);
   filter: url(#dashboard-nav-live-face);
 }
