@@ -140,6 +140,17 @@ public final class MemberPreviewActivity extends ComponentActivity {
                             LiveMapService.stopForAccountChange(owner);
                             liveReply(reply,id,LiveMapService.state(owner));
                             break;
+                        case "skip":
+                            final int skipRequest = id;
+                            LiveMapService.skipCountdown(owner, skipped -> {
+                                try {
+                                    if (skipped) liveReply(reply,skipRequest,LiveMapService.state(owner));
+                                    else liveError(reply,skipRequest,"Could not skip the countdown. You can wait for it to finish.");
+                                } catch (Exception ignored) {
+                                    liveError(reply,skipRequest,"Live Map could not update the countdown.");
+                                }
+                            });
+                            break;
                         case "stop":
                             pendingLiveReply=null;
                             pendingLiveOwner=null;

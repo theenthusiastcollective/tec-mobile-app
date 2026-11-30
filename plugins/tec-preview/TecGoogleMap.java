@@ -163,6 +163,7 @@ final class TecGoogleMap {
         }
         JSONObject mapControls = lastUpdate.optJSONObject("controls");
         int padding = mapControls == null ? 0 : dp(mapControls.optBoolean("backup") ? 166 : 118);
+        if (mapControls != null && mapControls.optBoolean("skip")) padding += dp(48);
         if (bottomPadding != padding) {
             map.setPadding(0, 0, 0, padding);
             bottomPadding = padding;

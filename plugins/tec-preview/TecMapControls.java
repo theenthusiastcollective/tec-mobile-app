@@ -15,6 +15,7 @@ import org.json.JSONObject;
 
 final class TecMapControls extends FrameLayout {
     private final Button sharing;
+    private final Button skipCountdown;
     private final Button backup;
     private final Button satellite;
     private final Button theme;
@@ -56,6 +57,9 @@ final class TecMapControls extends FrameLayout {
         backup = control("Use backup map", "Use backup map", "backup");
         actions.addView(backup);
         actions.addView(control("Who’s Live", "Who’s Live", "member-list"));
+        skipCountdown = control("Go Live Now", "Go Live Now", "skip");
+        skipCountdown.setVisibility(GONE);
+        actions.addView(skipCountdown);
         sharing = control("Go Live", "Go Live", "share");
         sharing.setBackground(panel(0xffa81925, 0xffe07073));
         actions.addView(sharing, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(48)));
@@ -74,6 +78,8 @@ final class TecMapControls extends FrameLayout {
         sharing.setEnabled(controls.optBoolean("enabled"));
         sharing.setAlpha(sharing.isEnabled() ? 1f : .55f);
         backup.setVisibility(controls.optBoolean("backup") ? VISIBLE : GONE);
+        skipCountdown.setVisibility(controls.optBoolean("skip") ? VISIBLE : GONE);
+        skipCountdown.setEnabled(controls.optBoolean("skipEnabled"));
         satellite.setContentDescription(useSatellite ? "Switch to Streets" : "Switch to Satellite");
         setText(satellite, useSatellite ? "Streets" : "Satellite");
         setText(theme, daylight ? "☾" : "☀");

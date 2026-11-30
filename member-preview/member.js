@@ -26,7 +26,8 @@ liveMapSession.id='live-map-session';
 liveMapSession.hidden=true;
 liveMapSession.innerHTML=`<div class="live-session-status">
   <span class="live-session-label"></span><strong class="live-session-countdown" hidden></strong>
-  </div><button type="button" class="action secondary" data-live-map="stop">Stop Sharing</button>`;
+  </div><button type="button" class="action" data-live-map="skip" hidden>Go Live Now</button>
+  <button type="button" class="action secondary" data-live-map="stop">Stop Sharing</button>`;
 $('.app-footer').prepend(liveMapSession);
 myGarageShortcut.className = 'my-garage-shortcut';
 myGarageShortcut.dataset.nav = 'garage';

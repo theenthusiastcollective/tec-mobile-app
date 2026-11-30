@@ -9,6 +9,7 @@ let liveReading = false;
 let liveMapViewport;
 let liveMapExpanded = false;
 let pendingLiveStart = null;
+let pendingLiveSkip = null;
 let liveOwner;
 let liveMessage = '';
 let mapPoint = {lat:26.82,lng:-80.12};
@@ -53,7 +54,7 @@ function liveBridge(action,memberId) {
     const expire=setTimeout(()=>{
       livePending.delete(requestId);
       reject(new Error('Live Map did not respond.'));
-    },action==='start'?90000:4000);
+    },action==='start'?90000:action==='skip'?20000:4000);
     livePending.set(requestId,message=>{
       clearTimeout(expire);
       livePending.delete(requestId);
@@ -87,6 +88,7 @@ function clearLiveMap(owner) {
   liveState={mode:'off'};
   liveMapExpanded=false;
   pendingLiveStart=null;
+  pendingLiveSkip=null;
   liveMessage='';
   liveCentered=false;
   followBackupMap=true;
@@ -183,6 +185,7 @@ function focusLiveMember(id) {
 function liveMapPage() {
   return `<section class="page live-map-page${liveMapExpanded?' live-map-expanded':''}" aria-label="Live Map"><h1 class="page-title">Live Map</h1>
     <button class="action full" type="button" data-live-map="share">Go Live</button>
+    <button class="action full" type="button" data-live-map="skip" hidden>Go Live Now</button>
     <p class="live-map-intro">Go live to see nearby TEC members who are also sharing. Location history is never saved.</p>
     <div class="live-map-expanded-status" role="status"><span></span><strong hidden></strong></div>
     <div class="live-map" aria-label="Live street map">
@@ -275,10 +278,11 @@ function updateGoogleMap() {
         selectedId:chosenPin};
       if(liveMapExpanded){
         const share=$('[data-live-map="share"]');
+        const skip=$('.live-map-page [data-live-map="skip"]');
         const status=$('.live-map-expanded-status');
         update.controls={action:share.textContent,enabled:!share.disabled,
           status:status.querySelector('span').textContent,seconds:status.querySelector('strong').textContent,
-          backup:googleTilesPending};
+          backup:googleTilesPending,skip:!skip.hidden,skipEnabled:!skip.disabled};
       }
     }
   }
@@ -384,6 +388,11 @@ function syncLiveMap() {
   const phase=pendingLiveStart&&liveState.mode==='off'?'starting':liveState.mode;
   const active=phase!=='off';
   const countdown=phase==='countdown';
+  const canSkip=countdown && liveState.canSkipCountdown;
+  for(const button of document.querySelectorAll('[data-live-map="skip"]')){
+    button.hidden=!canSkip;
+    button.disabled=!canSkip||Boolean(pendingLiveSkip);
+  }
   const starting=countdown||phase==='starting'||phase==='locating';
   const banner=$('#live-map-session');
   const note=phase==='countdown'?`Going live in ${liveState.seconds}s…`:
@@ -395,14 +404,14 @@ function syncLiveMap() {
     banner.querySelector('.live-session-label').textContent=countdown?'Going live in':note;
     timer.hidden=!countdown;
     if(countdown)timer.textContent=`${liveState.seconds}s`;
-    banner.querySelector('button').textContent=starting?'Cancel':'Stop Sharing';
+    banner.querySelector('[data-live-map="stop"]').textContent=starting?'Cancel':'Stop Sharing';
   }
   const share=$('[data-live-map="share"]');
   if(!share){scheduleGoogleMap();return;}
   share.disabled=!active&&!liveAvailable;
   share.textContent=starting?'Cancel':active?'Stop Sharing':'Go Live';
   const idleNote=liveAvailable
-    ?'Your location stays private until the 30-second countdown ends.'
+    ?'Your location stays private during the countdown.'
     :window.TecAndroidLiveMap
       ?'Live Map is unavailable while the live location service is offline.'
       :'Live location sharing is unavailable in this build.';
@@ -448,15 +457,35 @@ async function handleLiveMapClick(button) {
   }
   if(!member)return;
   const owner=member.id;
+  if(action==='skip'){
+    if(liveState.mode!=='countdown'||!liveState.canSkipCountdown||pendingLiveSkip)return;
+    const skip={};
+    pendingLiveSkip=skip;
+    liveMessage='';
+    syncLiveMap();
+    try{
+      const response=await liveBridge('skip',owner);
+      if(member?.id===owner&&pendingLiveSkip===skip){
+        liveStatusToken++;
+        applyLiveState(response);
+      }
+    }catch(error){
+      if(member?.id===owner&&pendingLiveSkip===skip&&liveState.mode==='countdown')liveMessage=error.message;
+    }finally{
+      if(pendingLiveSkip===skip){pendingLiveSkip=null;syncLiveMap();}
+    }
+    return;
+  }
   const stop=action==='stop'||pendingLiveStart||liveState.mode!=='off';
   if(!stop&&!liveAvailable)return;
   if(!stop&&action!=='confirm'){
     sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Share your live location?</h2>
-      <p>After 30 seconds, nearby TEC members who are also live can see your current location and display name. Sharing continues when you leave this screen or lock your phone. Stop from TEC or the Android notification. No route history is saved.</p>
+      <p>Nearby TEC members who are also live can see your current location and display name after the countdown, or sooner if you tap Go Live Now. Sharing continues when you leave this screen or lock your phone. Stop from TEC or the Android notification. No route history is saved.</p>
       <button type="button" class="action full" data-live-map="confirm">Go Live</button></div>`,true);
     return;
   }
   const start=stop?null:{};
+  if(stop)pendingLiveSkip=null;
   pendingLiveStart=start;
   button.disabled=true;
   try{

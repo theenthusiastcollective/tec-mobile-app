@@ -29,6 +29,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -51,6 +52,8 @@ public final class LiveMapService extends Service {
     private long readyAt;
     private long lastReply;
     private boolean busy;
+    private boolean canSkipCountdown;
+    private final Runnable beginListening = this::listen;
     private JSONArray nearby = new JSONArray();
     private String mode = "starting";
     private final LocationListener listener = new LocationListener() {
@@ -78,7 +81,28 @@ public final class LiveMapService extends Service {
         long seconds = Math.max(0,(live.readyAt-now+999)/1000);
         boolean display = "live".equals(live.mode) && now-live.lastReply<LEASE_MS;
         return data.put("mode",display ? "live" : "live".equals(live.mode) ? "reconnecting" : live.mode)
-            .put("seconds",seconds).put("members",display ? live.nearby : new JSONArray());
+            .put("seconds",seconds).put("members",display ? live.nearby : new JSONArray())
+            .put("canSkipCountdown",live.canSkipCountdown && "countdown".equals(live.mode) && seconds>0);
+    }
+
+    static void skipCountdown(String memberId, Consumer<Boolean> complete) {
+        LiveMapService live = active;
+        if (live == null || !memberId.equals(live.owner) || !live.canSkipCountdown
+                || !"countdown".equals(live.mode) || live.session == null) {
+            complete.accept(false);
+            return;
+        }
+        String current = live.session;
+        live.send("skip",current,null,(reply,code) -> {
+            if (!current.equals(live.session)) { complete.accept(false); return; }
+            if (code != 200 || !reply.optBoolean("ok")) { complete.accept(false); return; }
+            if ("countdown".equals(live.mode)) {
+                live.handler.removeCallbacks(live.beginListening);
+                live.readyAt = SystemClock.elapsedRealtime();
+                live.listen();
+            }
+            complete.accept(true);
+        });
     }
 
     static void stopForAccountChange(String memberId) {
@@ -96,7 +120,7 @@ public final class LiveMapService extends Service {
         Notification.Builder notification=Build.VERSION.SDK_INT>=26 ? new Notification.Builder(this,CHANNEL) : new Notification.Builder(this);
         return notification.setSmallIcon(R.drawable.ic_tec_announcement)
             .setContentTitle(sharing ? "TEC Live Map is on" : "Starting TEC Live Map")
-            .setContentText(sharing ? "You’re sharing your live location." : "Location sharing starts after the countdown.")
+            .setContentText(sharing ? "You’re sharing your live location." : "Preparing to share your live location.")
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
             .addAction(new Notification.Action.Builder(null,sharing ? "Stop Sharing" : "Cancel",stop).build()).build();
     }
@@ -123,8 +147,9 @@ public final class LiveMapService extends Service {
             if (!current.equals(session)) return;
             if (code != 200) { finishSharing(); return; }
             mode = "countdown";
+            canSkipCountdown = reply.optBoolean("canSkipCountdown");
             readyAt = SystemClock.elapsedRealtime()+Math.max(30000,reply.optLong("waitMs"));
-            handler.postDelayed(this::listen,readyAt-SystemClock.elapsedRealtime());
+            handler.postDelayed(beginListening,readyAt-SystemClock.elapsedRealtime());
         });
         return START_NOT_STICKY;
     }
