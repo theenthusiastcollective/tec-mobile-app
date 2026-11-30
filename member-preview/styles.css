@@ -466,24 +466,57 @@ img.member-list-thumbnail {
 .live-pin-self{background:#8c2230;border-color:#ffc1c4}
 .live-member-detail{margin-top:8px;color:#e2f5e9;font-size:.875rem}
 
-.app-footer:has(.tab-live):has(#live-map-session:not([hidden])) .tabbar{margin-top:12px}
-.tabbar .tab-live{
-  --live-face:radial-gradient(ellipse at 35% 16%,#749f88 0%,#34684f 31%,#184331 54%,#0b241b 86%);
-  position:relative;z-index:1;align-self:start;justify-self:center;
-  width:clamp(44px,14vw,58px);max-width:100%;min-height:0;aspect-ratio:1;
-  margin:-17px 0 0;padding:0;gap:2px;border:3px solid transparent;border-radius:50%;
-  background:var(--live-face) padding-box,
-    conic-gradient(from 25deg,#e0e8e4,#626c69 24%,#b2bfba 40%,#363e3b 59%,#889691 76%,#f2f8f5 93%,#e0e8e4) border-box;
-  box-shadow:0 7px 12px #000c,0 1px 0 2px #080c0a,inset 0 1px 1px #e9fff46b,inset 0 -2px 3px #030b08c9;
-  color:#f0fff5;font-weight:850;letter-spacing:.05em;text-shadow:0 1px 2px #000c;
+.dashboard-nav-filters { position: absolute; }
+.tabbar.dashboard-nav {
+  --dashboard-art: url("assets/tec-dashboard-nav.webp");
+  grid-template-columns: 18% 15.5% 16% 16.5% 16.3% 17.7%;
+  width: 100%;
+  aspect-ratio: 1200 / 221;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: var(--dashboard-art) center / 100% 100% no-repeat;
+  box-shadow: none;
+  isolation: isolate;
 }
-.tabbar .tab-live[aria-current=page]{
-  --live-face:radial-gradient(ellipse at 35% 16%,#85b99a 0%,#3c7959 32%,#1d4d38 57%,#0c2a1e 86%);
-  color:#fff;
+.dashboard-nav.tabbar::before,
+.dashboard-nav.tabbar::after {
+  inset: 0;
+  height: auto;
+  background: var(--dashboard-art) center / 100% 100% no-repeat;
+  pointer-events: none;
+  z-index: -1;
 }
-.tabbar .tab-live svg{width:19px;height:19px;stroke-width:1.9;filter:drop-shadow(0 1px 1px #0008)}
-.tabbar .tab-live::after{
-  content:'';position:absolute;bottom:-8px;left:50%;width:21px;height:2px;border-radius:2px;
-  transform:translateX(-50%);background:linear-gradient(90deg,#38ac72,#c1ffd3,#38ac72);
-  box-shadow:0 0 7px #61ef9da8;pointer-events:none;
+/* Use the approved artwork for both states. Filter only the label, leaving the icon and bezel clear. */
+.dashboard-nav.tabbar::before {
+  clip-path: inset(57% 4.5% 25% 85.5%);
+  filter: url(#dashboard-nav-shop-white);
+}
+.dashboard-nav.tabbar::after {
+  clip-path: var(--dashboard-active-label, inset(100%));
+  filter: url(#dashboard-nav-led);
+}
+.dashboard-nav[data-current="home"] { --dashboard-active-label: inset(58% 85.5% 26% 5.5%); }
+.dashboard-nav[data-current="events"] { --dashboard-active-label: inset(58% 68.2% 26% 20.2%); }
+.dashboard-nav[data-current="liveMap"] { --dashboard-active-label: inset(54% 54.5% 29% 37.3%); }
+.dashboard-nav[data-current="members"] { --dashboard-active-label: inset(58% 35.1% 26% 50.9%); }
+.dashboard-nav[data-current="photos"] { --dashboard-active-label: inset(58% 19.4% 26% 68%); }
+.dashboard-nav[data-current="shop"]::before { content: none; }
+.tabbar.dashboard-nav .tab,
+.tabbar.dashboard-nav .tab[aria-current="page"] {
+  align-self: stretch;
+  margin-block: 10%;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.tabbar.dashboard-nav .tab[data-nav="liveMap"] { margin-block: 0; border-radius: 50%; }
+.dashboard-nav .tab::after { display: none; }
+.dashboard-nav .tab:focus-visible { outline: 2px solid white; outline-offset: -3px; }
+.dashboard-nav .tab span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }

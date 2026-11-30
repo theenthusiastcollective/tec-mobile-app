@@ -15,6 +15,26 @@
   <main id="app-main" tabindex="-1"></main>
   </div>
   <footer class="app-footer">
+   <svg class="dashboard-nav-filters" width="0" height="0" aria-hidden="true">
+    <defs>
+     <filter id="dashboard-nav-led" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="
+        0.96 0 0 0 0
+        0.16 0 0 0 0
+        0.16 0 0 0 0
+        0    0 0 1 0" result="lit"/>
+      <feGaussianBlur in="lit" stdDeviation="1.2" result="glow"/>
+      <feBlend in="lit" in2="glow" mode="screen"/>
+     </filter>
+     <filter id="dashboard-nav-shop-white" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="
+        1.8 0 0 0 -.49
+        1.8 0 0 0 -.49
+        1.8 0 0 0 -.49
+        0   0 0 1 0"/>
+     </filter>
+    </defs>
+   </svg>
    <nav class="tabbar" aria-label="App navigation"></nav>
    <p class="app-motto"><span>MEET.</span> <span>CRUISE.</span> <span>CONNECT.</span></p>
    <p class="app-version" id="tec-app-version" hidden></p>
