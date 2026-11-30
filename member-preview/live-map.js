@@ -353,7 +353,9 @@ function syncLiveMap() {
   share.textContent=starting?'Cancel':active?'Stop Sharing':'Go Live';
   const idleNote=liveAvailable
     ?'Your location stays private until the 30-second countdown ends.'
-    :'Live Map is unavailable while the live location service is offline.';
+    :window.TecAndroidLiveMap
+      ?'Live Map is unavailable while the live location service is offline.'
+      :'Live location sharing is unavailable in this build.';
   $('.live-map-message').textContent=liveMessage||note||idleNote;
   const expandedStatus=$('.live-map-expanded-status');
   const statusLabel=expandedStatus.querySelector('span');

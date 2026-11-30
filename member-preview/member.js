@@ -620,7 +620,13 @@ function galleryPage() {
     <div id="gallery-results">${galleryResults()}</div>
   </section>`;
 }
-const views={home,events:eventPage,garage:garagePage,members:membersPage,photos:galleryPage,cruise:cruisePage,perks:perksPage,liveMap:liveMapPage};
+function shopPage() {
+  return `<section class="page"><h1 class="page-title">Shop</h1>
+    <p class="page-subtitle">TEC merchandise is coming soon.</p>
+    <button type="button" class="action secondary" data-nav="perks">Member Perks</button>
+  </section>`;
+}
+const views={home,events:eventPage,garage:garagePage,members:membersPage,photos:galleryPage,shop:shopPage,perks:perksPage,liveMap:liveMapPage};
 function render() {
   if (!member) return;
   nav();
@@ -634,7 +640,7 @@ function render() {
 }
 function go(next) {
   if(!Object.hasOwn(views,next))return;
-  if(next==='liveMap'&&view!=='liveMap')liveMapExpanded=true;
+  if(next==='liveMap'&&view!=='liveMap')liveMapExpanded=Boolean(window.TecAndroidLiveMap);
   if (next === 'photos' && view !== 'photos') {
     galleryEventId = '';
     eventPhotos = [];
