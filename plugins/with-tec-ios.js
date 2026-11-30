@@ -17,8 +17,13 @@ module.exports = function withTecIOS(config) {
     const groupName = mod.modRequest.projectName;
     const group = project.findPBXGroupKey({ name: groupName }) || project.findPBXGroupKey({ path: groupName });
     if (!group) throw new Error('Could not locate the TEC iOS target group.');
-    IOSConfig.XcodeUtils.addBuildSourceFileToGroup({ filepath: 'TecMemberController.swift', groupName, project });
-    const resource = project.addResourceFile('TecMemberAssets', {}, group);
+    // Expo's target group is often a logical group with no directory of its own.
+    const groupPath = (project.getPBXGroupByKey(group).path || '').replace(/^"|"$/g, '');
+    const targetPath = path.posix.relative(groupPath || '.', groupName);
+    IOSConfig.XcodeUtils.addBuildSourceFileToGroup({
+      filepath: path.posix.join(targetPath, 'TecMemberController.swift'), groupName, project
+    });
+    const resource = project.addResourceFile(path.posix.join(targetPath, 'TecMemberAssets'), {}, group);
     if (resource) project.pbxFileReferenceSection()[resource.fileRef].lastKnownFileType = 'folder';
     return mod;
   });
