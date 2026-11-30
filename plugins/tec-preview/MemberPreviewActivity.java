@@ -295,7 +295,6 @@ public final class MemberPreviewActivity extends ComponentActivity {
     @Override protected void onResume() { super.onResume(); if (googleMap != null) googleMap.onResume(); }
     @Override protected void onPause() { if (googleMap != null) googleMap.onPause(); super.onPause(); }
     @Override protected void onStop() { if (googleMap != null) googleMap.onStop(); super.onStop(); }
-    @Override protected void onDestroy() { if (googleMap != null) googleMap.onDestroy(); super.onDestroy(); }
     @Override public void onLowMemory() { super.onLowMemory(); if (googleMap != null) googleMap.onLowMemory(); }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -522,6 +521,7 @@ public final class MemberPreviewActivity extends ComponentActivity {
 
     @Override protected void onDestroy() {
         if (pendingPhotos != null) pendingPhotos.onReceiveValue(null);
+        if (googleMap != null) googleMap.onDestroy();
         web.destroy();
         super.onDestroy();
     }
