@@ -9,6 +9,8 @@ let rsvps = {}, view = 'home', filter = 'all', toastTimer, revision = 0, modalRe
 let previousEvents = [], galleryEventId = '', eventPhotos = [], galleryStatus = '', galleryRequest = 0;
 let dataError = '', loading = false;
 const splash = $('#tec-splash'), shell = $('#member-app'), dialog = $('#sheet');
+const launchOptions = new URLSearchParams(location.search);
+const splashLaunch = launchOptions.has('launch');
 let announcementRequest = 0;
 let announcementOpening = 0;
 let pendingAnnouncement;
@@ -474,13 +476,21 @@ function setMember(profile) {
   $('.avatar').setAttribute('aria-label','Member account');
   splash.hidden=true; shell.hidden=false;
 }
-async function startMember() {
+async function startMember(splashLogin) {
   const token=++revision;
   const profile=await request('/api/me');
   if (token!==revision) return;
+  if (splashLogin && (!dialog.open || !splashLogin.isConnected || splashLogin.dataset.saving
+      || splashLogin.elements.password.value
+      || splashLogin.elements.email.value!==splashLogin.elements.email.defaultValue)) return;
   if (!profile.member) {
     if (window.TecAndroidPush) void pushDevice('signedOut','signed-out').catch(() => undefined);
-    resetSession(profile.membershipRemoved?'This membership is no longer active.':'');
+    const message=profile.membershipRemoved?'This membership is no longer active.':'';
+    if (splashLogin && !member) {
+      splashLogin.querySelector('.form-error').textContent=message;
+    } else {
+      resetSession(message);
+    }
     return;
   }
   dialog.close(); setMember(profile); placeChatBubble(); void refreshChat();
@@ -489,6 +499,12 @@ async function startMember() {
   if (!consumeDirectPush() && pendingAnnouncement) void showPushAnnouncement();
   else void refreshAnnouncements();
   await refresh();
+}
+function returnToLaunchScreen() {
+  if (!splashLaunch || shell.hidden) return false;
+  shell.hidden=true;
+  splash.hidden=false;
+  return true;
 }
 async function refresh() {
   const token=++revision;
@@ -922,7 +938,12 @@ document.addEventListener('click',async event=>{
     return;
   }
   if(button.id==='register-tec'){event.preventDefault();showRegistration();return;}
-  if(button.id==='signin-tec'){event.preventDefault();showLogin();return;}
+  if(button.id==='signin-tec'){
+    event.preventDefault();
+    showLogin();
+    if (splashLaunch) void startMember(dialog.querySelector('[data-form="login"]')).catch(()=>{});
+    return;
+  }
   const d=button.dataset;
   if(d.action==='close-sheet'){modalRequest++;dialog.close();return;}
   if(d.action==='registration-code'){showRegistrationCode('');return;}
@@ -971,7 +992,9 @@ document.addEventListener('click',async event=>{
   else if(d.action==='updates')await refreshAnnouncements({open:true});
 });
 dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
-window.addEventListener('pageshow',event=>{if(event.persisted)startMember().catch(error=>resetSession(error.message));});
+window.addEventListener('pageshow',event=>{
+  if (event.persisted && (!splashLaunch || !shell.hidden)) startMember().catch(error=>resetSession(error.message));
+});
 document.addEventListener('change',event=>{
   const input=event.target;
   if(input.matches('input[data-primary-vehicle]')){
@@ -1006,6 +1029,8 @@ document.addEventListener('visibilitychange',()=>{
 setInterval(()=>{
   if (!document.hidden && !dialog.open) void refreshAnnouncements();
 },60000);
-startMember().then(()=>{
-  if (!member && new URLSearchParams(location.search).has('register')) showRegistration();
-}).catch(error=>resetSession(error.message));
+if (!splashLaunch) {
+  startMember().then(()=>{
+    if (!member && launchOptions.has('register')) showRegistration();
+  }).catch(error=>resetSession(error.message));
+}
