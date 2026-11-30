@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -35,6 +36,8 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.messaging.FirebaseMessaging;
+import com.google.android.gms.common.ConnectionResult;
+import com.google.android.gms.common.GoogleApiAvailability;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -56,6 +59,7 @@ public final class MemberPreviewActivity extends ComponentActivity {
     private static final String MEMBER_ROOT = "/_tec-android/";
     private static final String MEMBER = "https://" + CLUB_HOST + MEMBER_ROOT + "member.html";
     private WebView web;
+    private TecGoogleMap googleMap;
     private String pendingEmailToken;
     private String pendingPushTarget;
     private String pendingPushMember;
@@ -164,6 +168,23 @@ public final class MemberPreviewActivity extends ComponentActivity {
             });
     }
 
+    private void installGoogleMapBridge(FrameLayout frame) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
+        try {
+            getPackageManager().getServiceInfo(new ComponentName(this, LiveMapService.class), 0);
+            ApplicationInfo app = getPackageManager().getApplicationInfo(getPackageName(), PackageManager.GET_META_DATA);
+            if (app.metaData == null || TextUtils.isEmpty(app.metaData.getString("com.google.android.geo.API_KEY"))) return;
+        } catch (PackageManager.NameNotFoundException disabled) { return; }
+        if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(this) != ConnectionResult.SUCCESS) return;
+        googleMap = new TecGoogleMap(this, frame, web);
+        WebViewCompat.addWebMessageListener(web, "TecGoogleMap", Collections.singleton("https://" + CLUB_HOST),
+                (view, message, origin, mainFrame, reply) -> {
+                    if (!mainFrame || !MEMBER.equals(view.getUrl())) return;
+                    try { googleMap.handle(new JSONObject(message.getData()), reply); }
+                    catch (JSONException | RuntimeException error) { googleMap.unavailable(); }
+                });
+    }
+
     private String installedVersion() {
         try {
             PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
@@ -197,7 +218,12 @@ public final class MemberPreviewActivity extends ComponentActivity {
                 + " TEC-CarClub/1.0 (+https://teccarclub.com)");
         installPushBridge();
         installLiveMapBridge();
+        installGoogleMapBridge(frame);
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                if (googleMap != null) googleMap.hide();
+            }
+
             @Override public void onPageFinished(WebView view, String url) {
                 if (MEMBER.equals(url) && MEMBER.equals(view.getUrl()) && pendingEmailToken != null) {
                     String token = pendingEmailToken;
@@ -264,6 +290,13 @@ public final class MemberPreviewActivity extends ComponentActivity {
         if (!openPush(getIntent(), false) && !openEmailLink(getIntent())
                 && (saved == null || web.restoreState(saved) == null)) web.loadUrl(HOME);
     }
+
+    @Override protected void onStart() { super.onStart(); if (googleMap != null) googleMap.onStart(); }
+    @Override protected void onResume() { super.onResume(); if (googleMap != null) googleMap.onResume(); }
+    @Override protected void onPause() { if (googleMap != null) googleMap.onPause(); super.onPause(); }
+    @Override protected void onStop() { if (googleMap != null) googleMap.onStop(); super.onStop(); }
+    @Override protected void onDestroy() { if (googleMap != null) googleMap.onDestroy(); super.onDestroy(); }
+    @Override public void onLowMemory() { super.onLowMemory(); if (googleMap != null) googleMap.onLowMemory(); }
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);

@@ -419,6 +419,16 @@ img.member-list-thumbnail {
 .live-map-tools{position:absolute;top:6px;right:6px;display:grid;gap:5px}
 .live-map-tools button,.live-map-credit{background:#181c24;color:#fff;border:1px solid #6d7883;border-radius:7px}
 .live-map-tools button{min-width:44px;min-height:44px;padding:5px 8px}
+.live-map-satellite,.live-map-native-surface{display:none}
+.google-live-map{display:flex;flex-direction:column}
+.google-live-map :is(.live-map-tiles,.live-map-pins,.live-map-credit){display:none}
+.google-live-map .live-map-native-surface{display:block;flex:1;min-height:0;order:1}
+.google-live-map .live-map-tools{
+  position:static;display:flex;align-items:center;gap:4px;padding:4px;background:#132026;
+}
+.google-live-map .live-map-size{margin-left:auto;order:1}
+.google-live-map .live-map-satellite{display:block}
+.google-live-map .live-map-satellite[aria-pressed="true"]{background:#19533b;border-color:#69a68b}
 .live-map-size{display:grid;place-items:center;justify-self:end;width:44px}
 .live-map-size svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .live-map-shrink-icon,.live-map-expanded .live-map-expand-icon,.live-map-expanded-status{display:none}

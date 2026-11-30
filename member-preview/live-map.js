@@ -15,6 +15,13 @@ let mapPoint = {lat:26.82,lng:-80.12};
 let mapZoom = 11;
 let liveCentered = false;
 let chosenPin = null;
+const googleMapBridge = window.TecGoogleMap;
+let googleMapAvailable = Boolean(googleMapBridge);
+let googleSatellite = false;
+let googleCameraVersion = 0;
+let googleKeepZoom = false;
+let googleMapFrame = 0;
+let lastGoogleMapUpdate = '';
 const mapTileSize = 256;
 const mapProjection = {
   forward(lat,lng,zoom) {
@@ -81,6 +88,9 @@ function clearLiveMap(owner) {
   chosenPin=null;
   mapPoint={lat:26.82,lng:-80.12};
   mapZoom=11;
+  googleSatellite=false;
+  googleKeepZoom=false;
+  googleCameraVersion++;
   syncLiveMap();
 }
 
@@ -104,6 +114,8 @@ function applyLiveState(update) {
     mapPoint={lat:me.lat,lng:me.lng};
     mapZoom=13;
     liveCentered=true;
+    googleKeepZoom=false;
+    googleCameraVersion++;
   }
   if(update.mode==='off'){
     liveCentered=false;
@@ -118,6 +130,7 @@ function liveMapPage() {
     <p class="live-map-intro">Go live to see nearby TEC members who are also sharing. Location history is never saved.</p>
     <div class="live-map-expanded-status" role="status"><span></span><strong hidden></strong></div>
     <div class="live-map" aria-label="Live street map">
+      <div class="live-map-native-surface"></div>
       <div class="live-map-tiles"></div><div class="live-map-pins"></div>
       <div class="live-map-tools" aria-label="Map controls">
         <button type="button" class="live-map-size" data-live-map="toggle-size" aria-label="Expand map">
@@ -126,6 +139,7 @@ function liveMapPage() {
         <button type="button" data-live-map="zoom-in" aria-label="Zoom in">+</button>
         <button type="button" data-live-map="zoom-out" aria-label="Zoom out">−</button>
         <button type="button" data-live-map="recenter">Recenter</button>
+        <button type="button" class="live-map-satellite" data-live-map="satellite" aria-pressed="false">Satellite</button>
       </div>
       <a class="live-map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
     </div>
@@ -183,9 +197,44 @@ function mountLiveMap(viewport) {
   }
 }
 
+function updateGoogleMap() {
+  googleMapFrame=0;
+  if(!googleMapAvailable)return;
+  const surface=$('.google-live-map .live-map-native-surface');
+  const clip=$('.live-map-expanded')||$('#app-scroll');
+  let update={action:'hide'};
+  if(member && surface && clip && !dialog.open && !document.hidden){
+    const area=surface.getBoundingClientRect().toJSON();
+    const bounds=clip.getBoundingClientRect().toJSON();
+    if(area.width>0 && area.height>0 && area.bottom>bounds.top && area.top<bounds.bottom){
+      const members=liveState.mode==='live'?(liveState.members||[]):[];
+      const pins=members.filter(pin=>/^[\w-]{1,80}$/.test(pin.id) && Number.isFinite(pin.lat) && Number.isFinite(pin.lng))
+        .map(pin=>({id:pin.id,lat:pin.lat,lng:pin.lng,own:pin.id===member.id,
+          label:pin.id===member.id?'You':Array.from(String(pin.name||'TEC member')).slice(0,32).join('')}));
+      update={action:'update',area,clip:bounds,viewportWidth:innerWidth,pins,
+        satellite:googleSatellite,center:mapPoint,zoom:mapZoom,cameraVersion:googleCameraVersion,keepZoom:googleKeepZoom};
+    }
+  }
+  const payload=JSON.stringify(update);
+  if(payload!==lastGoogleMapUpdate){
+    lastGoogleMapUpdate=payload;
+    googleMapBridge.postMessage(payload);
+  }
+}
+
+function scheduleGoogleMap() {
+  if(googleMapAvailable&&!googleMapFrame)googleMapFrame=requestAnimationFrame(updateGoogleMap);
+}
+
 function drawLiveMap() {
   const viewport=$('.live-map');
+  scheduleGoogleMap();
   if(!viewport)return;
+  viewport.classList.toggle('google-live-map',googleMapAvailable);
+  if(googleMapAvailable){
+    viewport.querySelector('.live-map-satellite').setAttribute('aria-pressed',String(googleSatellite));
+    return;
+  }
   mountLiveMap(viewport);
   const tileLayer=viewport.querySelector('.live-map-tiles');
   const pinLayer=viewport.querySelector('.live-map-pins');
@@ -242,6 +291,10 @@ function drawLiveMap() {
 }
 
 function changeMapZoom(delta) {
+  if(googleMapAvailable){
+    googleMapBridge.postMessage(JSON.stringify({action:'zoom',delta}));
+    return;
+  }
   mapZoom=Math.max(5,Math.min(18,mapZoom+delta));
   drawLiveMap();
 }
@@ -265,7 +318,7 @@ function syncLiveMap() {
     placeChatBubble();
   }
   const share=$('[data-live-map="share"]');
-  if(!share)return;
+  if(!share){scheduleGoogleMap();return;}
   share.disabled=!active&&!liveAvailable;
   share.textContent=starting?'Cancel':active?'Stop Sharing':'Go Live';
   const idleNote=liveAvailable
@@ -287,11 +340,14 @@ function syncLiveMap() {
 async function handleLiveMapClick(button) {
   const action=button.dataset.liveMap;
   if(action==='toggle-size'){setLiveMapExpanded(!liveMapExpanded);return;}
+  if(action==='satellite'){googleSatellite=!googleSatellite;drawLiveMap();return;}
   if(action==='zoom-in'){changeMapZoom(1);return;}
   if(action==='zoom-out'){changeMapZoom(-1);return;}
   if(action==='recenter'){
     const me=liveState.members?.find(pin=>pin.id===member?.id);
     mapPoint=me?{lat:me.lat,lng:me.lng}:{lat:26.82,lng:-80.12};
+    googleKeepZoom=true;
+    googleCameraVersion++;
     drawLiveMap();return;
   }
   if(!member)return;
@@ -338,5 +394,18 @@ document.addEventListener('click',event=>{
   if(action&&!action.disabled)void handleLiveMapClick(action);
 });
 window.addEventListener('resize',drawLiveMap);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)void readLiveState();});
+if(googleMapAvailable){
+  googleMapBridge.onmessage=event=>{
+    if(event.data!=='unavailable')return;
+    googleMapAvailable=false;
+    drawLiveMap();
+  };
+  document.addEventListener('scroll',scheduleGoogleMap,{capture:true,passive:true});
+  document.addEventListener('animationend',scheduleGoogleMap);
+  new MutationObserver(scheduleGoogleMap).observe(dialog,{attributes:true,attributeFilter:['open']});
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(googleMapAvailable)updateGoogleMap();}
+  else{scheduleGoogleMap();void readLiveState();}
+});
 setInterval(()=>{void readLiveState();},1000);

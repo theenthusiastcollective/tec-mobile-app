@@ -7,18 +7,27 @@ module.exports = function withTecPreview(config) {
 
   const activityName = 'com.teccarclub.preview.MemberPreviewActivity';
   const messagingService = 'com.teccarclub.preview.AnnouncementMessagingService';
+  const mapsKey = process.env.TEC_LIVE_MAP_ANDROID === '1' && process.env.TEC_GOOGLE_MAPS_ANDROID_KEY?.trim();
   config = withAppBuildGradle(config, mod => {
-    const marker = 'implementation("com.google.firebase:firebase-messaging:26.0.2")';
-    if (!mod.modResults.contents.includes(marker)) {
+    const libraries = [
+      'com.google.firebase:firebase-messaging:26.0.2',
+      'androidx.webkit:webkit:1.14.0',
+      'com.google.android.gms:play-services-maps:20.1.0',
+    ];
+    const missing = libraries.map(library => `implementation("${library}")`)
+      .filter(line => !mod.modResults.contents.includes(line));
+    if (missing.length) {
       const dependencies = /^dependencies\s*\{/m;
       if (!dependencies.test(mod.modResults.contents)) throw new Error('Android app Gradle dependencies were not found');
       mod.modResults.contents = mod.modResults.contents.replace(dependencies, match =>
-        match + '\n    ' + marker + '\n    implementation("androidx.webkit:webkit:1.14.0")');
+        match + '\n    ' + missing.join('\n    '));
     }
     return mod;
   });
   config = withAndroidManifest(config, mod => {
     const app = AndroidConfig.Manifest.getMainApplicationOrThrow(mod.modResults);
+    if (mapsKey) AndroidConfig.Manifest.addMetaDataItemToMainApplication(app, 'com.google.android.geo.API_KEY', mapsKey);
+    else app['meta-data'] = app['meta-data']?.filter(item => item.$['android:name'] !== 'com.google.android.geo.API_KEY');
     AndroidConfig.Permissions.addPermission(mod.modResults, 'android.permission.POST_NOTIFICATIONS');
     app.service ||= [];
     if (process.env.TEC_LIVE_MAP_ANDROID === '1') {
@@ -80,6 +89,8 @@ module.exports = function withTecPreview(config) {
       path.join(codeDir, 'AnnouncementMessagingService.java'));
     await fs.copyFile(path.join(__dirname, 'tec-preview', 'LiveMapService.java'),
       path.join(codeDir, 'LiveMapService.java'));
+    await fs.copyFile(path.join(__dirname, 'tec-preview', 'TecGoogleMap.java'),
+      path.join(codeDir, 'TecGoogleMap.java'));
     await fs.mkdir(drawables, { recursive: true });
     await fs.copyFile(path.join(__dirname, 'tec-preview', 'res', 'drawable', 'ic_tec_announcement.xml'),
       path.join(drawables, 'ic_tec_announcement.xml'));

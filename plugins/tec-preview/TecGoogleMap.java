@@ -1,0 +1,240 @@
+package com.teccarclub.preview;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.Typeface;
+import android.view.Gravity;
+import android.view.View;
+import android.webkit.WebView;
+import android.widget.FrameLayout;
+import androidx.webkit.JavaScriptReplyProxy;
+import com.google.android.gms.maps.CameraUpdateFactory;
+import com.google.android.gms.maps.GoogleMap;
+import com.google.android.gms.maps.MapView;
+import com.google.android.gms.maps.model.BitmapDescriptorFactory;
+import com.google.android.gms.maps.model.LatLng;
+import com.google.android.gms.maps.model.MapStyleOptions;
+import com.google.android.gms.maps.model.Marker;
+import com.google.android.gms.maps.model.MarkerOptions;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+final class TecGoogleMap {
+    private static final String STREET_STYLE = "["
+            + "{\"elementType\":\"geometry\",\"stylers\":[{\"color\":\"#22282e\"}]},"
+            + "{\"elementType\":\"labels.text.fill\",\"stylers\":[{\"color\":\"#e0e7ec\"}]},"
+            + "{\"elementType\":\"labels.text.stroke\",\"stylers\":[{\"color\":\"#22282e\"}]},"
+            + "{\"featureType\":\"poi\",\"elementType\":\"labels\",\"stylers\":[{\"visibility\":\"off\"}]},"
+            + "{\"featureType\":\"transit\",\"stylers\":[{\"visibility\":\"off\"}]},"
+            + "{\"featureType\":\"water\",\"elementType\":\"geometry\",\"stylers\":[{\"color\":\"#132e43\"}]},"
+            + "{\"featureType\":\"poi.park\",\"elementType\":\"geometry\",\"stylers\":[{\"color\":\"#203a32\"}]},"
+            + "{\"featureType\":\"road\",\"elementType\":\"geometry.fill\",\"stylers\":[{\"color\":\"#454f59\"}]},"
+            + "{\"featureType\":\"road.highway\",\"elementType\":\"geometry.fill\",\"stylers\":[{\"color\":\"#8b714e\"}]}]";
+
+    private final Context context;
+    private final FrameLayout host;
+    private final WebView web;
+    private final Map<String, Marker> markers = new HashMap<>();
+    private final Rect mapBounds = new Rect();
+    private final Rect visibleBounds = new Rect();
+    private FrameLayout overlay;
+    private MapView view;
+    private GoogleMap map;
+    private JavaScriptReplyProxy reply;
+    private JSONObject lastUpdate;
+    private int cameraVersion = -1;
+    private boolean started, resumed, loaded, failed;
+    private final Runnable loadTimeout = this::unavailable;
+
+    TecGoogleMap(Context context, FrameLayout host, WebView web) {
+        this.context = context;
+        this.host = host;
+        this.web = web;
+    }
+
+    void handle(JSONObject message, JavaScriptReplyProxy reply) throws JSONException {
+        this.reply = reply;
+        switch (message.getString("action")) {
+            case "hide": hide(); break;
+            case "update": show(message); break;
+            case "zoom":
+                if (map != null) map.animateCamera(CameraUpdateFactory.zoomBy(message.getInt("delta")));
+                break;
+        }
+    }
+
+    private void show(JSONObject update) throws JSONException {
+        if (failed) { unavailable(); return; }
+        JSONObject area = update.getJSONObject("area");
+        JSONObject clip = update.getJSONObject("clip");
+        double scale = web.getWidth() / update.getDouble("viewportWidth");
+        if (!Double.isFinite(scale) || scale <= 0) { hide(); return; }
+        Rect bounds = toPixels(area, scale);
+        Rect visible = toPixels(clip, scale);
+        if (!visible.intersect(bounds) || !visible.intersect(0, 0, web.getWidth(), web.getHeight())) {
+            hide();
+            return;
+        }
+        lastUpdate = update;
+        if (view == null) createView();
+        if (overlay.getVisibility() != View.VISIBLE && !loaded && resumed) {
+            overlay.postDelayed(loadTimeout, 15000);
+        }
+        if (!bounds.equals(mapBounds) || !visible.equals(visibleBounds)) {
+            mapBounds.set(bounds);
+            visibleBounds.set(visible);
+            FrameLayout.LayoutParams outer = new FrameLayout.LayoutParams(visible.width(), visible.height(), Gravity.TOP | Gravity.LEFT);
+            outer.leftMargin = visible.left;
+            outer.topMargin = visible.top;
+            overlay.setLayoutParams(outer);
+            FrameLayout.LayoutParams inner = new FrameLayout.LayoutParams(bounds.width(), bounds.height(), Gravity.TOP | Gravity.LEFT);
+            inner.leftMargin = bounds.left - visible.left;
+            inner.topMargin = bounds.top - visible.top;
+            view.setLayoutParams(inner);
+        }
+        overlay.setVisibility(View.VISIBLE);
+        updateMap();
+    }
+
+    private static Rect toPixels(JSONObject bounds, double scale) throws JSONException {
+        return new Rect((int) Math.round(bounds.getDouble("left") * scale),
+                (int) Math.round(bounds.getDouble("top") * scale),
+                (int) Math.round(bounds.getDouble("right") * scale),
+                (int) Math.round(bounds.getDouble("bottom") * scale));
+    }
+
+    private void createView() {
+        overlay = new FrameLayout(context);
+        overlay.setVisibility(View.GONE);
+        host.addView(overlay);
+        view = new MapView(context);
+        overlay.addView(view);
+        view.onCreate(null);
+        if (started) view.onStart();
+        if (resumed) view.onResume();
+        view.getMapAsync(googleMap -> {
+            map = googleMap;
+            map.getUiSettings().setMapToolbarEnabled(false);
+            map.getUiSettings().setTiltGesturesEnabled(false);
+            map.setMinZoomPreference(5);
+            map.setMaxZoomPreference(18);
+            map.setOnMapLoadedCallback(() -> {
+                loaded = true;
+                overlay.removeCallbacks(loadTimeout);
+            });
+            updateMap();
+        });
+    }
+
+    private void updateMap() {
+        if (map == null || lastUpdate == null || failed) return;
+        int type = lastUpdate.optBoolean("satellite") ? GoogleMap.MAP_TYPE_HYBRID : GoogleMap.MAP_TYPE_NORMAL;
+        if (map.getMapType() != type || cameraVersion == -1) {
+            map.setMapType(type);
+            map.setMapStyle(type == GoogleMap.MAP_TYPE_NORMAL ? new MapStyleOptions(STREET_STYLE) : null);
+        }
+        int requestedCamera = lastUpdate.optInt("cameraVersion");
+        if (requestedCamera != cameraVersion) {
+            JSONObject center = lastUpdate.optJSONObject("center");
+            float zoom = lastUpdate.optBoolean("keepZoom") && cameraVersion != -1
+                    ? map.getCameraPosition().zoom : (float) lastUpdate.optDouble("zoom", 11);
+            if (center != null) map.moveCamera(CameraUpdateFactory.newLatLngZoom(position(center), zoom));
+            cameraVersion = requestedCamera;
+        }
+        updateMarkers(lastUpdate.optJSONArray("pins"));
+    }
+
+    private static LatLng position(JSONObject point) {
+        return new LatLng(point.optDouble("lat", 0), point.optDouble("lng", 0));
+    }
+
+    private void updateMarkers(JSONArray pins) {
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; pins != null && i < pins.length(); i++) {
+            JSONObject pin = pins.optJSONObject(i);
+            if (pin == null) continue;
+            String id = pin.optString("id");
+            String name = pin.optString("label");
+            boolean own = pin.optBoolean("own");
+            LatLng point = position(pin);
+            seen.add(id);
+            Marker marker = markers.get(id);
+            if (marker == null) {
+                marker = map.addMarker(new MarkerOptions().position(point).title(name).anchor(.5f, 1f)
+                        .zIndex(own ? 1 : 0).icon(BitmapDescriptorFactory.fromBitmap(memberLabel(name, own))));
+                if (marker != null) markers.put(id, marker);
+            } else {
+                if (!point.equals(marker.getPosition())) marker.setPosition(point);
+                if (!name.equals(marker.getTitle())) {
+                    marker.setTitle(name);
+                    marker.setIcon(BitmapDescriptorFactory.fromBitmap(memberLabel(name, own)));
+                }
+            }
+        }
+        Iterator<Map.Entry<String, Marker>> entries = markers.entrySet().iterator();
+        while (entries.hasNext()) {
+            Map.Entry<String, Marker> entry = entries.next();
+            if (!seen.contains(entry.getKey())) {
+                entry.getValue().remove();
+                entries.remove();
+            }
+        }
+    }
+
+    private Bitmap memberLabel(String label, boolean own) {
+        float density = context.getResources().getDisplayMetrics().density;
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setTypeface(Typeface.DEFAULT_BOLD);
+        paint.setTextSize(13 * density);
+        int width = (int) Math.ceil(paint.measureText(label) + 18 * density);
+        int height = (int) Math.ceil(27 * density);
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        paint.setColor(own ? 0xff176243 : 0xff273940);
+        canvas.drawRoundRect(0, 0, width, height, 8 * density, 8 * density, paint);
+        paint.setColor(Color.WHITE);
+        canvas.drawText(label, 9 * density, (height - paint.ascent() - paint.descent()) / 2, paint);
+        return bitmap;
+    }
+
+    void hide() {
+        lastUpdate = null;
+        if (overlay != null) {
+            overlay.removeCallbacks(loadTimeout);
+            overlay.setVisibility(View.GONE);
+        }
+        updateMarkers(null);
+    }
+
+    void unavailable() {
+        failed = true;
+        hide();
+        if (reply != null) reply.postMessage("unavailable");
+    }
+
+    void onStart() { started = true; if (view != null) view.onStart(); }
+    void onResume() {
+        resumed = true;
+        if (view != null) {
+            view.onResume();
+            if (!loaded && overlay.getVisibility() == View.VISIBLE) overlay.postDelayed(loadTimeout, 15000);
+        }
+    }
+    void onPause() {
+        resumed = false;
+        if (view != null) { overlay.removeCallbacks(loadTimeout); view.onPause(); }
+    }
+    void onStop() { started = false; if (view != null) view.onStop(); }
+    void onDestroy() { hide(); if (view != null) view.onDestroy(); }
+    void onLowMemory() { if (view != null) view.onLowMemory(); }
+}
