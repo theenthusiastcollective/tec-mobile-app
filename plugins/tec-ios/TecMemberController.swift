@@ -1,0 +1,463 @@
+import CoreLocation
+import UIKit
+import UniformTypeIdentifiers
+import WebKit
+
+private let clubOrigin = "https://teccarclub.com"
+private let memberHome = URL(string: "tec-member://app/index.html")!
+
+// The web UI is bundled. HTTPS requests and HttpOnly cookies stay in URLSession.
+private final class ClubConnection: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    private lazy var session: URLSession = {
+        let settings = URLSessionConfiguration.default
+        settings.httpCookieAcceptPolicy = .onlyFromMainDocumentDomain
+        settings.urlCache = nil
+        settings.timeoutIntervalForRequest = 18
+        settings.timeoutIntervalForResource = 32
+        return URLSession(configuration: settings, delegate: self, delegateQueue: nil)
+    }()
+
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
+
+    func send(_ path: String, method: String = "GET", body: Data? = nil, contentType: String? = nil)
+        async throws -> (Data, HTTPURLResponse) {
+        guard let components = URLComponents(string: path),
+              components.scheme == nil, components.host == nil, components.fragment == nil,
+              components.path.hasPrefix("/"), !components.path.hasPrefix("//"),
+              !components.path.split(separator: "/").contains(".."),
+              !components.path.contains("\\"), let url = URL(string: clubOrigin + path),
+              url.scheme == "https", url.host == "teccarclub.com", url.port == nil else {
+            throw URLError(.badURL)
+        }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.mainDocumentURL = URL(string: clubOrigin)
+        request.httpMethod = method
+        request.httpBody = body
+        if method != "GET" {
+            request.setValue(clubOrigin, forHTTPHeaderField: "Origin")
+            request.setValue("1", forHTTPHeaderField: "X-TEC-Request")
+        }
+        request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+        let (data, response) = try await session.data(for: request)
+        guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        return (data, response)
+    }
+
+    func json(_ path: String, method: String, body: Data?, contentType: String?)
+        async throws -> (Int, Any) {
+        let (data, response) = try await send(path, method: method, body: body, contentType: contentType)
+        let value = (try? JSONSerialization.jsonObject(with: data)) ?? NSNull()
+        return (response.statusCode, value)
+    }
+}
+
+@MainActor
+private final class MemberAssets: NSObject, WKURLSchemeHandler {
+    private let root = Bundle.main.resourceURL?.appendingPathComponent("TecMemberAssets", isDirectory: true)
+    private let club: ClubConnection
+    private var requests: [ObjectIdentifier: Task<Void, Never>] = [:]
+
+    init(club: ClubConnection) { self.club = club }
+
+    func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
+        guard let url = task.request.url, url.scheme == memberHome.scheme, url.host == memberHome.host,
+              task.request.httpMethod == "GET",
+              !url.path.split(separator: "/").contains(".."), !url.path.contains("\\") else {
+            task.didFailWithError(URLError(.badURL))
+            return
+        }
+        let path = url.path
+        if let root, path == "/index.html" || path.hasPrefix("/assets/") ||
+            ["/styles.css", "/shared.js", "/direct-messages.js", "/live-map.js", "/member.js"].contains(path) {
+            let file = root.appendingPathComponent(String(path.dropFirst())).standardizedFileURL
+            if file.path.hasPrefix(root.standardizedFileURL.path + "/"),
+               let data = try? Data(contentsOf: file) {
+                let types = ["html": "text/html", "js": "text/javascript", "css": "text/css",
+                             "woff": "font/woff", "otf": "font/otf", "webp": "image/webp"]
+                let mimeType = types[file.pathExtension] ?? UTType(filenameExtension: file.pathExtension)?.preferredMIMEType
+                respond(task, url: url, data: data, mimeType: mimeType)
+                return
+            }
+        }
+        guard path.range(of: #"^/(assets/[a-zA-Z0-9_./%-]+|api/media/[a-zA-Z0-9_-]+)$"#,
+                         options: .regularExpression) != nil else {
+            task.didFailWithError(URLError(.fileDoesNotExist))
+            return
+        }
+        let id = ObjectIdentifier(task as AnyObject)
+        let requestPath = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath ?? path
+        requests[id] = Task {
+            defer { requests[id] = nil }
+            do {
+                let (data, response) = try await club.send(requestPath)
+                guard !Task.isCancelled else { return }
+                guard response.statusCode == 200, let mime = response.mimeType, mime.hasPrefix("image/") else {
+                    throw URLError(.badServerResponse)
+                }
+                respond(task, url: url, data: data, mimeType: mime)
+            } catch {
+                if !Task.isCancelled { task.didFailWithError(error) }
+            }
+        }
+    }
+
+    func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {
+        let id = ObjectIdentifier(task as AnyObject)
+        requests.removeValue(forKey: id)?.cancel()
+    }
+
+    private func respond(_ task: WKURLSchemeTask, url: URL, data: Data, mimeType: String?) {
+        task.didReceive(URLResponse(url: url, mimeType: mimeType, expectedContentLength: data.count,
+                                    textEncodingName: mimeType?.hasPrefix("text/") == true ? "utf-8" : nil))
+        task.didReceive(data)
+        task.didFinish()
+    }
+}
+
+@MainActor
+final class TecMemberController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+    private let club = ClubConnection()
+    private lazy var locationSharing = TecLocationSharing(club: club)
+    private var browser: WKWebView!
+    private let preferencesKey = "tec.member.preferences"
+
+    private var appVersion: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
+        return "Version \(version) (\(build))"
+    }
+
+    private var preferences: [String: String] {
+        get { UserDefaults.standard.dictionary(forKey: preferencesKey) as? [String: String] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: preferencesKey) }
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(red: 0.04, green: 0.045, blue: 0.055, alpha: 1)
+        let configuration = WKWebViewConfiguration()
+        configuration.applicationNameForUserAgent = "TECMemberApp (https://teccarclub.com)"
+        configuration.setURLSchemeHandler(MemberAssets(club: club), forURLScheme: memberHome.scheme!)
+        guard let scriptURL = Bundle.main.url(forResource: "ios-bridge", withExtension: "js",
+                                              subdirectory: "TecMemberAssets"),
+              let script = try? String(contentsOf: scriptURL, encoding: .utf8) else {
+            let notice = UILabel(frame: view.bounds)
+            notice.text = "TEC could not load the member app."
+            notice.textColor = .white
+            notice.textAlignment = .center
+            notice.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            view.addSubview(notice)
+            return
+        }
+        let defaults: [String: Any] = ["preferences": preferences, "version": appVersion]
+        let defaultsJSON = (try? JSONSerialization.data(withJSONObject: defaults))
+            .map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+        let source = "window.__tecIOSDefaults = " + defaultsJSON + ";\n" + script
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        )
+        configuration.userContentController.add(MemberBridge(controller: self), name: "tecMember")
+        browser = WKWebView(frame: .zero, configuration: configuration)
+        browser.navigationDelegate = self
+        browser.uiDelegate = self
+        browser.isOpaque = false
+        browser.backgroundColor = view.backgroundColor
+        browser.scrollView.contentInsetAdjustmentBehavior = .never
+        browser.allowsLinkPreview = false
+        browser.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(browser)
+        NSLayoutConstraint.activate([
+            browser.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            browser.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            browser.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            browser.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ])
+        browser.load(URLRequest(url: memberHome))
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if action.targetFrame == nil {
+            decisionHandler(.allow)
+        } else if action.targetFrame?.isMainFrame == true && isMemberPage(action.request.url) {
+            decisionHandler(.allow)
+        } else {
+            if action.navigationType == .linkActivated, action.sourceFrame.isMainFrame {
+                openExternal(action.request.url)
+            }
+            decisionHandler(.cancel)
+        }
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if action.navigationType == .linkActivated, action.sourceFrame.isMainFrame {
+            openExternal(action.request.url)
+        }
+        return nil
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        locationSharing.stop()
+        webView.load(URLRequest(url: memberHome))
+    }
+
+    private func openExternal(_ url: URL?) {
+        guard let url, url.scheme == "https", url.host != nil, url.user == nil, url.password == nil else { return }
+        UIApplication.shared.open(url)
+    }
+
+    private func isMemberPage(_ url: URL?) -> Bool {
+        url?.scheme == memberHome.scheme && url?.host == memberHome.host && url?.path == memberHome.path
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "tecMember", message.frameInfo.isMainFrame,
+              isMemberPage(message.frameInfo.request.url),
+              let envelope = message.body as? [String: Any], let id = envelope["id"] as? Int,
+              let page = envelope["page"] as? String, page.count <= 48,
+              let input = envelope["input"] as? [String: Any], let type = envelope["type"] as? String else { return }
+        Task {
+            let result: [String: Any]
+            do {
+                switch type {
+                case "api": result = try await api(input)
+                case "live": result = await locationSharing.handle(input)
+                case "preference":
+                    savePreference(input)
+                    result = [:]
+                default: return
+                }
+            } catch {
+                result = ["transportError": "TEC could not complete the request. Please try again."]
+            }
+            guard isMemberPage(browser.url) else { return }
+            browser.callAsyncJavaScript("window.TecIOS.complete(page, id, result)",
+                                        arguments: ["page": page, "id": id, "result": result],
+                                        in: nil, contentWorld: .page, completionHandler: nil)
+        }
+    }
+
+    private func savePreference(_ input: [String: Any]) {
+        guard let key = input["key"] as? String,
+              key.range(of: #"^tec-[a-z0-9-]+(?::[A-Za-z0-9_-]+)?$"#, options: .regularExpression) != nil,
+              key.count <= 120 else { return }
+        if let value = input["value"] as? String {
+            guard value.utf8.count <= 24 * 1024, preferences.count < 150 || preferences[key] != nil else { return }
+            preferences[key] = value
+        } else {
+            preferences.removeValue(forKey: key)
+        }
+    }
+
+    private func api(_ input: [String: Any]) async throws -> [String: Any] {
+        guard let path = input["path"] as? String, let method = input["method"] as? String,
+              path.range(of: #"^/api/[A-Za-z0-9_/-]+(?:\?[^#]*)?$"#, options: .regularExpression) != nil,
+              !path.hasPrefix("/api/android/"), ["GET", "POST", "PUT", "PATCH", "DELETE"].contains(method) else {
+            throw URLError(.badURL)
+        }
+        var body = (input["body"] as? String)?.data(using: .utf8)
+        var contentType = body == nil ? nil : "application/json"
+        if let upload = input["upload"] as? [String: Any] {
+            guard path == "/api/uploads", method == "POST",
+                  let mime = upload["mime"] as? String,
+                  mime.range(of: #"^image/[A-Za-z0-9.+-]+$"#, options: .regularExpression) != nil,
+                  let base64 = upload["data"] as? String, base64.utf8.count <= 28 * 1024 * 1024,
+                  let file = Data(base64Encoded: base64), file.count <= 20 * 1024 * 1024,
+                  let kind = upload["kind"] as? String,
+                  kind.range(of: #"^[A-Za-z0-9_-]{1,32}$"#, options: .regularExpression) != nil else {
+                throw URLError(.cannotDecodeContentData)
+            }
+            let boundary = "TEC-" + UUID().uuidString
+            let original = (upload["name"] as? String) ?? "photo"
+            let name = String(original.prefix(100)).replacingOccurrences(of: #"[^A-Za-z0-9_.-]"#, with: "_",
+                                                                         options: .regularExpression)
+            var multipart = Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"kind\"\r\n\r\n\(kind)\r\n".utf8)
+            multipart.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(name)\"\r\nContent-Type: \(mime)\r\n\r\n".utf8))
+            multipart.append(file)
+            multipart.append(Data("\r\n--\(boundary)--\r\n".utf8))
+            body = multipart
+            contentType = "multipart/form-data; boundary=\(boundary)"
+        }
+        if path == "/api/auth/signout" { await locationSharing.stopAndWait() }
+        let (status, data) = try await club.json(path, method: method, body: body, contentType: contentType)
+        if status == 401, path != "/api/auth/password-signin" { locationSharing.stop() }
+        return ["status": status, "data": data]
+    }
+}
+
+@MainActor
+private final class MemberBridge: NSObject, WKScriptMessageHandler {
+    weak var controller: TecMemberController?
+
+    init(controller: TecMemberController) { self.controller = controller }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        controller?.userContentController(userContentController, didReceive: message)
+    }
+}
+
+@MainActor
+private final class TecLocationSharing: NSObject, CLLocationManagerDelegate {
+    private let club: ClubConnection
+    private let manager = CLLocationManager()
+    private var permissionReply: CheckedContinuation<Bool, Never>?
+    private var owner: String?
+    private var session: String?
+    private var eligibleAt: Date?
+    private var lastReply: Date?
+    private var lastAttempt: Date?
+    private var nearby: [[String: Any]] = []
+    private var mode = "off"
+    private var sending = false
+
+    init(club: ClubConnection) {
+        self.club = club
+        super.init()
+        manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+        manager.activityType = .automotiveNavigation
+        manager.pausesLocationUpdatesAutomatically = false
+    }
+
+    func handle(_ input: [String: Any]) async -> [String: Any] {
+        guard let caller = input["memberId"] as? String,
+              caller.range(of: #"^[A-Za-z0-9_-]{1,80}$"#, options: .regularExpression) != nil else {
+            return ["error": "Invalid TEC member."]
+        }
+        switch input["action"] as? String {
+        case "state":
+            if let owner, owner != caller { stop() }
+        case "stop":
+            if owner == caller { stop() }
+        case "start":
+            if owner == caller { return state() }
+            if owner != nil { await stopAndWait() }
+            let id = UUID().uuidString
+            owner = caller
+            session = id
+            mode = "starting"
+            guard await requestPermission(), session == id else {
+                if session == id { stop() }
+                return ["error": "Allow location access in iPhone Settings to go live."]
+            }
+            let (status, reply) = await relay("start", owner: caller, session: id)
+            guard session == id else {
+                if status == 200 { _ = await relay("stop", owner: caller, session: id) }
+                return state()
+            }
+            guard status == 200 else {
+                stop()
+                return ["error": "Live Map could not connect. Try again shortly."]
+            }
+            eligibleAt = Date().addingTimeInterval(max(30, (reply["waitMs"] as? Double ?? 0) / 1000))
+            mode = "countdown"
+            manager.allowsBackgroundLocationUpdates = true
+            manager.showsBackgroundLocationIndicator = true
+            manager.startUpdatingLocation()
+        default: return ["error": "Unknown Live Map action."]
+        }
+        return state()
+    }
+
+    func stop() {
+        guard let previous = clearState() else { return }
+        Task { _ = await relay("stop", owner: previous.owner, session: previous.session) }
+    }
+
+    func stopAndWait() async {
+        guard let previous = clearState() else { return }
+        _ = await relay("stop", owner: previous.owner, session: previous.session)
+    }
+
+    private func clearState() -> (owner: String, session: String)? {
+        guard let owner, let session else { return nil }
+        self.owner = nil
+        self.session = nil
+        mode = "off"
+        eligibleAt = nil
+        lastReply = nil
+        lastAttempt = nil
+        nearby = []
+        sending = false
+        manager.stopUpdatingLocation()
+        let pending = permissionReply
+        permissionReply = nil
+        pending?.resume(returning: false)
+        return (owner, session)
+    }
+
+    private func state() -> [String: Any] {
+        let seconds = eligibleAt.map { max(0, Int(ceil($0.timeIntervalSinceNow))) } ?? 0
+        let live = mode == "live" && (lastReply?.timeIntervalSinceNow ?? -100) > -19
+        let visibleMode = live ? "live" : mode == "live" ? "reconnecting" :
+            mode == "countdown" && seconds == 0 ? "locating" : mode
+        return ["mode": visibleMode, "seconds": seconds, "members": live ? nearby : []]
+    }
+
+    private func requestPermission() async -> Bool {
+        switch manager.authorizationStatus {
+        case .authorizedAlways, .authorizedWhenInUse: return true
+        case .notDetermined:
+            return await withCheckedContinuation { continuation in
+                permissionReply = continuation
+                manager.requestWhenInUseAuthorization()
+            }
+        default: return false
+        }
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let status = manager.authorizationStatus
+        guard status != .notDetermined else { return }
+        let allowed = status == .authorizedAlways || status == .authorizedWhenInUse
+        let pending = permissionReply
+        permissionReply = nil
+        pending?.resume(returning: allowed)
+        if !allowed { stop() }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let owner, let session, let eligibleAt, let fix = locations.last, !sending,
+              Date() >= eligibleAt, fix.timestamp >= eligibleAt, fix.timestamp.timeIntervalSinceNow > -19,
+              fix.horizontalAccuracy >= 0, (lastAttempt?.timeIntervalSinceNow ?? -100) < -4.5 else { return }
+        lastAttempt = Date()
+        sending = true
+        Task {
+            let (status, reply) = await relay("position", owner: owner, session: session, fix: fix)
+            guard self.session == session else { return }
+            sending = false
+            if [401, 403, 409].contains(status) {
+                stop()
+            } else if status == 200, let members = reply["members"] as? [[String: Any]], !members.isEmpty {
+                nearby = members
+                lastReply = Date()
+                mode = "live"
+            }
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        if (error as? CLError)?.code == .denied { stop() }
+    }
+
+    private func relay(_ action: String, owner: String, session: String, fix: CLLocation? = nil)
+        async -> (Int, [String: Any]) {
+        var payload: [String: Any] = ["action": action, "owner": owner, "sessionId": session]
+        if let fix {
+            payload["lat"] = fix.coordinate.latitude
+            payload["lng"] = fix.coordinate.longitude
+        }
+        guard let body = try? JSONSerialization.data(withJSONObject: payload),
+              let (status, reply) = try? await club.json("/api/live-map", method: "POST", body: body,
+                                                        contentType: "application/json") else {
+            return (0, [:])
+        }
+        return (status, reply as? [String: Any] ?? [:])
+    }
+}

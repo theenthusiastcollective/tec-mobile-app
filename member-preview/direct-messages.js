@@ -228,7 +228,7 @@ async function sendDirectMessage(form, message) {
   const panel = activeDirectPanel();
   const state = panel?.directState;
   if (!state?.peerId || !form.isConnected || state.owner !== member?.id) return;
-  if (form.pendingMessage?.text !== message) form.pendingMessage = {text:message,id:crypto.randomUUID()};
+  if (form.pendingMessage?.text !== message) form.pendingMessage = {text:message,id:window.TecIOS ? window.TecIOS.uuid() : crypto.randomUUID()};
   await request(directPath(state.peerId),'POST',{message,clientId:form.pendingMessage.id});
   if (form.elements.message.value === message) form.reset();
   delete form.pendingMessage;

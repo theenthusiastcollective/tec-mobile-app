@@ -39,9 +39,20 @@
       "env": {
         "TEC_LIVE_MAP_ANDROID": "1"
       }
+    },
+    "ios-testflight": {
+      "extends": "production",
+      "env": {
+        "TEC_MEMBER_IOS": "1"
+      }
     }
   },
   "submit": {
-    "production": {}
+    "production": {},
+    "ios-testflight": {
+      "ios": {
+        "ascAppId": "6841192152"
+      }
+    }
   }
 }

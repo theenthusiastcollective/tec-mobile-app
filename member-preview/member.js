@@ -114,7 +114,7 @@ async function showPushAnnouncement() {
     sheet(`<div class="sheet-body">${closeButton()}<h2 id="sheet-title">${esc(announcement.title)}</h2>
       <p>${esc(announcement.body)}</p><button class="action secondary" data-action="updates">All notifications</button></div>`, true);
     const seen = [...new Set([id,...readAnnouncements(memberId)])].slice(0,250);
-    try { localStorage.setItem(announcementKey(memberId),JSON.stringify(seen)); } catch {}
+    try { memberStorage.setItem(announcementKey(memberId),JSON.stringify(seen)); } catch {}
   } catch (error) {
     if (member?.id === memberId && token === modalRequest) toast(error.message);
   }
@@ -134,7 +134,7 @@ function announcementKey(memberId) {
 
 function readAnnouncements(memberId) {
   try {
-    const ids = JSON.parse(localStorage.getItem(announcementKey(memberId)) || '[]');
+    const ids = JSON.parse(memberStorage.getItem(announcementKey(memberId)) || '[]');
     return new Set(Array.isArray(ids) ? ids : []);
   } catch {
     return new Set();
@@ -184,7 +184,7 @@ async function refreshAnnouncements({open = false} = {}) {
         ${history.length ? items(history) : '<p>No older notifications.</p>'}
       </details></div>`, true);
     const seen = [...new Set([...announcements.map(item => item.id), ...read])].slice(0, 250);
-    try { localStorage.setItem(announcementKey(memberId), JSON.stringify(seen)); }
+    try { memberStorage.setItem(announcementKey(memberId), JSON.stringify(seen)); }
     catch { return; }
     setBellUnread(false);
   } catch (error) {
@@ -224,7 +224,7 @@ async function request(path, method='GET', body) {
     options.headers['Content-Type']='application/json';
     options.body=JSON.stringify(body);
   }
-  const response=await fetch(path,options);
+  const response=await (window.TecIOS?.request || fetch)(path,options);
   const data=await response.json().catch(()=>null);
   if (!response.ok || !data) {
     if (response.status===401 && member) resetSession('Please sign in again.');
@@ -243,7 +243,7 @@ shell.append(chatBubble);
 let chatDrag = null, chatDragged = false, chatRequest = 0;
 let chatPosition = null;
 try {
-  const saved = JSON.parse(localStorage.getItem('tec-chat-position'));
+  const saved = JSON.parse(memberStorage.getItem('tec-chat-position'));
   if (saved && ['left','right'].includes(saved.side) && Number.isFinite(saved.offset)) chatPosition = saved;
 } catch {}
 
@@ -292,7 +292,7 @@ function finishChatDrag(event) {
   const box=chatBubble.getBoundingClientRect(), bounds=chatBounds();
   const offset=bounds.inMapLane?(chatPosition?.offset??0):Math.max(0,bounds.bottom-box.top);
   chatPosition={side:box.left+box.width/2<innerWidth/2?'left':'right',offset};
-  try { localStorage.setItem('tec-chat-position',JSON.stringify(chatPosition)); } catch {}
+  try { memberStorage.setItem('tec-chat-position',JSON.stringify(chatPosition)); } catch {}
   placeChatBubble();
 }
 chatBubble.addEventListener('pointerup',finishChatDrag);
@@ -315,7 +315,7 @@ function openGroupChat() {
   void refreshChat();
 }
 function chatRead(key) {
-  try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; }
+  try { return Number(memberStorage.getItem(key)) || 0; } catch { return 0; }
 }
 function chatUnread(show) {
   groupUnread = show;
@@ -353,7 +353,7 @@ async function refreshChat() {
     panel.querySelector('textarea').disabled=paused;
     panel.querySelector('form button').disabled=paused || !!panel.querySelector('form').dataset.saving;
     if(atBottom){
-      try { localStorage.setItem(key,String(Math.max(lastRead,messages[0]?.id||0))); } catch {}
+      try { memberStorage.setItem(key,String(Math.max(lastRead,messages[0]?.id||0))); } catch {}
       chatUnread(false);
     }else chatUnread(messages.some(message=>message.id>lastRead && message.memberId!==owner));
   }catch(error){
@@ -382,7 +382,7 @@ function resetSession(message='') {
 }
 const rememberedEmailKey = 'tec-remembered-email';
 function rememberedEmail() {
-  try { return localStorage.getItem(rememberedEmailKey) || ''; }
+  try { return memberStorage.getItem(rememberedEmailKey) || ''; }
   catch { return ''; }
 }
 function showLogin(message='') {
@@ -417,10 +417,10 @@ function showRegistrationCode(email) {
 const recoveryKey = 'tec-password-request';
 function recoveryEmail() {
   try {
-    const saved = JSON.parse(localStorage.getItem(recoveryKey));
+    const saved = JSON.parse(memberStorage.getItem(recoveryKey));
     if (saved && saved.until > Date.now()) return saved.email;
   } catch {}
-  localStorage.removeItem(recoveryKey);
+  memberStorage.removeItem(recoveryKey);
   return '';
 }
 function showRecoveryCode() {
@@ -640,7 +640,7 @@ function render() {
 }
 function go(next) {
   if(!Object.hasOwn(views,next))return;
-  if(next==='liveMap'&&view!=='liveMap')liveMapExpanded=Boolean(window.TecAndroidLiveMap);
+  if(next==='liveMap'&&view!=='liveMap')liveMapExpanded=Boolean(liveMapBridge);
   if (next === 'photos' && view !== 'photos') {
     galleryEventId = '';
     eventPhotos = [];
@@ -810,14 +810,14 @@ async function submitForm(form) {
   if(kind==='login'){
     await request('/api/auth/password-signin','POST',{email:data.get('email'),password:data.get('password')});
     try {
-      if(data.has('remember')) localStorage.setItem(rememberedEmailKey,String(data.get('email')).trim());
-      else localStorage.removeItem(rememberedEmailKey);
+      if(data.has('remember')) memberStorage.setItem(rememberedEmailKey,String(data.get('email')).trim());
+      else memberStorage.removeItem(rememberedEmailKey);
     } catch {}
-    localStorage.removeItem(recoveryKey);form.elements.password.value='';await startMember();return;
+    memberStorage.removeItem(recoveryKey);form.elements.password.value='';await startMember();return;
   }
   if(kind==='recover'){
     await request('/api/auth/email','POST',{email:data.get('email'),recovery:true});
-    localStorage.setItem(recoveryKey, JSON.stringify({email:String(data.get('email')).trim().toLowerCase(),until:Date.now()+60*60*1000}));
+    memberStorage.setItem(recoveryKey, JSON.stringify({email:String(data.get('email')).trim().toLowerCase(),until:Date.now()+60*60*1000}));
     showRecoveryCode();return;
   }
   if(kind==='confirm-code'){
@@ -840,7 +840,7 @@ async function submitForm(form) {
     if([...password].length<12 || password.length>128)throw new Error('Use 12 to 128 characters.');
     if(password!==data.get('confirm'))throw new Error('Your passwords do not match.');
     await request('/api/auth/password','POST',{password,recoveryEmail:form.recoveryEmail});
-    localStorage.removeItem(recoveryKey);
+    memberStorage.removeItem(recoveryKey);
     form.reset();await startMember();toast('Your new password is saved.');return;
   }
   if(kind==='logout'){

@@ -21,7 +21,7 @@ let googleMapAvailable = Boolean(googleMapBridge);
 let googleTilesPending = false;
 let googleSatellite = false;
 let googleDaylight = false;
-try { googleDaylight=localStorage.getItem('tec-map-daylight')==='true'; } catch {}
+try { googleDaylight=memberStorage.getItem('tec-map-daylight')==='true'; } catch {}
 let googleCameraVersion = 0;
 let googleKeepZoom = false;
 let googleMapFrame = 0;
@@ -40,9 +40,11 @@ const mapProjection = {
   }
 };
 
+const liveMapBridge = window.TecIOSLiveMap || window.TecAndroidLiveMap;
+
 function liveBridge(action,memberId) {
-  const bridge=window.TecAndroidLiveMap;
-  if (!bridge) return Promise.reject(new Error('Live Map is available in the TEC Android app.'));
+  const bridge=liveMapBridge;
+  if (!bridge) return Promise.reject(new Error('Live Map is unavailable on this device.'));
   const requestId=++liveRequestId;
   bridge.onmessage=event=>{
     let message;
@@ -65,7 +67,7 @@ function liveBridge(action,memberId) {
 }
 
 async function prepareLiveMap(owner) {
-  if (!window.TecAndroidLiveMap || liveOwner===owner) return;
+  if (!liveMapBridge || liveOwner===owner) return;
   liveOwner=owner;
   try {
     const {available}=await request('/api/live-map');
@@ -80,7 +82,7 @@ async function prepareLiveMap(owner) {
 }
 
 function clearLiveMap(owner) {
-  if(owner&&window.TecAndroidLiveMap) void liveBridge('stop',owner).catch(()=>{});
+  if(owner&&liveMapBridge) void liveBridge('stop',owner).catch(()=>{});
   liveStatusToken++;
   liveOwner=null;
   liveAvailable=false;
@@ -353,7 +355,7 @@ function syncLiveMap() {
   share.textContent=starting?'Cancel':active?'Stop Sharing':'Go Live';
   const idleNote=liveAvailable
     ?'Your location stays private until the 30-second countdown ends.'
-    :window.TecAndroidLiveMap
+    :liveMapBridge
       ?'Live Map is unavailable while the live location service is offline.'
       :'Live location sharing is unavailable in this build.';
   $('.live-map-message').textContent=liveMessage||note||idleNote;
@@ -381,7 +383,7 @@ async function handleLiveMapClick(button) {
   if(action==='satellite'){googleSatellite=!googleSatellite;drawLiveMap();return;}
   if(action==='theme'){
     googleDaylight=!googleDaylight;
-    try { localStorage.setItem('tec-map-daylight',String(googleDaylight)); } catch {}
+    try { memberStorage.setItem('tec-map-daylight',String(googleDaylight)); } catch {}
     drawLiveMap();return;
   }
   if(action==='zoom-in'){changeMapZoom(1);return;}
@@ -400,7 +402,7 @@ async function handleLiveMapClick(button) {
   if(!stop&&!liveAvailable)return;
   if(!stop&&action!=='confirm'){
     sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Share your live location?</h2>
-      <p>After 30 seconds, nearby TEC members who are also live can see your current location and display name. Sharing continues when you leave this screen or lock your phone. Stop from TEC or the Android notification. No route history is saved.</p>
+      <p>After 30 seconds, nearby TEC members who are also live can see your current location and display name. Sharing continues when you leave this screen or lock your phone. Stop sharing from TEC${window.TecAndroidLiveMap ? ' or the Android notification' : ''}. No route history is saved.</p>
       <button type="button" class="action full" data-live-map="confirm">Go Live</button></div>`,true);
     return;
   }

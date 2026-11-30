@@ -20,7 +20,8 @@
         }
       ],
       "expo-image-picker",
-      "./plugins/with-tec-preview"
+      "./plugins/with-tec-preview",
+      "./plugins/with-tec-ios"
     ],
     "android": {
       "package": "com.teccarclub.app",
