@@ -130,6 +130,56 @@ function applyLiveState(update) {
   syncLiveMap();
 }
 
+function livePins() {
+  if (liveState.mode !== 'live') return [];
+  return (liveState.members || []).filter(pin =>
+    typeof pin.id === 'string' && /^[\w-]{1,80}$/.test(pin.id) &&
+    Number.isFinite(pin.lat) && Number.isFinite(pin.lng));
+}
+
+function updateLiveMemberList() {
+  const list = dialog.open && dialog.querySelector('[data-live-member-list]');
+  if (!list) return;
+  const members = livePins().filter(pin => pin.id !== member?.id)
+    .map(pin => ({id:pin.id, name:String(pin.name || 'TEC member')}));
+  members.sort((a,b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  const emptyMessage = liveState.mode === 'live'
+    ? 'No other nearby members are sharing right now.'
+    : 'Go live to see nearby TEC members who are sharing.';
+  const roster = JSON.stringify(members.length ? members : emptyMessage);
+  if (list.dataset.roster === roster) return;
+  list.dataset.roster = roster;
+  const focused = list.contains(document.activeElement) && document.activeElement.dataset.liveMember;
+  list.innerHTML = members.length
+    ? members.map(pin => `<button type="button" class="action secondary" data-live-member="${pin.id}">${esc(pin.name)}</button>`).join('')
+    : `<p class="empty-state">${emptyMessage}</p>`;
+  if (focused) {
+    const button = list.querySelector(`[data-live-member="${CSS.escape(focused)}"]`) || dialog.querySelector('.close');
+    button.focus({preventScroll:true});
+  }
+}
+
+function showLiveMemberList() {
+  sheet(`<div class="media-dialog-tools">${closeButton()}</div>
+    <div class="sheet-body"><h2 id="sheet-title">Who’s Live</h2>
+      <div class="live-member-list" data-live-member-list aria-live="polite"></div>
+    </div>`, true);
+  updateLiveMemberList();
+}
+
+function focusLiveMember(id) {
+  const pin = livePins().find(candidate => candidate.id === id);
+  if (!pin) { updateLiveMemberList(); return; }
+  chosenPin = pin.id;
+  followBackupMap = false;
+  mapPoint = {lat:pin.lat, lng:pin.lng};
+  googleKeepZoom = true;
+  googleCameraVersion++;
+  dialog.close();
+  if (!liveMapExpanded) $('.live-map')?.scrollIntoView({block:'center'});
+  drawLiveMap();
+}
+
 function liveMapPage() {
   return `<section class="page live-map-page${liveMapExpanded?' live-map-expanded':''}" aria-label="Live Map"><h1 class="page-title">Live Map</h1>
     <button class="action full" type="button" data-live-map="share">Go Live</button>
@@ -139,6 +189,7 @@ function liveMapPage() {
       <div class="live-map-native-surface"></div>
       <div class="live-map-tiles"></div><div class="live-map-pins"></div>
       <div class="live-map-tools" aria-label="Map controls">
+        <button type="button" class="live-map-member-list" data-live-map="member-list">Who’s Live</button>
         <button type="button" class="live-map-size" data-live-map="toggle-size" aria-label="Expand map">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path class="live-map-expand-icon" d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/><path class="live-map-shrink-icon" d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/></svg>
         </button>
@@ -216,13 +267,12 @@ function updateGoogleMap() {
     const area=surface.getBoundingClientRect().toJSON();
     const bounds=clip.getBoundingClientRect().toJSON();
     if(area.width>0 && area.height>0 && area.bottom>bounds.top && area.top<bounds.bottom){
-      const members=liveState.mode==='live'?(liveState.members||[]):[];
-      const pins=members.filter(pin=>/^[\w-]{1,80}$/.test(pin.id) && Number.isFinite(pin.lat) && Number.isFinite(pin.lng))
-        .map(pin=>({id:pin.id,lat:pin.lat,lng:pin.lng,own:pin.id===member.id,
+      const pins=livePins().map(pin=>({id:pin.id,lat:pin.lat,lng:pin.lng,own:pin.id===member.id,
           label:pin.id===member.id?'You':Array.from(String(pin.name||'TEC member')).slice(0,32).join('')}));
       update={action:'update',area,clip:bounds,viewportWidth:innerWidth,pins,
         satellite:googleSatellite,daylight:googleDaylight,center:mapPoint,zoom:mapZoom,
-        cameraVersion:googleCameraVersion,keepZoom:googleKeepZoom};
+        cameraVersion:googleCameraVersion,keepZoom:googleKeepZoom,followOwn:followBackupMap,
+        selectedId:chosenPin};
       if(liveMapExpanded){
         const share=$('[data-live-map="share"]');
         const status=$('.live-map-expanded-status');
@@ -291,10 +341,9 @@ function drawLiveMap() {
     }
   }
   for(const tile of [...tileLayer.children])if(!keep.has(tile.dataset.tile))tile.remove();
-  const pins=liveState.mode==='live'?(liveState.members||[]):[];
+  const pins=livePins();
   const visible=new Set();
   for(const pin of pins){
-    if(!/^[\w-]{1,80}$/.test(pin.id))continue;
     const [px,py]=mapProjection.forward(pin.lat,pin.lng,mapZoom);
     const offset=(px-x+tiles*256*1.5)%(tiles*256)-tiles*128;
     const pxOnMap=offset+rect.width/2,pyOnMap=py-top;
@@ -310,6 +359,7 @@ function drawLiveMap() {
     }
     marker.textContent=pin.id===member?.id?'You':pin.name;
     marker.classList.toggle('live-pin-self',pin.id===member?.id);
+    marker.classList.toggle('live-pin-selected',pin.id===chosenPin);
     marker.style.left=pxOnMap+'px';
     marker.style.top=pyOnMap+'px';
   }
@@ -330,6 +380,7 @@ function changeMapZoom(delta) {
 }
 
 function syncLiveMap() {
+  updateLiveMemberList();
   const phase=pendingLiveStart&&liveState.mode==='off'?'starting':liveState.mode;
   const active=phase!=='off';
   const countdown=phase==='countdown';
@@ -371,6 +422,7 @@ function syncLiveMap() {
 
 async function handleLiveMapClick(button) {
   const action=button.dataset.liveMap;
+  if(action==='member-list'){showLiveMemberList();return;}
   if(action==='toggle-size'){setLiveMapExpanded(!liveMapExpanded);return;}
   if(action==='backup'){
     googleMapBridge.postMessage(JSON.stringify({action:'hide'}));
@@ -388,6 +440,7 @@ async function handleLiveMapClick(button) {
   if(action==='zoom-out'){changeMapZoom(-1);return;}
   if(action==='recenter'){
     followBackupMap=true;
+    chosenPin=null;
     const me=liveState.members?.find(pin=>pin.id===member?.id);
     mapPoint=me?{lat:me.lat,lng:me.lng}:{lat:26.82,lng:-80.12};
     googleKeepZoom=true;
@@ -432,6 +485,8 @@ async function handleLiveMapClick(button) {
 }
 
 document.addEventListener('click',event=>{
+  const entry=event.target.closest('[data-live-member]');
+  if(entry){focusLiveMember(entry.dataset.liveMember);return;}
   const pin=event.target.closest('[data-live-pin]');
   if(pin){chosenPin=pin.dataset.livePin;drawLiveMap();return;}
   const action=event.target.closest('button[data-live-map]');

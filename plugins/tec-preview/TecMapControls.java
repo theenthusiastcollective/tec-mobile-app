@@ -55,6 +55,7 @@ final class TecMapControls extends FrameLayout {
         actions.getLayoutParams().width = LayoutParams.MATCH_PARENT;
         backup = control("Use backup map", "Use backup map", "backup");
         actions.addView(backup);
+        actions.addView(control("Who’s Live", "Who’s Live", "member-list"));
         sharing = control("Go Live", "Go Live", "share");
         sharing.setBackground(panel(0xffa81925, 0xffe07073));
         actions.addView(sharing, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(48)));

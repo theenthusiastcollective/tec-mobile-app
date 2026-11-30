@@ -163,7 +163,7 @@ final class TecGoogleMap {
             nightStyle = applyNight;
         }
         JSONObject mapControls = lastUpdate.optJSONObject("controls");
-        int padding = mapControls == null ? 0 : dp(mapControls.optBoolean("backup") ? 118 : 70);
+        int padding = mapControls == null ? 0 : dp(mapControls.optBoolean("backup") ? 166 : 118);
         if (bottomPadding != padding) {
             map.setPadding(0, 0, 0, padding);
             bottomPadding = padding;
@@ -175,9 +175,9 @@ final class TecGoogleMap {
                     ? map.getCameraPosition().zoom : (float) lastUpdate.optDouble("zoom", 11);
             if (center != null) map.moveCamera(CameraUpdateFactory.newLatLngZoom(position(center), zoom));
             cameraVersion = requestedCamera;
-            follow = true;
+            follow = lastUpdate.optBoolean("followOwn", true);
         }
-        LatLng own = updateMarkers(lastUpdate.optJSONArray("pins"));
+        LatLng own = updateMarkers(lastUpdate.optJSONArray("pins"), lastUpdate.optString("selectedId", ""));
         if (follow && own != null) keepInView(own, mapControls != null);
     }
 
@@ -185,7 +185,7 @@ final class TecGoogleMap {
         return new LatLng(point.optDouble("lat", 0), point.optDouble("lng", 0));
     }
 
-    private LatLng updateMarkers(JSONArray pins) {
+    private LatLng updateMarkers(JSONArray pins, String selectedId) {
         Set<String> seen = new HashSet<>();
         LatLng ownPosition = null;
         for (int i = 0; pins != null && i < pins.length(); i++) {
@@ -194,16 +194,18 @@ final class TecGoogleMap {
             String id = pin.optString("id");
             String name = pin.optString("label");
             boolean own = pin.optBoolean("own");
+            float zIndex = id.equals(selectedId) ? 2 : own ? 1 : 0;
             LatLng point = position(pin);
             if (own) ownPosition = point;
             seen.add(id);
             Marker marker = markers.get(id);
             if (marker == null) {
                 marker = map.addMarker(new MarkerOptions().position(point).title(name).anchor(.5f, 1f)
-                        .zIndex(own ? 1 : 0).icon(BitmapDescriptorFactory.fromBitmap(memberLabel(name, own))));
+                        .zIndex(zIndex).icon(BitmapDescriptorFactory.fromBitmap(memberLabel(name, own))));
                 if (marker != null) markers.put(id, marker);
             } else {
                 if (!point.equals(marker.getPosition())) marker.setPosition(point);
+                if (marker.getZIndex() != zIndex) marker.setZIndex(zIndex);
                 if (!name.equals(marker.getTitle())) {
                     marker.setTitle(name);
                     marker.setIcon(BitmapDescriptorFactory.fromBitmap(memberLabel(name, own)));
