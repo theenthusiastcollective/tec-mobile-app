@@ -163,7 +163,6 @@ final class TecGoogleMap {
         }
         JSONObject mapControls = lastUpdate.optJSONObject("controls");
         int padding = mapControls == null ? 0 : dp(mapControls.optBoolean("backup") ? 166 : 118);
-        if (mapControls != null && mapControls.optBoolean("skip")) padding += dp(48);
         if (bottomPadding != padding) {
             map.setPadding(0, 0, 0, padding);
             bottomPadding = padding;
@@ -229,7 +228,7 @@ final class TecGoogleMap {
         usable.offset(-mapBounds.left, -mapBounds.top);
         usable.inset(usable.width() / 7, usable.height() / 7);
         if (expanded) {
-            usable.top = Math.max(usable.top, dp(110));
+            usable.top = Math.max(usable.top, Math.max(dp(110), controls.headerBottom()));
             usable.bottom = Math.min(usable.bottom, view.getHeight() - bottomPadding - dp(16));
             usable.right = Math.min(usable.right, view.getWidth() - dp(90));
         }

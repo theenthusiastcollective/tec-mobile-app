@@ -185,9 +185,11 @@ function focusLiveMember(id) {
 function liveMapPage() {
   return `<section class="page live-map-page${liveMapExpanded?' live-map-expanded':''}" aria-label="Live Map"><h1 class="page-title">Live Map</h1>
     <button class="action full" type="button" data-live-map="share">Go Live</button>
-    <button class="action full" type="button" data-live-map="skip" hidden>Go Live Now</button>
     <p class="live-map-intro">Go live to see nearby TEC members who are also sharing. Location history is never saved.</p>
-    <div class="live-map-expanded-status" role="status"><span></span><strong hidden></strong></div>
+    <div class="live-map-expanded-status">
+      <div role="status"><span></span><strong hidden></strong></div>
+      <button class="action" type="button" data-live-map="skip" hidden>Go Live Now</button>
+    </div>
     <div class="live-map" aria-label="Live street map">
       <div class="live-map-native-surface"></div>
       <div class="live-map-tiles"></div><div class="live-map-pins"></div>
@@ -525,7 +527,7 @@ if(googleMapAvailable){
   googleMapBridge.onmessage=event=>{
     if(event.data.startsWith('control:')){
       const action=event.data.slice(8);
-      const button=$(`[data-live-map="${CSS.escape(action)}"]`);
+      const button=$(`.live-map-page [data-live-map="${CSS.escape(action)}"]`);
       if(button&&!button.disabled)void handleLiveMapClick(button);
       return;
     }

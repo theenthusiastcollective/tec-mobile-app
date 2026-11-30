@@ -41,6 +41,10 @@ final class TecMapControls extends FrameLayout {
         countdown.setTypeface(null, Typeface.BOLD);
         countdown.setBackground(panel(0xea163329, 0xff406c5e));
         header.addView(countdown);
+        skipCountdown = control("Go Live Now", "Go Live Now", "skip");
+        skipCountdown.setBackground(panel(0xffa81925, 0xffe07073));
+        skipCountdown.setVisibility(GONE);
+        header.addView(skipCountdown);
 
         tools = column(Gravity.TOP | Gravity.END, 10, 118);
         tools.addView(control("↙", "Shrink map", "toggle-size"));
@@ -57,9 +61,6 @@ final class TecMapControls extends FrameLayout {
         backup = control("Use backup map", "Use backup map", "backup");
         actions.addView(backup);
         actions.addView(control("Who’s Live", "Who’s Live", "member-list"));
-        skipCountdown = control("Go Live Now", "Go Live Now", "skip");
-        skipCountdown.setVisibility(GONE);
-        actions.addView(skipCountdown);
         sharing = control("Go Live", "Go Live", "share");
         sharing.setBackground(panel(0xffa81925, 0xffe07073));
         actions.addView(sharing, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(48)));
@@ -85,6 +86,10 @@ final class TecMapControls extends FrameLayout {
         setText(theme, daylight ? "☾" : "☀");
         theme.setContentDescription(daylight ? "Switch to Night" : "Switch to Daylight");
         theme.setVisibility(useSatellite ? GONE : VISIBLE);
+    }
+
+    int headerBottom() {
+        return header.getBottom();
     }
 
     private static void setText(TextView view, String text) {
