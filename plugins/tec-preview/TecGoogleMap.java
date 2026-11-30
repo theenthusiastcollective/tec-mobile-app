@@ -54,7 +54,10 @@ final class TecGoogleMap {
     private JSONObject lastUpdate;
     private int cameraVersion = -1;
     private boolean started, resumed, loaded, failed;
-    private final Runnable loadTimeout = this::unavailable;
+    private final Runnable loadTimeout = () -> {
+        if (map == null) unavailable();
+        else notifyWeb("tiles-pending");
+    };
 
     TecGoogleMap(Context context, FrameLayout host, WebView web) {
         this.context = context;
@@ -131,6 +134,7 @@ final class TecGoogleMap {
             map.setOnMapLoadedCallback(() -> {
                 loaded = true;
                 overlay.removeCallbacks(loadTimeout);
+                notifyWeb("ready");
             });
             updateMap();
         });
@@ -219,7 +223,11 @@ final class TecGoogleMap {
     void unavailable() {
         failed = true;
         hide();
-        if (reply != null) reply.postMessage("unavailable");
+        notifyWeb("unavailable");
+    }
+
+    private void notifyWeb(String message) {
+        if (reply != null) reply.postMessage(message);
     }
 
     void onStart() { started = true; if (view != null) view.onStart(); }

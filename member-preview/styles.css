@@ -435,6 +435,7 @@ img.member-list-thumbnail {
 .live-map-expanded .live-map-shrink-icon{display:inline}
 .app-frame:has(.live-map-expanded) :is(.app-header,.app-footer),
 #member-app:has(.live-map-expanded) .chat-bubble{display:none}
+.app-frame:has(.live-map-page:not(.live-map-expanded)) .app-footer{padding-top:56px}
 .app-frame:has(.live-map-expanded) .app-scroll{overflow:hidden}
 .live-map-page.live-map-expanded{
   position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;gap:8px;
@@ -451,6 +452,8 @@ img.member-list-thumbnail {
 .live-map-expanded-status strong{font-size:clamp(1.5rem,6vw,2rem);font-variant-numeric:tabular-nums;line-height:1}
 .live-map-expanded .live-map{flex:1;min-height:0;height:auto;margin:0}
 .live-map-expanded .live-member-detail{margin:0;overflow-wrap:anywhere}
+.live-map-backup{align-self:center;margin-top:6px;font-size:.8rem}
+.live-map-expanded .live-map-backup{margin-top:0}
 .live-map-page.live-map-expanded [data-live-map="share"]{order:1;flex-shrink:0;margin:0}
 .live-map-credit{position:absolute;bottom:4px;right:4px;padding:3px 5px;font-size:.67rem}
 .live-member-pin{position:absolute;pointer-events:auto;transform:translate(-50%,-100%);max-width:132px;min-height:38px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid #c9ecd8;border-radius:14px 14px 14px 3px;background:#173c2c;padding:5px 8px;font-weight:700}

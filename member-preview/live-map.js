@@ -17,6 +17,7 @@ let liveCentered = false;
 let chosenPin = null;
 const googleMapBridge = window.TecGoogleMap;
 let googleMapAvailable = Boolean(googleMapBridge);
+let googleTilesPending = false;
 let googleSatellite = false;
 let googleCameraVersion = 0;
 let googleKeepZoom = false;
@@ -143,6 +144,7 @@ function liveMapPage() {
       </div>
       <a class="live-map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
     </div>
+    <button type="button" class="action secondary live-map-backup" data-live-map="backup" hidden>Map slow to load? Use backup map</button>
     <div class="live-member-detail" hidden></div>
     <p class="live-map-message" role="status"></p>
   </section>`;
@@ -231,6 +233,7 @@ function drawLiveMap() {
   scheduleGoogleMap();
   if(!viewport)return;
   viewport.classList.toggle('google-live-map',googleMapAvailable);
+  $('[data-live-map="backup"]').hidden=!googleMapAvailable||!googleTilesPending;
   if(googleMapAvailable){
     viewport.querySelector('.live-map-satellite').setAttribute('aria-pressed',String(googleSatellite));
     return;
@@ -340,6 +343,12 @@ function syncLiveMap() {
 async function handleLiveMapClick(button) {
   const action=button.dataset.liveMap;
   if(action==='toggle-size'){setLiveMapExpanded(!liveMapExpanded);return;}
+  if(action==='backup'){
+    googleMapBridge.postMessage(JSON.stringify({action:'hide'}));
+    googleMapAvailable=false;
+    drawLiveMap();
+    return;
+  }
   if(action==='satellite'){googleSatellite=!googleSatellite;drawLiveMap();return;}
   if(action==='zoom-in'){changeMapZoom(1);return;}
   if(action==='zoom-out'){changeMapZoom(-1);return;}
@@ -396,13 +405,13 @@ document.addEventListener('click',event=>{
 window.addEventListener('resize',drawLiveMap);
 if(googleMapAvailable){
   googleMapBridge.onmessage=event=>{
-    if(event.data!=='unavailable')return;
-    googleMapAvailable=false;
+    if(event.data==='unavailable')googleMapAvailable=false;
+    googleTilesPending=event.data==='tiles-pending';
     drawLiveMap();
   };
   document.addEventListener('scroll',scheduleGoogleMap,{capture:true,passive:true});
   document.addEventListener('animationend',scheduleGoogleMap);
-  new MutationObserver(scheduleGoogleMap).observe(dialog,{attributes:true,attributeFilter:['open']});
+  new MutationObserver(scheduleGoogleMap).observe($('#sheet'),{attributes:true,attributeFilter:['open']});
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(googleMapAvailable)updateGoogleMap();}

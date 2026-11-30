@@ -248,10 +248,11 @@ try {
 } catch {}
 
 function chatBounds() {
+  const footer = shell.querySelector('.app-footer');
+  const inMapLane = Boolean(shell.querySelector('.live-map-page:not(.live-map-expanded)'));
   const anchor = liveMapSession.hidden ? shell.querySelector('.tabbar') : liveMapSession;
-  const navTop = anchor.getBoundingClientRect().top;
-  const bottom = navTop - chatBubble.offsetHeight - 12;
-  return {left:9,right:Math.max(9,innerWidth-chatBubble.offsetWidth-9),top:Math.min(10,bottom),bottom};
+  const bottom = inMapLane ? footer.getBoundingClientRect().top+4 : anchor.getBoundingClientRect().top-chatBubble.offsetHeight-12;
+  return {left:9,right:Math.max(9,innerWidth-chatBubble.offsetWidth-9),top:inMapLane?bottom:Math.min(10,bottom),bottom,inMapLane};
 }
 function moveChatBubble(x,y) {
   const b=chatBounds();
@@ -289,7 +290,8 @@ function finishChatDrag(event) {
   chatDrag=null;
   if(!chatDragged)return;
   const box=chatBubble.getBoundingClientRect(), bounds=chatBounds();
-  chatPosition={side:box.left+box.width/2<innerWidth/2?'left':'right',offset:Math.max(0,bounds.bottom-box.top)};
+  const offset=bounds.inMapLane?(chatPosition?.offset??0):Math.max(0,bounds.bottom-box.top);
+  chatPosition={side:box.left+box.width/2<innerWidth/2?'left':'right',offset};
   try { localStorage.setItem('tec-chat-position',JSON.stringify(chatPosition)); } catch {}
   placeChatBubble();
 }
