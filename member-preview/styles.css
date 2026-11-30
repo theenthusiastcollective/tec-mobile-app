@@ -47,15 +47,15 @@ h1,h2,h3,h4,.design-caption strong,.intro-motto,.app-motto{font-weight:400;font-
 @media(max-width:370px){.build-row{margin-inline:-17px;padding-inline:17px;scroll-padding-inline:17px}.build-row>.build-tile{flex-basis:78%}}
 /* Full-width club mark with compact actions layered at the upper right. */
 .app-frame{grid-template-rows:auto minmax(0,1fr) 80px}
-.app-header{position:relative;display:block;padding:38px 12px 12px;background:#090b0e}
+.app-header{--header-control-size:38px;position:relative;display:block;padding:var(--header-control-size) 12px 12px;background:#090b0e}
 .app-header .brand-button{display:block;width:100%;max-width:none;padding:0}
 .app-header .brand-button img{width:100%;height:auto;aspect-ratio:1080 / 240;object-fit:contain}
 .header-actions{position:absolute;top:0;right:6px;gap:0;z-index:2}
-.header-actions .icon-button,.header-actions .avatar{display:grid;place-items:center;width:38px;height:38px;min-width:38px;min-height:38px;padding:0}
+.header-actions .icon-button,.header-actions .avatar,.header-actions .chat-bubble,.app-header .my-garage-shortcut{display:grid;place-items:center;width:var(--header-control-size);height:var(--header-control-size);min-width:var(--header-control-size);min-height:var(--header-control-size);padding:0}
 .header-actions .icon-button svg{width:16px;height:16px;stroke-width:1.7}
 .header-actions .avatar{position:relative;background:transparent;border:0;box-shadow:none;border-radius:8px;font-size:11px}
 .account-mark{display:grid;place-items:center;width:24px;height:24px;border:1px solid #4e2828;border-radius:50%;background:linear-gradient(145deg,#d43e3e,#801818);box-shadow:inset 0 1px #ffffff20,0 2px 6px #0006;color:#fff;font-size:10px;line-height:1;font-weight:700}
-@media(max-width:520px){.app-frame{grid-template-rows:auto minmax(0,1fr) calc(72px + env(safe-area-inset-bottom))}.app-header{padding:calc(38px + env(safe-area-inset-top)) 10px 12px}.header-actions{top:env(safe-area-inset-top);right:4px}}
+@media(max-width:520px){.app-frame{grid-template-rows:auto minmax(0,1fr) calc(72px + env(safe-area-inset-bottom))}.app-header{padding:calc(var(--header-control-size) + env(safe-area-inset-top)) 10px 12px}.header-actions{top:env(safe-area-inset-top);right:4px}}
 /* Metallic red trim: static highlights and fine grain, inspired by painted metal. */
 :root{--metal-red:linear-gradient(105deg,#4c0707 0%,#a51d1d 19%,#e44d4d 35%,#ffafaf 43%,#c93636 48%,#7a1010 71%,#d24b4b 86%,#4a0b0b 100%);--red-grain:repeating-linear-gradient(0deg,#ffffff07 0,#ffffff07 1px,transparent 1px,transparent 3px)}
 .preview-shell{background:radial-gradient(ellipse at 43% 16%,#59131358,transparent 48%),linear-gradient(125deg,#151319,#08090b 75%)}
@@ -63,7 +63,8 @@ h1,h2,h3,h4,.design-caption strong,.intro-motto,.app-motto{font-weight:400;font-
 .app-header{background:radial-gradient(ellipse at 100% 0,#8d20201a,transparent 64%),#090b0e;box-shadow:0 6px 18px #0005}
 .app-header:after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--metal-red);box-shadow:0 1px #260606,0 3px 12px #d4292940;pointer-events:none}
 .header-actions{isolation:isolate}
-.header-actions:before{content:'';position:absolute;inset:4px 1px;border:1px solid #71303070;border-radius:9px;background:linear-gradient(145deg,#4e1b1b80,#21141480 53%,#100e16);box-shadow:inset 0 1px #f0a6a61a,0 2px 7px #0005;z-index:-1;pointer-events:none}
+.header-actions:before,.header-actions:has(.chat-bubble) .icon-button{border:1px solid #71303070;border-radius:7px;background:linear-gradient(145deg,#4e1b1b80,#21141480 53%,#100e16);box-shadow:inset 0 1px #f0a6a61a,0 2px 7px #0005}
+.header-actions:before{content:'';position:absolute;inset:4px 1px;z-index:-1;pointer-events:none}
 .header-actions .icon-button{color:#d4b3b3}
 .account-mark{background:var(--red-grain),linear-gradient(145deg,#f58080,#b52b2b 32%,#7b1212 65%,#3d0a0a);border-color:#b24b4b;box-shadow:inset 0 1px #ffd2d24d,0 2px 6px #0007}
 #app-main{background:radial-gradient(ellipse at 110% 0,#7e181829,transparent 43%),#090b0e}
@@ -272,11 +273,11 @@ dialog[open] {
 .build-caption{width:100%;flex:1}
 .member-garage-body .vehicle-card{margin-top:16px}
 
-.chat-bubble,.member-message-button{width:48px;height:48px;padding:0;display:grid;place-items:center;border:1px solid #ef777788;border-radius:10px;background:linear-gradient(170deg,#a2252c,#71111b 55%,#390a10);color:#fff;box-shadow:0 2px 6px #0009}
+.chat-bubble,.member-message-button,.my-garage-shortcut{width:48px;height:48px;padding:0;display:grid;place-items:center;border:1px solid #ef777788;border-radius:10px;background:linear-gradient(170deg,#a2252c,#71111b 55%,#390a10);color:#fff;box-shadow:0 2px 6px #0009}
 .chat-bubble svg,.member-message-button svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.header-actions .chat-bubble{width:38px;height:38px;flex:none;margin-right:6px;border-radius:7px;touch-action:manipulation}
+.header-actions .chat-bubble{flex:none;margin-right:6px;border-radius:7px;touch-action:manipulation}
 .header-actions .chat-bubble svg{width:23px;height:23px}
-.header-actions:has(.chat-bubble)::before{left:45px}
+.header-actions:has(.chat-bubble)::before{content:none}
 .chat-bubble:has(.chat-unread:not([hidden])){border-color:#70f8a2;background:linear-gradient(170deg,#198648,#106137 55%,#073722);box-shadow:0 0 0 2px #36e77966,0 2px 6px #0009}
 .shop-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0 16px;padding:4px;border:1px solid #492228;border-radius:9px;background:#101115}
 .shop-tabs button{min-height:44px;padding:6px 8px;border:1px solid #30333c;border-radius:6px;background:linear-gradient(#272a32,#17191f);color:#d9dbe1;font-size:.875rem;font-weight:700}
@@ -343,10 +344,9 @@ dialog[open] {
 .member-garage-body .vehicle-copy h3{font-size:clamp(.75rem,3.5vw,.875rem)}
 .build-row .build-caption small{font-size:.625rem}
 
-.my-garage-shortcut{position:absolute;top:env(safe-area-inset-top);left:8px;z-index:2;display:inline-flex;align-items:center;gap:5px;min-height:38px;padding:0 8px;border-radius:8px;background:transparent;color:#f4f4f5;font-size:12px;font-weight:700}
-.my-garage-shortcut span{color:var(--red-highlight)}
-.my-garage-shortcut svg{width:18px;height:18px}
-.my-garage-shortcut[aria-current=page]{background:#4e1b1b80}
+.my-garage-shortcut{position:absolute;top:env(safe-area-inset-top);left:8px;z-index:2;border-radius:7px}
+.my-garage-shortcut svg{width:21px;height:21px}
+.my-garage-shortcut[aria-current=page]{border-color:#ffb0ad}
 .member-list{display:grid;gap:10px;list-style:none;padding:0;margin:16px 0 0}
 .member-list-row{width:100%;display:flex;align-items:center;gap:12px;padding:8px;text-align:left;border:1px solid #8b3b3b66;border-radius:10px;background:linear-gradient(125deg,#24191d,#14181e 73%)}
 .member-list-thumbnail{display:block;flex:0 0 68px;width:68px;height:48px;object-fit:cover;border:1px solid var(--line);border-radius:6px}

@@ -31,7 +31,8 @@ liveMapSession.innerHTML=`<div class="live-session-status">
 $('.app-footer').prepend(liveMapSession);
 myGarageShortcut.className = 'my-garage-shortcut';
 myGarageShortcut.dataset.nav = 'garage';
-myGarageShortcut.innerHTML = `${icon('garage')}<span>MY GARAGE</span>`;
+myGarageShortcut.setAttribute('aria-label','My Garage');
+myGarageShortcut.innerHTML = icon('garage');
 shell.querySelector('.app-header').prepend(myGarageShortcut);
 
 if (window.TecAndroidPush) window.TecAndroidPush.onmessage = ({data}) => {
