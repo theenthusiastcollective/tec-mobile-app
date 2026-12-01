@@ -160,8 +160,11 @@ async function showMapIconSettings() {
     </label>`).join('');
     sheet(`<div class="form-sheet">${heading}<form data-form="map-icon">
       <fieldset class="map-icon-options"><legend>Map Icon</legend>${choices}</fieldset>
+      <p class="map-icon-status" data-map-icon-status role="status"></p>
       ${errorLine}<button class="action full">Save Map Icon</button>
     </form></div>`,true);
+    const form=dialog.querySelector('[data-form="map-icon"]');
+    form.addEventListener('change',()=>{form.querySelector('[data-map-icon-status]').textContent='';});
   } catch (error) {
     if (token !== modalRequest || !dialog.open || member?.id !== owner) return;
     sheet(`<div class="form-sheet">${heading}<p role="alert">${esc(error.message)}</p>

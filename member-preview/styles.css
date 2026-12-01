@@ -596,3 +596,13 @@ img.member-list-thumbnail {
 .form-sheet .map-icon-option input:checked{background:var(--brand-red);border-color:var(--red-highlight)}
 .map-icon-option img{display:block;width:100%;height:auto}
 .map-icon-default{justify-self:center;width:19px;height:19px;background:#176243;border:2px solid #d5f4e5;border-radius:50%}
+
+.sheet-toast-anchor{position:sticky;top:8px;height:0;z-index:10;pointer-events:none}
+#sheet-toast{
+  position:absolute;inset:0 12px auto;margin-inline:auto;width:max-content;max-width:calc(100% - 24px);
+  padding:10px 14px;border:1px solid #68758b;border-radius:9px;background:#303846;color:#fff;
+  box-shadow:0 8px 20px #0007;font-size:13px;opacity:0;
+}
+#sheet-toast.toast-show{opacity:1}
+.form-sheet .map-icon-status{margin:4px 0;color:#a6edc3;font-size:14px}
+.form-sheet .map-icon-status:empty{margin:0}
