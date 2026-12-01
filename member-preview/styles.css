@@ -524,7 +524,18 @@ img.member-list-thumbnail {
 .header-actions:has(.chat-bubble)::before{content:none}
 .header-actions:has(.chat-bubble) .icon-button{border:1px solid #71303070;border-radius:7px;background:linear-gradient(145deg,#4e1b1b80,#21141480 53%,#100e16)}
 .apple-live-map .live-map-tools{flex-wrap:wrap}
-.live-map-page.live-map-expanded:has(.apple-live-map){padding-bottom:max(64px,env(safe-area-inset-bottom))}
-.live-map-expanded .apple-live-map{position:relative;inset:auto;flex:1;min-height:0;border-radius:12px}
-.live-map-expanded .apple-live-map .live-map-native-surface{position:static;inset:auto}
-.live-map-expanded:has(.apple-live-map) .live-map-backup{position:relative;bottom:auto}
+
+[data-tec-platform="ios"] .preview-shell{display:block;min-height:0;padding:0}
+[data-tec-platform="ios"] :is(.design-intro,.design-caption){display:none}
+[data-tec-platform="ios"] .app-frame{
+  height:100dvh;min-height:0;max-height:none;grid-template-columns:minmax(0,1fr);
+  border:0;border-radius:0;box-shadow:none;
+}
+[data-tec-platform="ios"] .header-actions{right:8px}
+[data-tec-platform="ios"] .live-map-expanded .live-map{
+  position:relative;inset:auto;flex:1;min-height:0;border-radius:12px;
+}
+[data-tec-platform="ios"] .live-map-expanded .live-map-native-surface{position:static}
+[data-tec-platform="ios"] .live-map-expanded :is([data-live-map="share"],.live-map-backup){
+  position:static;width:100%;flex-shrink:0;
+}

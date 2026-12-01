@@ -416,11 +416,12 @@ function setMember(profile) {
   $('.avatar').setAttribute('aria-label','Member account');
   splash.hidden=true; shell.hidden=false;
 }
-async function startMember() {
+async function startMember({launch = false} = {}) {
   const token=++revision;
   const profile=await request('/api/me');
   if (token!==revision) return;
   if (!profile.member) {
+    if (launch && window.TecIOS && !member && !profile.membershipRemoved) return;
     if (window.TecAndroidPush) void pushDevice('signedOut','signed-out').catch(() => undefined);
     resetSession(profile.membershipRemoved?'This membership is no longer active.':'');
     return;
@@ -588,7 +589,7 @@ function render() {
 }
 function go(next) {
   if(!Object.hasOwn(views,next))return;
-  if(next==='liveMap'&&view!=='liveMap')liveMapExpanded=Boolean(liveMapBridge);
+  if(next==='liveMap'&&view!=='liveMap')liveMapExpanded=Boolean(liveMapBridge && !window.TecIOS);
   if (next === 'photos' && view !== 'photos') {
     galleryEventId = '';
     eventPhotos = [];
@@ -954,6 +955,9 @@ document.addEventListener('visibilitychange',()=>{
 setInterval(()=>{
   if (!document.hidden && !dialog.open) void refreshAnnouncements();
 },60000);
-startMember().then(()=>{
+startMember({launch:true}).then(()=>{
   if (!member && new URLSearchParams(location.search).has('register')) showRegistration();
-}).catch(error=>resetSession(error.message));
+}).catch(error=>{
+  if (window.TecIOS && !member && dialog.open) return;
+  resetSession(error.message);
+});

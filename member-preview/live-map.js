@@ -168,7 +168,7 @@ function setLiveMapExpanded(expanded) {
 function shrinkLiveMap() {
   if(!liveMapExpanded||view!=='liveMap')return false;
   setLiveMapExpanded(false);
-  $('[data-live-map="toggle-size"]')?.focus();
+  $('[data-live-map="toggle-size"]')?.focus({preventScroll:true});
   return true;
 }
 
@@ -416,7 +416,7 @@ async function handleLiveMapClick(button) {
     else {
       dialog.close();
       setLiveMapExpanded(true);
-      $('[data-live-map="toggle-size"]')?.focus();
+      $('[data-live-map="toggle-size"]')?.focus({preventScroll:true});
       response=await liveBridge('start',owner);
     }
     if(member?.id===owner&&(!start||pendingLiveStart===start)){

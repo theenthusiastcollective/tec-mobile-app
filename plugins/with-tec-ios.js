@@ -58,8 +58,8 @@ module.exports = function withTecIOS(config) {
     const shell = await fs.readFile(index, 'utf8');
     const preview = /<script defer src="app\.js\?v=\d+"><\/script>/;
     if (!preview.test(shell)) throw new Error('Could not locate the TEC member shell entry.');
-    await fs.writeFile(index, shell.replace(preview,
-      '<script defer src="direct-messages.js"></script><script defer src="live-map.js"></script><script defer src="member.js"></script>'));
+    await fs.writeFile(index, shell.replace('<html lang="en">', '<html lang="en" data-tec-platform="ios">')
+      .replace(preview, '<script defer src="direct-messages.js"></script><script defer src="live-map.js"></script><script defer src="member.js"></script>'));
     return mod;
   }]);
 };
