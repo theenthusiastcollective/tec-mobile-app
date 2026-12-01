@@ -531,7 +531,18 @@ img.member-list-thumbnail {
   height:100dvh;min-height:0;max-height:none;grid-template-columns:minmax(0,1fr);
   border:0;border-radius:0;box-shadow:none;
 }
-[data-tec-platform="ios"] .header-actions{right:8px}
+html[data-tec-platform="ios"]{overflow-x:hidden}
+[data-tec-platform="ios"] .app-header{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  gap:0 8px;padding:0 12px 12px;
+}
+[data-tec-platform="ios"] .my-garage-shortcut{
+  position:static;grid-column:1;grid-row:1;justify-self:start;min-width:0;
+}
+[data-tec-platform="ios"] .header-actions{position:static;grid-column:2;grid-row:1;gap:4px}
+[data-tec-platform="ios"] .header-actions .chat-bubble{margin-right:0}
+[data-tec-platform="ios"] .app-header .brand-button{grid-column:1/-1;grid-row:2;min-width:0}
+[data-tec-platform="ios"] :is(input,select,textarea){font-size:16px}
 [data-tec-platform="ios"] .live-map-expanded .live-map{
   position:relative;inset:auto;flex:1;min-height:0;border-radius:12px;
 }
