@@ -56,6 +56,21 @@
      </filter>
     </defs>
    </svg>
+   <template id="dashboard-live-overlay-template">
+    <svg class="dashboard-live-overlay" viewBox="0 0 1200 221" preserveAspectRatio="none" aria-hidden="true">
+     <defs>
+      <clipPath id="ios-live-chrome-clip"><ellipse cx="494.4" cy="108.732" rx="98.4" ry="98.345"/></clipPath>
+      <clipPath id="ios-live-face-clip"><ellipse cx="494.4" cy="108.732" rx="76.2" ry="76.908"/></clipPath>
+      <clipPath id="ios-live-label-clip"><rect x="447.6" y="119.34" width="98.4" height="37.57"/></clipPath>
+     </defs>
+     <image href="assets/tec-dashboard-nav.webp" width="1200" height="221" preserveAspectRatio="none"
+       clip-path="url(#ios-live-chrome-clip)" filter="url(#dashboard-nav-live-chrome)"/>
+     <image href="assets/tec-dashboard-nav.webp" width="1200" height="221" preserveAspectRatio="none"
+       clip-path="url(#ios-live-face-clip)" filter="url(#dashboard-nav-live-face)"/>
+     <image class="dashboard-live-active" href="assets/tec-dashboard-nav.webp" width="1200" height="221" preserveAspectRatio="none"
+       clip-path="url(#ios-live-label-clip)" filter="url(#dashboard-nav-live-led)"/>
+    </svg>
+   </template>
    <nav class="tabbar" aria-label="App navigation"></nav>
    <p class="app-motto"><span>MEET.</span> <span>CRUISE.</span> <span>CONNECT.</span></p>
    <p class="app-version" id="tec-app-version" hidden></p>

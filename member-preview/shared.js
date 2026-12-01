@@ -21,8 +21,12 @@ function nav(){
     tabbar.innerHTML=Object.entries(labels).map(([id,label])=>
       `<button type="button" class="tab" data-nav="${id}">${isMemberApp?'':icon(id)}<span>${label}</span></button>`
     ).join('');
+    if (isMemberApp && window.TecIOS) {
+      const artwork=$('#dashboard-live-overlay-template');
+      if (artwork) tabbar.append(artwork.content.cloneNode(true));
+    }
   }
-  for (const tab of tabbar.children) {
+  for (const tab of tabbar.querySelectorAll('.tab')) {
     if (tab.dataset.nav===current) tab.setAttribute('aria-current','page');
     else tab.removeAttribute('aria-current');
   }
@@ -62,8 +66,11 @@ function cruisePage() {
 let publishedPerks = [];
 let perksRequest = 0;
 
+function perksContent() {
+  return '<p class="page-subtitle"><small>Mention The Enthusiast Collective to receive a discount.</small></p><div class="perk-list" id="perk-list" aria-live="polite">Loading offers…</div>';
+}
 function perksPage() {
-  return '<section class="page"><h1 class="page-title">Member Perks</h1><p class="page-subtitle"><small>Mention The Enthusiast Collective to receive a discount.</small></p><div class="perk-list" id="perk-list" aria-live="polite">Loading offers…</div></section>';
+  return `<section class="page"><h1 class="page-title">Member Perks</h1>${perksContent()}</section>`;
 }
 async function loadPerks() {
   const list = $('#perk-list');

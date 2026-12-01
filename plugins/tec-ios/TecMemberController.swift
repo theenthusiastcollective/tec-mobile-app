@@ -347,6 +347,7 @@ private final class TecLocationSharing: NSObject, @preconcurrency CLLocationMana
     private var session: String?
     private var eligibleAt: Date?
     private var canSkipCountdown = false
+    private var initialFixTask: Task<Void, Never>?
     private var lastReply: Date?
     private var lastAttempt: Date?
     private var nearby: [[String: Any]] = []
@@ -384,7 +385,7 @@ private final class TecLocationSharing: NSObject, @preconcurrency CLLocationMana
             canSkipCountdown = false
             if mode == "countdown" {
                 self.eligibleAt = tappedAt
-                if let fix = manager.location { locationManager(manager, didUpdateLocations: [fix]) }
+                scheduleInitialFix(for: id)
             }
         case "start":
             if owner == caller { return state() }
@@ -412,6 +413,7 @@ private final class TecLocationSharing: NSObject, @preconcurrency CLLocationMana
             manager.allowsBackgroundLocationUpdates = true
             manager.showsBackgroundLocationIndicator = true
             manager.startUpdatingLocation()
+            scheduleInitialFix(for: id)
         default: return ["error": "Unknown Live Map action."]
         }
         return state()
@@ -434,6 +436,8 @@ private final class TecLocationSharing: NSObject, @preconcurrency CLLocationMana
         mode = "off"
         eligibleAt = nil
         canSkipCountdown = false
+        initialFixTask?.cancel()
+        initialFixTask = nil
         lastReply = nil
         lastAttempt = nil
         nearby = []
@@ -443,6 +447,29 @@ private final class TecLocationSharing: NSObject, @preconcurrency CLLocationMana
         permissionReply = nil
         pending?.resume(returning: false)
         return (owner, session)
+    }
+
+    private func scheduleInitialFix(for id: String) {
+        initialFixTask?.cancel()
+        guard let eligibleAt else { return }
+        let delay = max(0, eligibleAt.timeIntervalSinceNow)
+        initialFixTask = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .seconds(delay))
+            } catch {
+                return
+            }
+            guard let self, self.session == id, self.mode == "countdown", !self.sending else { return }
+            self.initialFixTask = nil
+            if let fix = self.manager.location, fix.timestamp >= eligibleAt,
+               fix.timestamp.timeIntervalSinceNow > -19, fix.horizontalAccuracy >= 0 {
+                self.locationManager(self.manager, didUpdateLocations: [fix])
+            } else if UIApplication.shared.applicationState == .active {
+                // Ask for an initial fix again when a stationary device has sent only a pre-countdown sample.
+                self.manager.stopUpdatingLocation()
+                self.manager.startUpdatingLocation()
+            }
+        }
     }
 
     private func state() -> [String: Any] {

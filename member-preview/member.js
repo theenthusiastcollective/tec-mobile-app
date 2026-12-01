@@ -572,13 +572,27 @@ function galleryPage() {
     <div id="gallery-results">${galleryResults()}</div>
   </section>`;
 }
+const shopTabs = {shop:'TEC Merch', perks:'Member Perks'};
 function shopPage() {
-  return `<section class="page"><h1 class="page-title">Shop</h1>
-    <p class="page-subtitle">TEC merchandise is coming soon.</p>
-    <button type="button" class="action secondary" data-nav="perks">Member Perks</button>
+  return `<section class="page shop-page"><h1 class="page-title">Shop</h1>
+    <div class="shop-tabs" role="tablist" aria-label="Shop categories">
+      ${Object.entries(shopTabs).map(([id,label])=>
+        `<button type="button" role="tab" id="shop-tab-${id}" data-shop-page="${id}"
+          aria-selected="${view===id}" aria-controls="shop-panel-${id}" tabindex="${view===id?0:-1}">${label}</button>`).join('')}
+    </div>
+    <section class="shop-panel" id="shop-panel-shop" role="tabpanel" aria-labelledby="shop-tab-shop" tabindex="0" ${view==='shop'?'':'hidden'}>
+      <div class="shop-merch-card"><h2>Coming Soon</h2><p>TEC merchandise will be available here.</p></div>
+    </section>
+    <section class="shop-panel" id="shop-panel-perks" role="tabpanel" aria-labelledby="shop-tab-perks" tabindex="0" ${view==='perks'?'':'hidden'}>
+      ${view==='perks'?perksContent():''}
+    </section>
   </section>`;
 }
-const views={home,events:eventPage,garage:garagePage,members:membersPage,photos:galleryPage,shop:shopPage,perks:perksPage,liveMap:liveMapPage};
+function selectShopTab(next) {
+  if (view!==next) go(next);
+  $(`#shop-tab-${next}`)?.focus({preventScroll:true});
+}
+const views={home,events:eventPage,garage:garagePage,members:membersPage,photos:galleryPage,shop:shopPage,perks:shopPage,liveMap:liveMapPage};
 function render() {
   if (!member) return;
   nav();
@@ -877,6 +891,15 @@ document.addEventListener('submit',async event=>{
   catch(error){form.querySelector('.form-error').textContent=error.message;}
   finally{delete form.dataset.saving;submit.disabled=['chat-message','direct-message'].includes(form.dataset.form) && form.elements.message.disabled;}
 });
+document.addEventListener('keydown',event=>{
+  const tab = event.target.closest('[data-shop-page]');
+  if (!tab) return;
+  const adjacent = tab.dataset.shopPage==='shop' ? 'perks' : 'shop';
+  const destination = {ArrowLeft:adjacent,ArrowRight:adjacent,Home:'shop',End:'perks'}[event.key];
+  if (!destination) return;
+  event.preventDefault();
+  selectShopTab(destination);
+});
 document.addEventListener('click',async event=>{
   const button=event.target.closest('button,a');
   if(!button){
@@ -897,7 +920,8 @@ document.addEventListener('click',async event=>{
   }
   if(!member)return;
   if(handleDirectChatClick(button))return;
-  if(d.nav)go(d.nav);
+  if(d.shopPage)selectShopTab(d.shopPage);
+  else if(d.nav)go(d.nav);
   else if(d.filter){filter=d.filter;render();}
   else if(d.event)await showEvent(d.event);
   else if(d.flyer){const e=events.find(e=>e.id===d.flyer);if(e)imageView(e.title,e.thumbnail);}
