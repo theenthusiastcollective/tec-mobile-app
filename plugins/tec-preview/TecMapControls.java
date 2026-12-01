@@ -10,6 +10,7 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import com.teccarclub.app.R;
 import java.util.function.Consumer;
 import org.json.JSONObject;
 
