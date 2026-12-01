@@ -314,7 +314,8 @@ function updateGoogleMap() {
         .map(pin=>({id:pin.id,lat:pin.lat,lng:pin.lng,own:pin.id===member.id,
           icon:mapIcons.has(pin.icon)?pin.icon:null,
           label:pin.id===member.id?'You':Array.from(String(pin.name||'TEC member')).slice(0,32).join('')}));
-      update={action:'update',area,clip:bounds,viewportWidth:innerWidth,pins,
+      const viewportWidth=appleMapBridge ? $('#member-app').getBoundingClientRect().width : innerWidth;
+      update={action:'update',area,clip:bounds,viewportWidth,pins,
         satellite:googleSatellite,daylight:googleDaylight,center:mapPoint,zoom:mapZoom,
         cameraVersion:googleCameraVersion,keepZoom:googleKeepZoom,followOwn:followBackupMap,selectedId:chosenPin};
       if(liveMapExpanded){

@@ -125,6 +125,7 @@ final class TecMemberController: UIViewController, WKNavigationDelegate, WKUIDel
     private let club = ClubConnection()
     private lazy var locationSharing = TecLocationSharing(club: club)
     private var browser: WKWebView!
+    private var lastViewportSize = CGSize.zero
     private lazy var appleMap = TecAppleMap { [weak self] event in
         guard let self, self.isMemberPage(self.browser.url) else { return }
         self.browser.callAsyncJavaScript("window.TecAppleMap.emit(event)", arguments: ["event": event],
@@ -184,6 +185,31 @@ final class TecMemberController: UIViewController, WKNavigationDelegate, WKUIDel
             browser.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
         browser.load(URLRequest(url: memberHome))
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        syncMemberViewport()
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard isMemberPage(webView.url) else { return }
+        webView.scrollView.setZoomScale(1, animated: false)
+        syncMemberViewport(force: true)
+    }
+
+    private func syncMemberViewport(force: Bool = false) {
+        guard let browser, isMemberPage(browser.url) else { return }
+        let size = browser.bounds.size
+        guard size.width > 0, size.height > 0, force || size != lastViewportSize else { return }
+        lastViewportSize = size
+        browser.callAsyncJavaScript("""
+            const style = document.documentElement.style;
+            style.setProperty('--tec-viewport-width', width + 'px');
+            style.setProperty('--tec-viewport-height', height + 'px');
+            window.dispatchEvent(new Event('resize'));
+            """, arguments: ["width": Int(size.width), "height": Int(size.height)],
+            in: nil, in: .page, completionHandler: nil)
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
