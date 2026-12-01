@@ -47,7 +47,10 @@ final class TecMapControls extends FrameLayout {
         header.addView(skipCountdown);
 
         tools = column(Gravity.TOP | Gravity.END, 10, 118);
-        tools.addView(control("↙", "Shrink map", "toggle-size"));
+        Button shrink = control("", "Shrink map", "toggle-size");
+        shrink.setForeground(context.getDrawable(R.drawable.ic_live_map_shrink));
+        shrink.setForegroundGravity(Gravity.CENTER);
+        tools.addView(shrink);
         tools.addView(control("+", "Zoom in", "zoom-in"));
         tools.addView(control("−", "Zoom out", "zoom-out"));
         tools.addView(control("◎", "Recenter and follow your location", "recenter"));

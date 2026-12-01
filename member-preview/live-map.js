@@ -132,6 +132,43 @@ function applyLiveState(update) {
   syncLiveMap();
 }
 
+const mapIcons = new Map([
+  ['c6-corvette','C6 Corvette'], ['mustang-gt','2017 Mustang GT'], ['f150','F-150 Regular Cab'],
+  ['lifted-ram','Lifted Ram Crew Cab'], ['huracan','Lamborghini Huracán'], ['mustang-cobra','1995 Mustang Cobra'],
+  ['viper-acr','Viper ACR'], ['mx5-miata','2025 Mazda MX-5 Miata'], ['bmw-m3','2026 BMW M3'],
+  ['wrangler','2015 Jeep Wrangler'], ['porsche-911','2023 Porsche 911 Turbo S'], ['vw-gti','2016 VW GTI'],
+  ['m1-abrams','M1 Abrams'], ['ninja-zx10r','Kawasaki Ninja ZX-10R'], ['cessna-172','Cessna 172'],
+  ['tortoise','Giant Tortoise']
+]);
+
+function mapIconImage(icon) {
+  return mapIcons.has(icon) ? `<img src="assets/map-icons/${icon}.png" alt="" width="80" height="36" draggable="false">` : '';
+}
+
+async function showMapIconSettings() {
+  const owner = member.id;
+  const token = ++modalRequest;
+  const heading = `${closeButton()}<h2 id="sheet-title">Settings</h2>`;
+  sheet(`<div class="form-sheet">${heading}<p role="status">Loading settings…</p></div>`,true);
+  try {
+    const {icon} = await request('/api/map-icon');
+    if (token !== modalRequest || !dialog.open || member?.id !== owner) return;
+    const selected = mapIcons.has(icon) ? icon : '';
+    const choices = [['','Default marker'], ...mapIcons].map(([key,label])=>`<label class="map-icon-option">
+      <input type="radio" name="icon" value="${key}" aria-label="${esc(label)}" ${key===selected?'checked':''}>
+      ${mapIconImage(key) || '<span class="map-icon-default" aria-hidden="true"></span>'}
+    </label>`).join('');
+    sheet(`<div class="form-sheet">${heading}<form data-form="map-icon">
+      <fieldset class="map-icon-options"><legend>Map Icon</legend>${choices}</fieldset>
+      ${errorLine}<button class="action full">Save Map Icon</button>
+    </form></div>`,true);
+  } catch (error) {
+    if (token !== modalRequest || !dialog.open || member?.id !== owner) return;
+    sheet(`<div class="form-sheet">${heading}<p role="alert">${esc(error.message)}</p>
+      <button class="action secondary full" data-action="settings">Try again</button></div>`,true);
+  }
+}
+
 function livePins() {
   if (liveState.mode !== 'live') return [];
   return (liveState.members || []).filter(pin =>
@@ -273,6 +310,7 @@ function updateGoogleMap() {
     const bounds=clip.getBoundingClientRect().toJSON();
     if(area.width>0 && area.height>0 && area.bottom>bounds.top && area.top<bounds.bottom){
       const pins=livePins().map(pin=>({id:pin.id,lat:pin.lat,lng:pin.lng,own:pin.id===member.id,
+          icon:mapIcons.has(pin.icon)?pin.icon:null,
           label:pin.id===member.id?'You':Array.from(String(pin.name||'TEC member')).slice(0,32).join('')}));
       update={action:'update',area,clip:bounds,viewportWidth:innerWidth,pins,
         satellite:googleSatellite,daylight:googleDaylight,center:mapPoint,zoom:mapZoom,
@@ -363,7 +401,13 @@ function drawLiveMap() {
       marker.dataset.livePin=pin.id;
       pinLayer.append(marker);
     }
-    marker.textContent=pin.id===member?.id?'You':pin.name;
+    const label=pin.id===member?.id?'You':String(pin.name||'TEC member');
+    const icon=mapIcons.has(pin.icon)?pin.icon:'';
+    if(marker.dataset.icon!==icon || marker.getAttribute('aria-label')!==label){
+      marker.dataset.icon=icon;
+      marker.setAttribute('aria-label',label);
+      marker.innerHTML=mapIconImage(icon)+`<span>${esc(label)}</span>`;
+    }
     marker.classList.toggle('live-pin-self',pin.id===member?.id);
     marker.classList.toggle('live-pin-selected',pin.id===chosenPin);
     marker.style.left=pxOnMap+'px';

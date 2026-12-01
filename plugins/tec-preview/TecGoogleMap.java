@@ -2,11 +2,14 @@ package com.teccarclub.preview;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.text.TextPaint;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.WebView;
@@ -20,6 +23,8 @@ import com.google.android.gms.maps.model.LatLng;
 import com.google.android.gms.maps.model.MapStyleOptions;
 import com.google.android.gms.maps.model.Marker;
 import com.google.android.gms.maps.model.MarkerOptions;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -45,6 +50,7 @@ final class TecGoogleMap {
     private final FrameLayout host;
     private final WebView web;
     private final Map<String, Marker> markers = new HashMap<>();
+    private final Map<String, Bitmap> markerImages = new HashMap<>();
     private final Rect mapBounds = new Rect();
     private final Rect visibleBounds = new Rect();
     private FrameLayout overlay;
@@ -192,6 +198,7 @@ final class TecGoogleMap {
             if (pin == null) continue;
             String id = pin.optString("id");
             String name = pin.optString("label");
+            String icon = pin.isNull("icon") ? "" : pin.optString("icon");
             boolean own = pin.optBoolean("own");
             float zIndex = id.equals(selectedId) ? 2 : own ? 1 : 0;
             LatLng point = position(pin);
@@ -200,14 +207,18 @@ final class TecGoogleMap {
             Marker marker = markers.get(id);
             if (marker == null) {
                 marker = map.addMarker(new MarkerOptions().position(point).title(name).anchor(.5f, 1f)
-                        .zIndex(zIndex).icon(BitmapDescriptorFactory.fromBitmap(memberLabel(name, own))));
-                if (marker != null) markers.put(id, marker);
+                        .zIndex(zIndex).icon(BitmapDescriptorFactory.fromBitmap(memberMarker(name, own, icon))));
+                if (marker != null) {
+                    marker.setTag(icon);
+                    markers.put(id, marker);
+                }
             } else {
                 if (!point.equals(marker.getPosition())) marker.setPosition(point);
                 if (marker.getZIndex() != zIndex) marker.setZIndex(zIndex);
-                if (!name.equals(marker.getTitle())) {
+                if (!name.equals(marker.getTitle()) || !icon.equals(marker.getTag())) {
                     marker.setTitle(name);
-                    marker.setIcon(BitmapDescriptorFactory.fromBitmap(memberLabel(name, own)));
+                    marker.setIcon(BitmapDescriptorFactory.fromBitmap(memberMarker(name, own, icon)));
+                    marker.setTag(icon);
                 }
             }
         }
@@ -239,6 +250,45 @@ final class TecGoogleMap {
 
     private int dp(int value) {
         return Math.round(value * context.getResources().getDisplayMetrics().density);
+    }
+
+    private Bitmap memberMarker(String label, boolean own, String icon) {
+        Bitmap art = markerArtwork(icon);
+        if (art == null) return memberLabel(label, own);
+        TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        paint.setTypeface(Typeface.DEFAULT_BOLD);
+        paint.setTextSize(dp(10));
+        int padding = dp(5);
+        int width = Math.min(dp(110), Math.max(art.getWidth(), (int) Math.ceil(paint.measureText(label)) + 2 * padding));
+        int artHeight = art.getHeight();
+        int height = artHeight + (int) Math.ceil(paint.descent() - paint.ascent()) + dp(4);
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        canvas.drawBitmap(art, (width - art.getWidth()) / 2f, 0, null);
+        paint.setColor(0xd1000000);
+        canvas.drawRoundRect(0, artHeight, width, height, dp(5), dp(5), paint);
+        paint.setColor(Color.WHITE);
+        paint.setTextAlign(Paint.Align.CENTER);
+        String shown = TextUtils.ellipsize(label, paint, width - 2f * padding, TextUtils.TruncateAt.END).toString();
+        canvas.drawText(shown, width / 2f, artHeight + dp(2) - paint.ascent(), paint);
+        return bitmap;
+    }
+
+    private Bitmap markerArtwork(String icon) {
+        Bitmap cached = markerImages.get(icon);
+        if (cached != null) return cached;
+        if (!icon.matches("[a-z0-9-]{1,24}")) return null;
+        try (InputStream stream = context.getAssets().open("member-preview/assets/map-icons/" + icon + ".png")) {
+            Bitmap artwork = BitmapFactory.decodeStream(stream);
+            if (artwork == null) return null;
+            int width = dp(56);
+            int height = Math.max(1, Math.round((float) width * artwork.getHeight() / artwork.getWidth()));
+            Bitmap scaled = Bitmap.createScaledBitmap(artwork, width, height, true);
+            markerImages.put(icon, scaled);
+            return scaled;
+        } catch (IOException ignored) {
+            return null;
+        }
     }
 
     private Bitmap memberLabel(String label, boolean own) {

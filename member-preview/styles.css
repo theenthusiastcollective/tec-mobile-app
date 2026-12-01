@@ -578,3 +578,21 @@ img.member-list-thumbnail {
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+.live-member-pin[data-icon]:not([data-icon=""]){font-size:10px;line-height:1.2;padding:3px 5px 4px}
+.live-member-pin img{display:block;width:56px;height:auto;margin:auto}
+.map-icon-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;margin:0 0 12px;padding:0;border:0;min-width:0}
+.map-icon-options legend{margin-bottom:8px;font-weight:700}
+.form-sheet .map-icon-option{
+  display:grid;grid-template-columns:18px minmax(0,1fr);
+  align-items:center;gap:4px;padding:5px;margin:0;min-height:46px;cursor:pointer;
+  border:1px solid var(--line);border-radius:7px;
+}
+.form-sheet .map-icon-option input{
+  appearance:none;display:grid;place-items:center;width:18px;height:18px;min-height:0;
+  margin:0;padding:0;border:1px solid var(--muted);border-radius:3px;
+}
+.map-icon-option input:checked::before{content:'✓';font-size:14px;line-height:1;color:#fff}
+.form-sheet .map-icon-option input:checked{background:var(--brand-red);border-color:var(--red-highlight)}
+.map-icon-option img{display:block;width:100%;height:auto}
+.map-icon-default{justify-self:center;width:19px;height:19px;background:#176243;border:2px solid #d5f4e5;border-radius:50%}
