@@ -38,8 +38,8 @@
       ]
     },
     "ios": {
-      "bundleIdentifier": "com.teccarclub.app",
-      "buildNumber": "1",
+      "bundleIdentifier": "com.teccarclub.com",
+      "buildNumber": "8",
       "supportsTablet": true
     },
     "extra": {
