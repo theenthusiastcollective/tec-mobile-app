@@ -132,14 +132,22 @@ function applyLiveState(update) {
   syncLiveMap();
 }
 
-const mapIcons = new Map([
-  ['c6-corvette','C6 Corvette'], ['mustang-gt','2017 Mustang GT'], ['f150','F-150 Regular Cab'],
-  ['lifted-ram','Lifted Ram Crew Cab'], ['huracan','Lamborghini Huracán'], ['mustang-cobra','1995 Mustang Cobra'],
-  ['viper-acr','Viper ACR'], ['mx5-miata','2025 Mazda MX-5 Miata'], ['bmw-m3','2026 BMW M3'],
-  ['wrangler','2015 Jeep Wrangler'], ['porsche-911','2023 Porsche 911 Turbo S'], ['vw-gti','2016 VW GTI'],
-  ['m1-abrams','M1 Abrams'], ['ninja-zx10r','Kawasaki Ninja ZX-10R'], ['cessna-172','Cessna 172'],
-  ['tortoise','Giant Tortoise']
-]);
+const mapIconGroups = [
+  ['Vehicles', [
+    ['c6-corvette','C6 Corvette'], ['mustang-gt','2017 Mustang GT'], ['f150','F-150 Regular Cab'],
+    ['lifted-ram','Lifted Ram Crew Cab'], ['huracan','Lamborghini Huracán'], ['mustang-cobra','1995 Mustang Cobra'],
+    ['viper-acr','Viper ACR'], ['mx5-miata','2025 Mazda MX-5 Miata'], ['bmw-m3','2026 BMW M3'],
+    ['wrangler','2015 Jeep Wrangler'], ['porsche-911','2023 Porsche 911 Turbo S'], ['vw-gti','2016 VW GTI'],
+    ['m1-abrams','M1 Abrams'], ['ninja-zx10r','Kawasaki Ninja ZX-10R'], ['cessna-172','Cessna 172'],
+    ['flying-saucer','Flying saucer'], ['top-fuel-dragster','Top Fuel dragster']
+  ]],
+  ['Animals', [['tortoise','Giant Tortoise']]],
+  ['Flags', [
+    ['flag-us','United States flag'], ['flag-kr','South Korea flag'], ['flag-jp','Japan flag'],
+    ['flag-de','Germany flag'], ['flag-se','Sweden flag'], ['flag-au','Australia flag']
+  ]]
+];
+const mapIcons = new Map(mapIconGroups.flatMap(([,icons])=>icons));
 
 function mapIconImage(icon) {
   return mapIcons.has(icon) ? `<img src="assets/map-icons/${icon}.png" alt="" width="80" height="36" draggable="false">` : '';
@@ -154,12 +162,19 @@ async function showMapIconSettings() {
     const {icon} = await request('/api/map-icon');
     if (token !== modalRequest || !dialog.open || member?.id !== owner) return;
     const selected = mapIcons.has(icon) ? icon : '';
-    const choices = [['','Default marker'], ...mapIcons].map(([key,label])=>`<label class="map-icon-option">
+    const choice = ([key,label])=>`<label class="map-icon-option">
       <input type="radio" name="icon" value="${key}" aria-label="${esc(label)}" ${key===selected?'checked':''}>
       ${mapIconImage(key) || '<span class="map-icon-default" aria-hidden="true"></span>'}
-    </label>`).join('');
+    </label>`;
+    const groups = mapIconGroups.map(([label,icons])=>`<div class="map-icon-group">
+      <h3>${label}</h3>
+      <div class="map-icon-options">${icons.map(choice).join('')}</div>
+    </div>`).join('');
     sheet(`<div class="form-sheet">${heading}<form data-form="map-icon">
-      <fieldset class="map-icon-options"><legend>Map Icon</legend>${choices}</fieldset>
+      <fieldset class="map-icon-picker"><legend>Map Icon</legend>
+        <div class="map-icon-options">${choice(['','Default marker'])}</div>
+        ${groups}
+      </fieldset>
       <p class="map-icon-status" data-map-icon-status role="status"></p>
       ${errorLine}<button class="action full">Save Map Icon</button>
     </form></div>`,true);
