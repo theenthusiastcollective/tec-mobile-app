@@ -492,7 +492,8 @@ public final class MemberPreviewActivity extends ComponentActivity {
     }
 
     private WebResourceResponse packaged(String path) {
-        if (path != null && path.matches("/(?:assets/)?[A-Za-z0-9_-]+\\.[A-Za-z0-9]+")) {
+        if (path != null && (path.matches("/(?:assets/)?[A-Za-z0-9_-]+\\.[A-Za-z0-9]+")
+                || path.matches("/assets/map-icons/[a-z0-9-]+\\.png"))) {
             try {
                 String ext = path.substring(path.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
                 String type;
