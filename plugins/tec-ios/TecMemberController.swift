@@ -348,7 +348,7 @@ private final class TecLocationSharing: NSObject, @preconcurrency CLLocationMana
         case "start":
             if owner == caller { return state() }
             if owner != nil { await stopAndWait() }
-            let id = UUID().uuidString
+            let id = UUID().uuidString.lowercased()
             owner = caller
             session = id
             mode = "starting"

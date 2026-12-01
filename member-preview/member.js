@@ -425,7 +425,14 @@ async function startMember() {
     resetSession(profile.membershipRemoved?'This membership is no longer active.':'');
     return;
   }
-  dialog.close(); setMember(profile); void refreshChat();
+  const openingMemberView = shell.hidden;
+  dialog.close();
+  setMember(profile);
+  if (openingMemberView && window.TecIOS) {
+    window.scrollTo(0, 0);
+    $('#app-scroll').scrollTop = 0;
+  }
+  void refreshChat();
   syncPush(member.id);
   void refreshDirectUnread();
   if (!consumeDirectPush() && pendingAnnouncement) void showPushAnnouncement();
