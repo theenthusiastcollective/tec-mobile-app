@@ -24,11 +24,13 @@ liveMapSession.id='live-map-session';
 liveMapSession.hidden=true;
 liveMapSession.innerHTML=`<div class="live-session-status">
   <span class="live-session-label"></span><strong class="live-session-countdown" hidden></strong>
+  <button type="button" class="action" data-live-map="skip" hidden>Go Live Now</button>
   </div><button type="button" class="action secondary" data-live-map="stop">Stop Sharing</button>`;
 $('.app-footer').prepend(liveMapSession);
 myGarageShortcut.className = 'my-garage-shortcut';
 myGarageShortcut.dataset.nav = 'garage';
-myGarageShortcut.innerHTML = `${icon('garage')}<span>MY GARAGE</span>`;
+myGarageShortcut.setAttribute('aria-label','My Garage');
+myGarageShortcut.innerHTML = icon('garage');
 shell.querySelector('.app-header').prepend(myGarageShortcut);
 
 if (window.TecAndroidPush) window.TecAndroidPush.onmessage = ({data}) => {
@@ -802,12 +804,15 @@ async function submitForm(form) {
   if(!member)return;
   if (kind==='map-icon') {
     const owner = member.id;
+    const status = form.querySelector('[data-map-icon-status]');
+    status.textContent = '';
+    form.querySelector('.form-error').textContent = '';
     const {icon} = await request('/api/map-icon','PUT',{icon:data.get('icon') || null});
     if (member?.id!==owner || !form.isConnected) return;
     if (liveState.members) {
       applyLiveState({...liveState,members:liveState.members.map(pin=>pin.id===owner?{...pin,icon}:pin)});
     }
-    toast('Map icon saved.');
+    if (form.elements.icon.value === (icon || '')) status.textContent = 'Map icon saved.';
     return;
   }
   if(kind==='remove-vehicle'){

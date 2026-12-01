@@ -346,6 +346,7 @@ private final class TecLocationSharing: NSObject, @preconcurrency CLLocationMana
     private var owner: String?
     private var session: String?
     private var eligibleAt: Date?
+    private var canSkipCountdown = false
     private var lastReply: Date?
     private var lastAttempt: Date?
     private var nearby: [[String: Any]] = []
@@ -371,6 +372,20 @@ private final class TecLocationSharing: NSObject, @preconcurrency CLLocationMana
             if let owner, owner != caller { stop() }
         case "stop":
             if owner == caller { stop() }
+        case "skip":
+            guard owner == caller, let id = session, mode == "countdown", canSkipCountdown,
+                  let eligibleAt, eligibleAt.timeIntervalSinceNow > 0 else { return state() }
+            let tappedAt = Date()
+            let (status, reply) = await relay("skip", owner: caller, session: id)
+            guard session == id else { return state() }
+            guard status == 200, reply["ok"] as? Bool == true else {
+                return ["error": "Go Live Now couldn’t connect. You can wait for the countdown or try again."]
+            }
+            canSkipCountdown = false
+            if mode == "countdown" {
+                self.eligibleAt = tappedAt
+                if let fix = manager.location { locationManager(manager, didUpdateLocations: [fix]) }
+            }
         case "start":
             if owner == caller { return state() }
             if owner != nil { await stopAndWait() }
@@ -392,6 +407,7 @@ private final class TecLocationSharing: NSObject, @preconcurrency CLLocationMana
                 return ["error": "Live Map could not connect. Try again shortly."]
             }
             eligibleAt = Date().addingTimeInterval(max(30, (reply["waitMs"] as? Double ?? 0) / 1000))
+            canSkipCountdown = reply["canSkipCountdown"] as? Bool == true
             mode = "countdown"
             manager.allowsBackgroundLocationUpdates = true
             manager.showsBackgroundLocationIndicator = true
@@ -417,6 +433,7 @@ private final class TecLocationSharing: NSObject, @preconcurrency CLLocationMana
         self.session = nil
         mode = "off"
         eligibleAt = nil
+        canSkipCountdown = false
         lastReply = nil
         lastAttempt = nil
         nearby = []
@@ -433,7 +450,8 @@ private final class TecLocationSharing: NSObject, @preconcurrency CLLocationMana
         let live = mode == "live" && (lastReply?.timeIntervalSinceNow ?? -100) > -19
         let visibleMode = live ? "live" : mode == "live" ? "reconnecting" :
             mode == "countdown" && seconds == 0 ? "locating" : mode
-        return ["mode": visibleMode, "seconds": seconds, "members": live ? nearby : []]
+        return ["mode": visibleMode, "seconds": seconds, "members": live ? nearby : [],
+                "canSkipCountdown": canSkipCountdown && visibleMode == "countdown"]
     }
 
     private func requestPermission() async -> Bool {
@@ -729,6 +747,7 @@ private final class TecAppleMapControls {
     private let countdown = UILabel()
     private let action: (String) -> Void
     private lazy var sharing = button("Go Live", command: "share", red: true)
+    private lazy var skipCountdown = button("Go Live Now", command: "skip", red: true)
     private lazy var backup = button("Use backup map", command: "backup")
     private lazy var satellite = button("Satellite", command: "satellite")
     private lazy var theme = button("☀", command: "theme")
@@ -748,6 +767,8 @@ private final class TecAppleMapControls {
         style(status, size: 14, weight: .regular, green: true)
         style(countdown, size: 26, weight: .bold, green: true)
         for item in [title, status, countdown] { header.addArrangedSubview(item) }
+        skipCountdown.isHidden = true
+        header.addArrangedSubview(skipCountdown)
         let shrink = button("Shrink map", command: "toggle-size")
         shrink.setTitle(nil, for: .normal)
         shrink.setImage(Self.shrinkImage(), for: .normal)
@@ -777,6 +798,9 @@ private final class TecAppleMapControls {
         status.text = controls["status"] as? String
         countdown.text = controls["seconds"] as? String
         countdown.isHidden = countdown.text?.isEmpty != false
+        skipCountdown.isHidden = controls["skip"] as? Bool != true
+        skipCountdown.isEnabled = controls["skipEnabled"] as? Bool == true
+        skipCountdown.alpha = skipCountdown.isEnabled ? 1 : 0.55
         let shareTitle = controls["action"] as? String ?? "Go Live"
         sharing.setTitle(shareTitle, for: .normal)
         sharing.accessibilityLabel = shareTitle

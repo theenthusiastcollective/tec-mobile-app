@@ -27,7 +27,14 @@ function nav(){
     else tab.removeAttribute('aria-current');
   }
 }
-function toast(message){const node=$('#toast');node.textContent=message;node.classList.add('toast-show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>node.classList.remove('toast-show'),4500)}
+function toast(message) {
+  const node = $('#sheet').open ? $('#sheet-toast') : $('#toast');
+  for (const target of [$('#toast'), $('#sheet-toast')]) target.classList.remove('toast-show');
+  node.textContent = message;
+  node.classList.add('toast-show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => node.classList.remove('toast-show'),4500);
+}
 function eventTicket(e,compact=false,index=0){
   const poster=!e.thumbnail ? '' : `<button class="ticket-flyer" data-flyer="${esc(e.id)}" aria-label="View flyer: ${esc(e.title)}"><img src="${esc(e.thumbnail)}" alt="${esc(e.title)} — official event flyer" ${compact&&index===0?'fetchpriority="high"':'loading="lazy"'}></button>`;
   return `<article class="event-ticket event-ticket-compact ${compact?'event-hero':'event-card'}" aria-label="${esc(e.title)}"><div class="ticket-stub">${poster}<time datetime="${e.isoDate}" class="ticket-date"><span>${e.weekday}</span><b>${e.day}</b><span>${e.month}</span><small>${e.year}</small></time></div><div class="ticket-body"><p class="ticket-type">${esc(e.short)}</p><${compact?'h2':'h3'}>${esc(e.title)}</${compact?'h2':'h3'}><p class="ticket-time">${esc(compact?e.startLabel:e.time)}</p><p class="ticket-venue">${esc(e.location)}</p><p class="ticket-address">${esc(e.address)}</p><div class="ticket-footer">${rsvps[e.id]?`<span class="saved-status">${esc(rsvps[e.id])} ${isMemberApp ? "· RSVP" : "· Preview RSVP"}</span>`:''}<button class="action" data-event="${esc(e.id)}">View event</button></div></div></article>`
@@ -93,6 +100,7 @@ function showPerk(id) {
 function closeButton(){return '<button class="close" data-action="close-sheet">Close</button>'}
 function sheet(content, centered = false) {
   const dialog = $('#sheet');
+  $('#sheet-toast').classList.remove('toast-show');
   dialog.classList.toggle('media-dialog', centered);
   $('#sheet-content').innerHTML = content;
   if (!dialog.open) dialog.showModal();
