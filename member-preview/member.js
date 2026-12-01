@@ -589,7 +589,7 @@ function render() {
 }
 function go(next) {
   if(!Object.hasOwn(views,next))return;
-  if(next==='liveMap'&&view!=='liveMap')liveMapExpanded=Boolean(liveMapBridge && !window.TecIOS);
+  if(next==='liveMap'&&view!=='liveMap')liveMapExpanded=Boolean(liveMapBridge);
   if (next === 'photos' && view !== 'photos') {
     galleryEventId = '';
     eventPhotos = [];
@@ -800,6 +800,16 @@ async function submitForm(form) {
     await request('/api/auth/signout','POST',{});resetSession();return;
   }
   if(!member)return;
+  if (kind==='map-icon') {
+    const owner = member.id;
+    const {icon} = await request('/api/map-icon','PUT',{icon:data.get('icon') || null});
+    if (member?.id!==owner || !form.isConnected) return;
+    if (liveState.members) {
+      applyLiveState({...liveState,members:liveState.members.map(pin=>pin.id===owner?{...pin,icon}:pin)});
+    }
+    toast('Map icon saved.');
+    return;
+  }
   if(kind==='remove-vehicle'){
     await request('/api/vehicles/'+encodeURIComponent(id),'DELETE',{updatedAt:form.dataset.updatedAt});
     dialog.close();toast('Vehicle removed from your garage.');await refresh();return;
@@ -903,7 +913,9 @@ document.addEventListener('click',async event=>{
       <label>Gallery photos<input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label>
       ${errorLine}<button class="action full">Upload photos</button>
     </form></div>`, true);
-  else if(d.action==='about')sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">${esc(member.name)}</h2><form data-form="logout">${errorLine}<button class="action secondary full">Sign out</button></form><p><a href="https://teccarclub.com/privacy.html">Privacy Policy</a></p></div>`);
+  else if(d.action==='about')sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">${esc(member.name)}</h2><button class="action secondary full" data-action="settings">Settings</button>
+    <form data-form="logout">${errorLine}<button class="action secondary full">Sign out</button></form><p><a href="https://teccarclub.com/privacy.html">Privacy Policy</a></p></div>`);
+  else if(d.action==='settings')await showMapIconSettings();
   else if (d.action==='push-enable' || d.action==='push-disable') {
     const memberId = member.id;
     const enable = d.action==='push-enable';

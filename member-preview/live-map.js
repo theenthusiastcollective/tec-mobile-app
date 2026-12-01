@@ -21,8 +21,11 @@ const googleMapBridge = appleMapBridge || window.TecGoogleMap;
 let googleMapAvailable = Boolean(googleMapBridge);
 let googleTilesPending = false;
 let googleSatellite = false;
-let googleDaylight = false;
-try { googleDaylight=memberStorage.getItem('tec-map-daylight')==='true'; } catch {}
+let googleDaylight = Boolean(appleMapBridge);
+try {
+  const savedDaylight=memberStorage.getItem('tec-map-daylight');
+  if(savedDaylight!==null)googleDaylight=savedDaylight==='true';
+} catch {}
 let googleCameraVersion = 0;
 let googleKeepZoom = false;
 let googleMapFrame = 0;
@@ -133,6 +136,93 @@ function applyLiveState(update) {
   syncLiveMap();
 }
 
+const mapIcons = new Map([
+  ['c6-corvette','C6 Corvette'], ['mustang-gt','2017 Mustang GT'], ['f150','F-150 Regular Cab'],
+  ['lifted-ram','Lifted Ram Crew Cab'], ['huracan','Lamborghini Huracán'], ['mustang-cobra','1995 Mustang Cobra'],
+  ['viper-acr','Viper ACR'], ['mx5-miata','2025 Mazda MX-5 Miata'], ['bmw-m3','2026 BMW M3'],
+  ['wrangler','2015 Jeep Wrangler'], ['porsche-911','2023 Porsche 911 Turbo S'], ['vw-gti','2016 VW GTI'],
+  ['m1-abrams','M1 Abrams'], ['ninja-zx10r','Kawasaki Ninja ZX-10R'], ['cessna-172','Cessna 172'],
+  ['tortoise','Giant Tortoise']
+]);
+
+function mapIconImage(icon) {
+  return mapIcons.has(icon) ? `<img src="assets/map-icons/${icon}.png" alt="" width="80" height="36" draggable="false">` : '';
+}
+
+async function showMapIconSettings() {
+  const owner = member.id;
+  const token = ++modalRequest;
+  const heading = `${closeButton()}<h2 id="sheet-title">Settings</h2>`;
+  sheet(`<div class="form-sheet">${heading}<p role="status">Loading settings…</p></div>`,true);
+  try {
+    const {icon} = await request('/api/map-icon');
+    if (token !== modalRequest || !dialog.open || member?.id !== owner) return;
+    const selected = mapIcons.has(icon) ? icon : '';
+    const choices = [['','Default marker'], ...mapIcons].map(([key,label])=>`<label class="map-icon-option">
+      <input type="radio" name="icon" value="${key}" aria-label="${esc(label)}" ${key===selected?'checked':''}>
+      ${mapIconImage(key) || '<span class="map-icon-default" aria-hidden="true"></span>'}
+    </label>`).join('');
+    sheet(`<div class="form-sheet">${heading}<form data-form="map-icon">
+      <fieldset class="map-icon-options"><legend>Map Icon</legend>${choices}</fieldset>
+      ${errorLine}<button class="action full">Save Map Icon</button>
+    </form></div>`,true);
+  } catch (error) {
+    if (token !== modalRequest || !dialog.open || member?.id !== owner) return;
+    sheet(`<div class="form-sheet">${heading}<p role="alert">${esc(error.message)}</p>
+      <button class="action secondary full" data-action="settings">Try again</button></div>`,true);
+  }
+}
+
+function livePins() {
+  if (liveState.mode !== 'live') return [];
+  return (liveState.members || []).filter(pin =>
+    typeof pin.id === 'string' && /^[\w-]{1,80}$/.test(pin.id) &&
+    Number.isFinite(pin.lat) && Number.isFinite(pin.lng));
+}
+
+function updateLiveMemberList() {
+  const list = dialog.open && dialog.querySelector('[data-live-member-list]');
+  if (!list) return;
+  const members = livePins().filter(pin => pin.id !== member?.id)
+    .map(pin => ({id:pin.id, name:String(pin.name || 'TEC member')}));
+  members.sort((a,b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  const emptyMessage = liveState.mode === 'live'
+    ? 'No other nearby members are sharing right now.'
+    : 'Go live to see nearby TEC members who are sharing.';
+  const roster = JSON.stringify(members.length ? members : emptyMessage);
+  if (list.dataset.roster === roster) return;
+  list.dataset.roster = roster;
+  const focused = list.contains(document.activeElement) && document.activeElement.dataset.liveMember;
+  list.innerHTML = members.length
+    ? members.map(pin => `<button type="button" class="action secondary" data-live-member="${pin.id}">${esc(pin.name)}</button>`).join('')
+    : `<p class="empty-state">${emptyMessage}</p>`;
+  if (focused) {
+    const button = list.querySelector(`[data-live-member="${CSS.escape(focused)}"]`) || dialog.querySelector('.close');
+    button.focus({preventScroll:true});
+  }
+}
+
+function showLiveMemberList() {
+  sheet(`<div class="media-dialog-tools">${closeButton()}</div>
+    <div class="sheet-body"><h2 id="sheet-title">Who’s Live</h2>
+      <div class="live-member-list" data-live-member-list aria-live="polite"></div>
+    </div>`, true);
+  updateLiveMemberList();
+}
+
+function focusLiveMember(id) {
+  const pin = livePins().find(candidate => candidate.id === id);
+  if (!pin) { updateLiveMemberList(); return; }
+  chosenPin = pin.id;
+  followBackupMap = false;
+  mapPoint = {lat:pin.lat, lng:pin.lng};
+  googleKeepZoom = true;
+  googleCameraVersion++;
+  dialog.close();
+  if (!liveMapExpanded) $('.live-map')?.scrollIntoView({block:'center'});
+  drawLiveMap();
+}
+
 function liveMapPage() {
   return `<section class="page live-map-page${liveMapExpanded?' live-map-expanded':''}" aria-label="Live Map"><h1 class="page-title">Live Map</h1>
     <button class="action full" type="button" data-live-map="share">Go Live</button>
@@ -142,6 +232,7 @@ function liveMapPage() {
       <div class="live-map-native-surface"></div>
       <div class="live-map-tiles"></div><div class="live-map-pins"></div>
       <div class="live-map-tools" aria-label="Map controls">
+        <button type="button" class="live-map-member-list" data-live-map="member-list">Who’s Live</button>
         <button type="button" class="live-map-size" data-live-map="toggle-size" aria-label="Expand map">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path class="live-map-expand-icon" d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/><path class="live-map-shrink-icon" d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/></svg>
         </button>
@@ -219,14 +310,14 @@ function updateGoogleMap() {
     const area=surface.getBoundingClientRect().toJSON();
     const bounds=clip.getBoundingClientRect().toJSON();
     if(area.width>0 && area.height>0 && area.bottom>bounds.top && area.top<bounds.bottom){
-      const members=liveState.mode==='live'?(liveState.members||[]):[];
-      const pins=members.filter(pin=>/^[\w-]{1,80}$/.test(pin.id) && Number.isFinite(pin.lat) && Number.isFinite(pin.lng))
+      const pins=livePins()
         .map(pin=>({id:pin.id,lat:pin.lat,lng:pin.lng,own:pin.id===member.id,
+          icon:mapIcons.has(pin.icon)?pin.icon:null,
           label:pin.id===member.id?'You':Array.from(String(pin.name||'TEC member')).slice(0,32).join('')}));
       update={action:'update',area,clip:bounds,viewportWidth:innerWidth,pins,
         satellite:googleSatellite,daylight:googleDaylight,center:mapPoint,zoom:mapZoom,
-        cameraVersion:googleCameraVersion,keepZoom:googleKeepZoom};
-      if(liveMapExpanded && !appleMapBridge){
+        cameraVersion:googleCameraVersion,keepZoom:googleKeepZoom,followOwn:followBackupMap,selectedId:chosenPin};
+      if(liveMapExpanded){
         const share=$('[data-live-map="share"]');
         const status=$('.live-map-expanded-status');
         update.controls={action:share.textContent,enabled:!share.disabled,
@@ -311,7 +402,13 @@ function drawLiveMap() {
       marker.dataset.livePin=pin.id;
       pinLayer.append(marker);
     }
-    marker.textContent=pin.id===member?.id?'You':pin.name;
+    const label=pin.id===member?.id?'You':String(pin.name||'TEC member');
+    const icon=mapIcons.has(pin.icon)?pin.icon:'';
+    if(marker.dataset.icon!==icon || marker.getAttribute('aria-label')!==label){
+      marker.dataset.icon=icon;
+      marker.setAttribute('aria-label',label);
+      marker.innerHTML=mapIconImage(icon)+`<span>${esc(label)}</span>`;
+    }
     marker.classList.toggle('live-pin-self',pin.id===member?.id);
     marker.style.left=pxOnMap+'px';
     marker.style.top=pyOnMap+'px';
@@ -333,6 +430,7 @@ function changeMapZoom(delta) {
 }
 
 function syncLiveMap() {
+  updateLiveMemberList();
   const phase=pendingLiveStart&&liveState.mode==='off'?'starting':liveState.mode;
   const active=phase!=='off';
   const countdown=phase==='countdown';
@@ -373,6 +471,7 @@ function syncLiveMap() {
 
 async function handleLiveMapClick(button) {
   const action=button.dataset.liveMap;
+  if(action==='member-list'){showLiveMemberList();return;}
   if(action==='toggle-size'){setLiveMapExpanded(!liveMapExpanded);return;}
   if(action==='backup'){
     googleMapBridge.postMessage(JSON.stringify({action:'hide'}));
@@ -390,6 +489,7 @@ async function handleLiveMapClick(button) {
   if(action==='zoom-out'){changeMapZoom(-1);return;}
   if(action==='recenter'){
     followBackupMap=true;
+    chosenPin=null;
     const me=liveState.members?.find(pin=>pin.id===member?.id);
     mapPoint=me?{lat:me.lat,lng:me.lng}:{lat:26.82,lng:-80.12};
     googleKeepZoom=true;
@@ -434,6 +534,8 @@ async function handleLiveMapClick(button) {
 }
 
 document.addEventListener('click',event=>{
+  const listItem=event.target.closest('[data-live-member]');
+  if(listItem){focusLiveMember(listItem.dataset.liveMember);return;}
   const pin=event.target.closest('[data-live-pin]');
   if(pin){chosenPin=pin.dataset.livePin;drawLiveMap();return;}
   const action=event.target.closest('button[data-live-map]');
@@ -444,7 +546,7 @@ if(googleMapAvailable){
   googleMapBridge.onmessage=event=>{
     if(event.data.startsWith('control:')){
       const action=event.data.slice(8);
-      const button=$(`[data-live-map="${CSS.escape(action)}"]`);
+      const button=$(`.live-map-page [data-live-map="${CSS.escape(action)}"]`);
       if(button&&!button.disabled)void handleLiveMapClick(button);
       return;
     }

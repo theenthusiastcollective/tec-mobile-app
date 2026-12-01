@@ -473,12 +473,20 @@ private final class TecLocationSharing: NSObject, @preconcurrency CLLocationMana
 }
 
 
+private final class TecMapAnnotation: MKPointAnnotation {
+    var icon: String?
+}
+
 @MainActor
 private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate {
     private let map = MKMapView()
     private let viewport = UIView()
     private let onEvent: (String) -> Void
-    private var annotations: [String: MKPointAnnotation] = [:]
+    private lazy var controls = TecAppleMapControls(host: viewport) { [weak self] action in
+        self?.onEvent("control:" + action)
+    }
+    private var annotations: [String: TecMapAnnotation] = [:]
+    private var markerImages: [String: UIImage] = [:]
     private var cameraVersion: Int?
     private var needsBackup = false
 
@@ -548,6 +556,10 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate {
         }
         viewport.frame = visible
         map.frame = full.offsetBy(dx: -visible.minX, dy: -visible.minY)
+        let expandedControls = input["controls"] as? [String: Any]
+        controls.update(expandedControls, satellite: input["satellite"] as? Bool == true,
+                        daylight: input["daylight"] as? Bool == true)
+        map.layoutMargins.bottom = expandedControls == nil ? 8 : 116
         viewport.isHidden = false
 
         let mapType: MKMapType = input["satellite"] as? Bool == true ? .satellite : .standard
@@ -567,7 +579,7 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate {
                 let latitude = longitude * Double(full.height / full.width) * cos(center.latitude * .pi / 180)
                 setRegion(center: center, latitude: latitude, longitude: longitude, animated: previouslySet)
             }
-        } else if let ownLocation {
+        } else if input["followOwn"] as? Bool != false, let ownLocation {
             let pin = map.convert(ownLocation, toPointTo: viewport)
             let safe = viewport.bounds.insetBy(dx: viewport.bounds.width * 0.15, dy: viewport.bounds.height * 0.15)
             if !safe.contains(pin) {
@@ -588,9 +600,16 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate {
         for pin in pins {
             guard let id = pin["id"] as? String, let point = coordinate(pin) else { continue }
             visible.insert(id)
-            let annotation = annotations[id] ?? MKPointAnnotation()
+            let icon = pin["icon"] as? String
+            let label = pin["label"] as? String
+            let annotation = annotations[id] ?? TecMapAnnotation()
+            if annotations[id] != nil, annotation.icon != icon || (icon != nil && annotation.title != label) {
+                map.removeAnnotation(annotation)
+                annotations.removeValue(forKey: id)
+            }
             annotation.coordinate = point
-            annotation.title = pin["label"] as? String
+            annotation.title = label
+            annotation.icon = icon
             if annotations[id] == nil {
                 annotations[id] = annotation
                 map.addAnnotation(annotation)
@@ -607,6 +626,59 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate {
         return location
     }
 
+    func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? {
+        guard let marker = annotation as? TecMapAnnotation else { return nil }
+        guard let icon = marker.icon, let image = markerImage(icon) else {
+            let identifier = "default-member-marker"
+            let view = mapView.dequeueReusableAnnotationView(withIdentifier: identifier) as? MKMarkerAnnotationView
+                ?? MKMarkerAnnotationView(annotation: marker, reuseIdentifier: identifier)
+            view.annotation = marker
+            view.titleVisibility = .visible
+            view.canShowCallout = true
+            return view
+        }
+        let identifier = "vehicle-icon"
+        let view = mapView.dequeueReusableAnnotationView(withIdentifier: identifier)
+            ?? MKAnnotationView(annotation: marker, reuseIdentifier: identifier)
+        view.annotation = marker
+        let font = UIFont.systemFont(ofSize: 10, weight: .semibold)
+        let label = (marker.title ?? "TEC member") as NSString
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .center
+        paragraph.lineBreakMode = .byTruncatingTail
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font, .foregroundColor: UIColor.white, .paragraphStyle: paragraph
+        ]
+        let width = min(110, max(56, ceil(label.size(withAttributes: attributes).width) + 10))
+        let nameHeight = ceil(font.lineHeight) + 4
+        let size = CGSize(width: width, height: image.size.height + nameHeight)
+        view.image = UIGraphicsImageRenderer(size: size).image { _ in
+            image.draw(at: CGPoint(x: (width - image.size.width) / 2, y: 0))
+            let badge = CGRect(x: 0, y: image.size.height, width: width, height: nameHeight)
+            UIColor.black.withAlphaComponent(0.82).setFill()
+            UIBezierPath(roundedRect: badge, cornerRadius: 5).fill()
+            label.draw(with: badge.insetBy(dx: 4, dy: 2), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
+                       attributes: attributes, context: nil)
+        }
+        view.centerOffset = CGPoint(x: 0, y: -size.height / 2)
+        view.canShowCallout = true
+        return view
+    }
+
+    private func markerImage(_ icon: String) -> UIImage? {
+        if let image = markerImages[icon] { return image }
+        guard icon.range(of: #"^[a-z0-9-]{1,24}$"#, options: .regularExpression) != nil,
+              let url = Bundle.main.url(forResource: icon, withExtension: "png",
+                                        subdirectory: "TecMemberAssets/assets/map-icons"),
+              let source = UIImage(contentsOfFile: url.path) else { return nil }
+        let size = CGSize(width: 56, height: 56 * source.size.height / source.size.width)
+        let image = UIGraphicsImageRenderer(size: size).image { _ in
+            source.draw(in: CGRect(origin: .zero, size: size))
+        }
+        markerImages[icon] = image
+        return image
+    }
+
     private func coordinate(_ input: [String: Any]) -> CLLocationCoordinate2D? {
         guard let lat = input["lat"] as? Double, let lng = input["lng"] as? Double else { return nil }
         let coordinate = CLLocationCoordinate2D(latitude: lat, longitude: lng)
@@ -619,5 +691,125 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate {
               let width = rect["width"] as? Double, let height = rect["height"] as? Double,
               x.isFinite, y.isFinite, width > 0, height > 0, width < 10_000, height < 10_000 else { return nil }
         return CGRect(x: CGFloat(x), y: CGFloat(y), width: CGFloat(width), height: CGFloat(height))
+    }
+}
+
+@MainActor
+private final class TecAppleMapControls {
+    private let header = UIStackView()
+    private let tools = UIStackView()
+    private let actions = UIStackView()
+    private let status = UILabel()
+    private let countdown = UILabel()
+    private let action: (String) -> Void
+    private lazy var sharing = button("Go Live", command: "share", red: true)
+    private lazy var backup = button("Use backup map", command: "backup")
+    private lazy var satellite = button("Satellite", command: "satellite")
+    private lazy var theme = button("☀", command: "theme")
+
+    init(host: UIView, action: @escaping (String) -> Void) {
+        self.action = action
+        for stack in [header, tools, actions] {
+            stack.axis = .vertical
+            stack.spacing = 4
+            stack.translatesAutoresizingMaskIntoConstraints = false
+            stack.isHidden = true
+            host.addSubview(stack)
+        }
+        let title = UILabel()
+        style(title, size: 18, weight: .bold)
+        title.text = "Live Map"
+        style(status, size: 14, weight: .regular, green: true)
+        style(countdown, size: 26, weight: .bold, green: true)
+        for item in [title, status, countdown] { header.addArrangedSubview(item) }
+        let shrink = button("Shrink map", command: "toggle-size")
+        shrink.setTitle(nil, for: .normal)
+        shrink.setImage(Self.shrinkImage(), for: .normal)
+        let recenter = button("◎", command: "recenter")
+        recenter.accessibilityLabel = "Recenter and follow your location"
+        for item in [shrink, button("+", command: "zoom-in"), button("−", command: "zoom-out"),
+                     recenter, satellite, theme] { tools.addArrangedSubview(item) }
+        tools.arrangedSubviews[1].accessibilityLabel = "Zoom in"
+        tools.arrangedSubviews[2].accessibilityLabel = "Zoom out"
+        for item in [backup, button("Who’s Live", command: "member-list"), sharing] { actions.addArrangedSubview(item) }
+        NSLayoutConstraint.activate([
+            header.topAnchor.constraint(equalTo: host.topAnchor, constant: 8),
+            header.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: 12),
+            header.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: -12),
+            tools.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 20),
+            tools.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: -10),
+            tools.widthAnchor.constraint(equalToConstant: 88),
+            actions.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: 12),
+            actions.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: -12),
+            actions.bottomAnchor.constraint(equalTo: host.bottomAnchor, constant: -12)
+        ])
+    }
+
+    func update(_ controls: [String: Any]?, satellite useSatellite: Bool, daylight: Bool) {
+        for stack in [header, tools, actions] { stack.isHidden = controls == nil }
+        guard let controls else { return }
+        status.text = controls["status"] as? String
+        countdown.text = controls["seconds"] as? String
+        countdown.isHidden = countdown.text?.isEmpty != false
+        let shareTitle = controls["action"] as? String ?? "Go Live"
+        sharing.setTitle(shareTitle, for: .normal)
+        sharing.accessibilityLabel = shareTitle
+        sharing.isEnabled = controls["enabled"] as? Bool == true
+        sharing.alpha = sharing.isEnabled ? 1 : 0.55
+        backup.isHidden = controls["backup"] as? Bool != true
+        satellite.setTitle(useSatellite ? "Streets" : "Satellite", for: .normal)
+        satellite.accessibilityLabel = useSatellite ? "Switch to Streets" : "Switch to Satellite"
+        theme.setTitle(daylight ? "☾" : "☀", for: .normal)
+        theme.accessibilityLabel = daylight ? "Switch to Night" : "Switch to Daylight"
+        theme.isHidden = useSatellite
+    }
+
+    private func button(_ title: String, command: String, red: Bool = false) -> UIButton {
+        let button = UIButton(type: .system)
+        button.setTitle(title, for: .normal)
+        button.tintColor = .white
+        button.titleLabel?.font = .systemFont(ofSize: 15, weight: .semibold)
+        button.accessibilityLabel = title
+        panel(button, fill: red ? UIColor(red: 0.66, green: 0.10, blue: 0.15, alpha: 1) : UIColor(white: 0.10, alpha: 0.92))
+        let height = button.heightAnchor.constraint(equalToConstant: red ? 48 : 44)
+        height.priority = .defaultHigh
+        height.isActive = true
+        button.addAction(UIAction { [weak self] _ in self?.action(command) }, for: .touchUpInside)
+        return button
+    }
+
+    private func style(_ label: UILabel, size: CGFloat, weight: UIFont.Weight, green: Bool = false) {
+        label.font = .systemFont(ofSize: size, weight: weight)
+        label.textColor = .white
+        label.numberOfLines = 0
+        label.textAlignment = .center
+        let height = label.heightAnchor.constraint(greaterThanOrEqualToConstant: 35)
+        height.priority = .defaultHigh
+        height.isActive = true
+        panel(label, fill: green ? UIColor(red: 0.09, green: 0.20, blue: 0.16, alpha: 0.92) : UIColor(white: 0.10, alpha: 0.92))
+    }
+
+    private func panel(_ view: UIView, fill: UIColor) {
+        view.backgroundColor = fill
+        view.layer.cornerRadius = 7
+        view.layer.borderWidth = 1
+        view.layer.borderColor = UIColor(white: 0.7, alpha: 0.40).cgColor
+        view.clipsToBounds = true
+    }
+
+    private static func shrinkImage() -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: 24, height: 24)).image { _ in
+            let path = UIBezierPath()
+            path.lineWidth = 2.5
+            path.lineCapStyle = .round
+            path.lineJoinStyle = .round
+            for (x, y, dx, dy) in [(4, 9, 5, -5), (20, 9, -5, -5), (4, 15, 5, 5), (20, 15, -5, 5)] {
+                path.move(to: CGPoint(x: CGFloat(x), y: CGFloat(y)))
+                path.addLine(to: CGPoint(x: CGFloat(x + dx), y: CGFloat(y)))
+                path.addLine(to: CGPoint(x: CGFloat(x + dx), y: CGFloat(y + dy)))
+            }
+            UIColor.white.setStroke()
+            path.stroke()
+        }.withRenderingMode(.alwaysTemplate)
     }
 }
