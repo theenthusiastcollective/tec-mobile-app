@@ -566,7 +566,7 @@ html[data-tec-platform="ios"],html[data-tec-platform="ios"] body{
   border:0;border-radius:0;box-shadow:none;
 }
 [data-tec-platform="ios"] .app-scroll{flex:1 1 0;min-width:0}
-[data-tec-platform="ios"] .app-scroll:focus-visible{outline:1px solid #858891;outline-offset:-1px}
+[data-tec-platform="ios"] .app-scroll:focus-visible{outline:none}
 [data-tec-platform="ios"] .app-footer{flex:none;min-width:0;padding-bottom:4px}
 [data-tec-platform="ios"] .app-footer .app-motto{padding:4px 8px}
 [data-tec-platform="ios"] .launch-screen{height:100%;min-height:0}
