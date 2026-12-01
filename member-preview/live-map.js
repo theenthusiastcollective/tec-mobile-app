@@ -16,7 +16,8 @@ let mapZoom = 11;
 let liveCentered = false;
 let followBackupMap = true;
 let chosenPin = null;
-const googleMapBridge = window.TecGoogleMap;
+const appleMapBridge = window.TecAppleMap;
+const googleMapBridge = appleMapBridge || window.TecGoogleMap;
 let googleMapAvailable = Boolean(googleMapBridge);
 let googleTilesPending = false;
 let googleSatellite = false;
@@ -211,7 +212,7 @@ function mountLiveMap(viewport) {
 function updateGoogleMap() {
   googleMapFrame=0;
   if(!googleMapAvailable)return;
-  const surface=$('.google-live-map .live-map-native-surface');
+  const surface=$(':is(.google-live-map,.apple-live-map) .live-map-native-surface');
   const clip=$('.live-map-expanded')||$('#app-scroll');
   let update={action:'hide'};
   if(member && surface && clip && !dialog.open && !document.hidden){
@@ -225,7 +226,7 @@ function updateGoogleMap() {
       update={action:'update',area,clip:bounds,viewportWidth:innerWidth,pins,
         satellite:googleSatellite,daylight:googleDaylight,center:mapPoint,zoom:mapZoom,
         cameraVersion:googleCameraVersion,keepZoom:googleKeepZoom};
-      if(liveMapExpanded){
+      if(liveMapExpanded && !appleMapBridge){
         const share=$('[data-live-map="share"]');
         const status=$('.live-map-expanded-status');
         update.controls={action:share.textContent,enabled:!share.disabled,
@@ -249,7 +250,7 @@ function drawLiveMap() {
   const viewport=$('.live-map');
   scheduleGoogleMap();
   if(!viewport)return;
-  viewport.classList.toggle('google-live-map',googleMapAvailable);
+  viewport.classList.toggle(appleMapBridge?'apple-live-map':'google-live-map',googleMapAvailable);
   $('[data-live-map="backup"]').hidden=!googleMapAvailable||!googleTilesPending;
   if(googleMapAvailable){
     viewport.querySelector('.live-map-satellite').setAttribute('aria-pressed',String(googleSatellite));
@@ -347,7 +348,6 @@ function syncLiveMap() {
     timer.hidden=!countdown;
     if(countdown)timer.textContent=`${liveState.seconds}s`;
     banner.querySelector('button').textContent=starting?'Cancel':'Stop Sharing';
-    placeChatBubble();
   }
   const share=$('[data-live-map="share"]');
   if(!share){scheduleGoogleMap();return;}
@@ -450,6 +450,7 @@ if(googleMapAvailable){
     }
     if(event.data==='unavailable')googleMapAvailable=false;
     googleTilesPending=event.data==='tiles-pending';
+    if(event.data==='tiles-loaded')lastGoogleMapUpdate='';
     drawLiveMap();
   };
   document.addEventListener('scroll',scheduleGoogleMap,{capture:true,passive:true});

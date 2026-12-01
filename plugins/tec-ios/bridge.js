@@ -96,6 +96,19 @@
     }
   };
 
+  window.TecAppleMap = {
+    onmessage: null,
+    postMessage(message) {
+      const input = JSON.parse(message);
+      void call('map', input).catch(() => {
+        this.onmessage?.({data:'tiles-pending'});
+      });
+    },
+    emit(data) {
+      this.onmessage?.({data});
+    }
+  };
+
   window.TecIOSLiveMap = {
     onmessage: null,
     async postMessage(message) {

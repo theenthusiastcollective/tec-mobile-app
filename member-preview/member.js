@@ -235,70 +235,12 @@ async function request(path, method='GET', body) {
 const chatBubble = document.createElement('button');
 chatBubble.type = 'button';
 chatBubble.className = 'chat-bubble';
-chatBubble.style.visibility = 'hidden';
 chatBubble.setAttribute('aria-label', 'TEC member chat');
 chatBubble.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h11a2 2 0 0 1 2 2v8"/><path d="M5 7h11a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-5l-5 3v-3H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="7" cy="12.5" r=".8"/><circle cx="10.5" cy="12.5" r=".8"/><circle cx="14" cy="12.5" r=".8"/></svg><span class="chat-unread" hidden></span>';
-shell.append(chatBubble);
+bell.before(chatBubble);
 
-let chatDrag = null, chatDragged = false, chatRequest = 0;
-let chatPosition = null;
-try {
-  const saved = JSON.parse(memberStorage.getItem('tec-chat-position'));
-  if (saved && ['left','right'].includes(saved.side) && Number.isFinite(saved.offset)) chatPosition = saved;
-} catch {}
-
-function chatBounds() {
-  const footer = shell.querySelector('.app-footer');
-  const inMapLane = Boolean(shell.querySelector('.live-map-page:not(.live-map-expanded)'));
-  const anchor = liveMapSession.hidden ? shell.querySelector('.tabbar') : liveMapSession;
-  const bottom = inMapLane ? footer.getBoundingClientRect().top+4 : anchor.getBoundingClientRect().top-chatBubble.offsetHeight-12;
-  return {left:9,right:Math.max(9,innerWidth-chatBubble.offsetWidth-9),top:inMapLane?bottom:Math.min(10,bottom),bottom,inMapLane};
-}
-function moveChatBubble(x,y) {
-  const b=chatBounds();
-  chatBubble.style.left=Math.max(b.left,Math.min(x,b.right))+'px';
-  chatBubble.style.top=Math.max(b.top,Math.min(y,b.bottom))+'px';
-  chatBubble.style.right='auto';
-  chatBubble.style.bottom='auto';
-}
-function placeChatBubble() {
-  if (!member || shell.hidden || chatDrag) return;
-  const b=chatBounds();
-  const home = shell.querySelector('.tabbar [data-nav="home"]')?.getBoundingClientRect();
-  const x = chatPosition ? (chatPosition.side==='left'?b.left:b.right)
-    : home ? home.left+(home.width-chatBubble.offsetWidth)/2 : b.left;
-  moveChatBubble(x,b.bottom-(chatPosition?.offset ?? 0));
-  chatBubble.style.visibility = '';
-}
-window.addEventListener('resize',placeChatBubble);
-chatBubble.addEventListener('pointerdown',event=>{
-  if (!event.isPrimary || event.button!==0) return;
-  chatDragged=false;
-  const box=chatBubble.getBoundingClientRect();
-  chatDrag={pointer:event.pointerId,x:event.clientX,y:event.clientY,left:box.left,top:box.top};
-  chatBubble.setPointerCapture(event.pointerId);
-});
-chatBubble.addEventListener('pointermove',event=>{
-  if (chatDrag?.pointer!==event.pointerId) return;
-  const x=event.clientX-chatDrag.x,y=event.clientY-chatDrag.y;
-  if (!chatDragged && Math.hypot(x,y)<6) return;
-  chatDragged=true;
-  moveChatBubble(chatDrag.left+x,chatDrag.top+y);
-});
-function finishChatDrag(event) {
-  if (chatDrag?.pointer!==event.pointerId) return;
-  chatDrag=null;
-  if(!chatDragged)return;
-  const box=chatBubble.getBoundingClientRect(), bounds=chatBounds();
-  const offset=bounds.inMapLane?(chatPosition?.offset??0):Math.max(0,bounds.bottom-box.top);
-  chatPosition={side:box.left+box.width/2<innerWidth/2?'left':'right',offset};
-  try { memberStorage.setItem('tec-chat-position',JSON.stringify(chatPosition)); } catch {}
-  placeChatBubble();
-}
-chatBubble.addEventListener('pointerup',finishChatDrag);
-chatBubble.addEventListener('pointercancel',finishChatDrag);
-chatBubble.addEventListener('click',event=>{
-  if (chatDragged && event.detail!==0){chatDragged=false;return;}
+let chatRequest = 0;
+chatBubble.addEventListener('click',()=>{
   if(!member)return;
   if (directUnread) openDirectInbox();
   else openGroupChat();
@@ -483,7 +425,7 @@ async function startMember() {
     resetSession(profile.membershipRemoved?'This membership is no longer active.':'');
     return;
   }
-  dialog.close(); setMember(profile); placeChatBubble(); void refreshChat();
+  dialog.close(); setMember(profile); void refreshChat();
   syncPush(member.id);
   void refreshDirectUnread();
   if (!consumeDirectPush() && pendingAnnouncement) void showPushAnnouncement();
@@ -634,7 +576,6 @@ function render() {
   else myGarageShortcut.removeAttribute('aria-current');
   const status=dataError?`<p class="empty-state" role="alert">${esc(dataError)} <button class="action" data-action="refresh">Retry</button></p>`:'';
   $('#app-main').innerHTML=status+(loading&&!events.length&&!vehicles.length?'<p class="empty-state" role="status">Loading your membership…</p>':views[view]());
-  placeChatBubble();
   syncLiveMap();
   if(view==='perks')loadPerks();
 }

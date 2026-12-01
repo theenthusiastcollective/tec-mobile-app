@@ -272,7 +272,6 @@ dialog[open] {
 .build-caption{width:100%;flex:1}
 .member-garage-body .vehicle-card{margin-top:16px}
 
-.chat-bubble{position:fixed;left:9px;bottom:80px;z-index:6;touch-action:none}
 .chat-bubble,.member-message-button{width:48px;height:48px;padding:0;display:grid;place-items:center;border:1px solid #ef777788;border-radius:10px;background:linear-gradient(170deg,#a2252c,#71111b 55%,#390a10);color:#fff;box-shadow:0 2px 6px #0009}
 .chat-bubble svg,.member-message-button svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .chat-bubble:has(.chat-unread:not([hidden])){border-color:#70f8a2;background:linear-gradient(170deg,#198648,#106137 55%,#073722);box-shadow:0 0 0 2px #36e77966,0 2px 6px #0009}
@@ -420,23 +419,22 @@ img.member-list-thumbnail {
 .live-map-tools button,.live-map-credit{background:#181c24;color:#fff;border:1px solid #6d7883;border-radius:7px}
 .live-map-tools button{min-width:44px;min-height:44px;padding:5px 8px}
 .live-map-satellite,.live-map-theme,.live-map-native-surface{display:none}
-.google-live-map{display:flex;flex-direction:column}
-.google-live-map :is(.live-map-tiles,.live-map-pins,.live-map-credit){display:none}
-.google-live-map .live-map-native-surface{display:block;flex:1;min-height:0;order:1}
-.google-live-map .live-map-tools{
+:is(.google-live-map,.apple-live-map){display:flex;flex-direction:column}
+:is(.google-live-map,.apple-live-map) :is(.live-map-tiles,.live-map-pins,.live-map-credit){display:none}
+:is(.google-live-map,.apple-live-map) .live-map-native-surface{display:block;flex:1;min-height:0;order:1}
+:is(.google-live-map,.apple-live-map) .live-map-tools{
   position:static;display:flex;align-items:center;gap:4px;padding:4px;background:#132026;
 }
-.google-live-map .live-map-size{margin-left:auto;order:1}
-.google-live-map .live-map-satellite,.google-live-map .live-map-theme:not([hidden]){display:block}
-.google-live-map .live-map-theme{font-size:1.15rem}
-.google-live-map .live-map-satellite[aria-pressed="true"]{background:#19533b;border-color:#69a68b}
+:is(.google-live-map,.apple-live-map) .live-map-size{margin-left:auto;order:1}
+:is(.google-live-map,.apple-live-map) .live-map-satellite,:is(.google-live-map,.apple-live-map) .live-map-theme:not([hidden]){display:block}
+:is(.google-live-map,.apple-live-map) .live-map-theme{font-size:1.15rem}
+:is(.google-live-map,.apple-live-map) .live-map-satellite[aria-pressed="true"]{background:#19533b;border-color:#69a68b}
 .live-map-size{display:grid;place-items:center;justify-self:end;width:44px}
 .live-map-size svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .live-map-shrink-icon,.live-map-expanded .live-map-expand-icon,.live-map-expanded-status{display:none}
 .live-map-expanded .live-map-shrink-icon{display:inline}
 .app-frame:has(.live-map-expanded) :is(.app-header,.app-footer),
 #member-app:has(.live-map-expanded) .chat-bubble{display:none}
-.app-frame:has(.live-map-page:not(.live-map-expanded)) .app-footer{padding-top:56px}
 .app-frame:has(.live-map-expanded) .app-scroll{overflow:hidden}
 .live-map-page.live-map-expanded{
   position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;gap:8px;
@@ -520,3 +518,13 @@ img.member-list-thumbnail {
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+.header-actions .chat-bubble{flex:none;width:38px;height:38px;margin-right:6px;border-radius:7px;touch-action:manipulation}
+.header-actions .chat-bubble svg{width:23px;height:23px}
+.header-actions:has(.chat-bubble)::before{content:none}
+.header-actions:has(.chat-bubble) .icon-button{border:1px solid #71303070;border-radius:7px;background:linear-gradient(145deg,#4e1b1b80,#21141480 53%,#100e16)}
+.apple-live-map .live-map-tools{flex-wrap:wrap}
+.live-map-page.live-map-expanded:has(.apple-live-map){padding-bottom:max(64px,env(safe-area-inset-bottom))}
+.live-map-expanded .apple-live-map{position:relative;inset:auto;flex:1;min-height:0;border-radius:12px}
+.live-map-expanded .apple-live-map .live-map-native-surface{position:static;inset:auto}
+.live-map-expanded:has(.apple-live-map) .live-map-backup{position:relative;bottom:auto}

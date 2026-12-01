@@ -1,4 +1,5 @@
 import CoreLocation
+import MapKit
 import UIKit
 import UniformTypeIdentifiers
 import WebKit
@@ -124,6 +125,11 @@ final class TecMemberController: UIViewController, WKNavigationDelegate, WKUIDel
     private let club = ClubConnection()
     private lazy var locationSharing = TecLocationSharing(club: club)
     private var browser: WKWebView!
+    private lazy var appleMap = TecAppleMap { [weak self] event in
+        guard let self, self.isMemberPage(self.browser.url) else { return }
+        self.browser.callAsyncJavaScript("window.TecAppleMap.emit(event)", arguments: ["event": event],
+                                         in: nil, in: .page, completionHandler: nil)
+    }
     private let preferencesKey = "tec.member.preferences"
 
     private var appVersion: String {
@@ -204,6 +210,7 @@ final class TecMemberController: UIViewController, WKNavigationDelegate, WKUIDel
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         locationSharing.stop()
+        appleMap.hide()
         webView.load(URLRequest(url: memberHome))
     }
 
@@ -228,6 +235,9 @@ final class TecMemberController: UIViewController, WKNavigationDelegate, WKUIDel
                 switch type {
                 case "api": result = try await api(input)
                 case "live": result = await locationSharing.handle(input)
+                case "map":
+                    appleMap.handle(input, browser: browser)
+                    result = [:]
                 case "preference":
                     savePreference(input)
                     result = [:]
@@ -459,5 +469,155 @@ private final class TecLocationSharing: NSObject, @preconcurrency CLLocationMana
             return (0, [:])
         }
         return (status, reply as? [String: Any] ?? [:])
+    }
+}
+
+
+@MainActor
+private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate {
+    private let map = MKMapView()
+    private let viewport = UIView()
+    private let onEvent: (String) -> Void
+    private var annotations: [String: MKPointAnnotation] = [:]
+    private var cameraVersion: Int?
+    private var needsBackup = false
+
+    init(onEvent: @escaping (String) -> Void) {
+        self.onEvent = onEvent
+        super.init()
+        viewport.clipsToBounds = true
+        viewport.isHidden = true
+        viewport.addSubview(map)
+        map.delegate = self
+        map.isRotateEnabled = false
+        map.isPitchEnabled = false
+    }
+
+    func hide() {
+        viewport.isHidden = true
+    }
+
+    func handle(_ input: [String: Any], browser: WKWebView) {
+        switch input["action"] as? String {
+        case "hide":
+            hide()
+        case "zoom":
+            guard !viewport.isHidden, let delta = input["delta"] as? Int, [-1, 1].contains(delta) else { return }
+            let factor = delta > 0 ? 0.5 : 2.0
+            let region = map.region
+            setRegion(center: region.center, latitude: region.span.latitudeDelta * factor,
+                      longitude: region.span.longitudeDelta * factor, animated: true)
+        case "update":
+            update(input, browser: browser)
+        default:
+            break
+        }
+    }
+
+    func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) {
+        if fullyRendered && needsBackup {
+            needsBackup = false
+            onEvent("tiles-loaded")
+        }
+    }
+
+    func mapViewDidFailLoadingMap(_ mapView: MKMapView, withError error: Error) {
+        guard !needsBackup else { return }
+        needsBackup = true
+        onEvent("tiles-pending")
+    }
+
+    private func update(_ input: [String: Any], browser: WKWebView) {
+        guard let parent = browser.superview,
+              let area = rectangle(input["area"]), let clip = rectangle(input["clip"]),
+              let width = input["viewportWidth"] as? Double, width > 0, width < 10_000 else {
+            hide()
+            return
+        }
+        let scale = browser.bounds.width / CGFloat(width)
+        let anchor = browser.convert(CGPoint.zero, to: parent)
+        let full = area.applying(CGAffineTransform(scaleX: scale, y: scale)).offsetBy(dx: anchor.x, dy: anchor.y)
+        let mask = clip.applying(CGAffineTransform(scaleX: scale, y: scale)).offsetBy(dx: anchor.x, dy: anchor.y)
+        let visible = full.intersection(mask).intersection(browser.frame)
+        guard !visible.isNull, !visible.isEmpty else {
+            hide()
+            return
+        }
+        if viewport.superview !== parent {
+            parent.addSubview(viewport)
+        }
+        viewport.frame = visible
+        map.frame = full.offsetBy(dx: -visible.minX, dy: -visible.minY)
+        viewport.isHidden = false
+
+        let mapType: MKMapType = input["satellite"] as? Bool == true ? .satellite : .standard
+        let appearance: UIUserInterfaceStyle = input["daylight"] as? Bool == true ? .light : .dark
+        if map.mapType != mapType { map.mapType = mapType }
+        if map.overrideUserInterfaceStyle != appearance { map.overrideUserInterfaceStyle = appearance }
+        let ownLocation = updatePins(input["pins"] as? [[String: Any]] ?? [])
+        if let requested = input["cameraVersion"] as? Int, requested != cameraVersion,
+           let center = coordinate(input["center"] as? [String: Any] ?? [:]) {
+            let previouslySet = cameraVersion != nil
+            cameraVersion = requested
+            if previouslySet && input["keepZoom"] as? Bool == true {
+                map.setCenter(center, animated: true)
+            } else {
+                let zoom = max(5, min(18, input["zoom"] as? Int ?? 11))
+                let longitude = 360 * Double(full.width) / (256 * pow(2.0, Double(zoom)))
+                let latitude = longitude * Double(full.height / full.width) * cos(center.latitude * .pi / 180)
+                setRegion(center: center, latitude: latitude, longitude: longitude, animated: previouslySet)
+            }
+        } else if let ownLocation {
+            let pin = map.convert(ownLocation, toPointTo: viewport)
+            let safe = viewport.bounds.insetBy(dx: viewport.bounds.width * 0.15, dy: viewport.bounds.height * 0.15)
+            if !safe.contains(pin) {
+                map.setCenter(ownLocation, animated: true)
+            }
+        }
+    }
+
+    private func setRegion(center: CLLocationCoordinate2D, latitude: Double, longitude: Double, animated: Bool) {
+        let span = MKCoordinateSpan(latitudeDelta: max(0.001, min(90, latitude)),
+                                    longitudeDelta: max(0.001, min(180, longitude)))
+        map.setRegion(MKCoordinateRegion(center: center, span: span), animated: animated)
+    }
+
+    private func updatePins(_ pins: [[String: Any]]) -> CLLocationCoordinate2D? {
+        var visible = Set<String>()
+        var location: CLLocationCoordinate2D?
+        for pin in pins {
+            guard let id = pin["id"] as? String, let point = coordinate(pin) else { continue }
+            visible.insert(id)
+            let annotation = annotations[id] ?? MKPointAnnotation()
+            annotation.coordinate = point
+            annotation.title = pin["label"] as? String
+            if annotations[id] == nil {
+                annotations[id] = annotation
+                map.addAnnotation(annotation)
+            }
+            if pin["own"] as? Bool == true {
+                location = point
+            }
+        }
+        for id in Array(annotations.keys) where !visible.contains(id) {
+            if let annotation = annotations.removeValue(forKey: id) {
+                map.removeAnnotation(annotation)
+            }
+        }
+        return location
+    }
+
+    private func coordinate(_ input: [String: Any]) -> CLLocationCoordinate2D? {
+        guard let lat = input["lat"] as? Double, let lng = input["lng"] as? Double else { return nil }
+        let coordinate = CLLocationCoordinate2D(latitude: lat, longitude: lng)
+        return CLLocationCoordinate2DIsValid(coordinate) ? coordinate : nil
+    }
+
+    private func rectangle(_ value: Any?) -> CGRect? {
+        guard let rect = value as? [String: Any],
+              let x = rect["x"] as? Double, let y = rect["y"] as? Double,
+              let width = rect["width"] as? Double, let height = rect["height"] as? Double,
+              x.isFinite, y.isFinite, width > 0, height > 0, width < 10_000, height < 10_000 else { return nil }
+        return CGRect(x: CGFloat(x), y: CGFloat(y), width: CGFloat(width), height: CGFloat(height))
     }
 }
