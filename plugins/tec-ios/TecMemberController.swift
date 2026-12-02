@@ -809,12 +809,11 @@ private final class TecAppleMapControls {
         for item in [title, status, countdown] { header.addArrangedSubview(item) }
         skipCountdown.isHidden = true
         header.addArrangedSubview(skipCountdown)
-        let shrink = button("Shrink map", command: "toggle-size")
-        shrink.setTitle(nil, for: .normal)
-        shrink.setImage(Self.shrinkImage(), for: .normal)
+        let returnButton = button("RETURN", command: "toggle-size")
+        returnButton.accessibilityLabel = "Return to normal map view"
         let recenter = button("◎", command: "recenter")
         recenter.accessibilityLabel = "Recenter and follow your location"
-        for item in [shrink, button("+", command: "zoom-in"), button("−", command: "zoom-out"),
+        for item in [returnButton, button("+", command: "zoom-in"), button("−", command: "zoom-out"),
                      recenter, satellite, theme] { tools.addArrangedSubview(item) }
         tools.arrangedSubviews[1].accessibilityLabel = "Zoom in"
         tools.arrangedSubviews[2].accessibilityLabel = "Zoom out"
@@ -887,19 +886,4 @@ private final class TecAppleMapControls {
         view.clipsToBounds = true
     }
 
-    private static func shrinkImage() -> UIImage {
-        UIGraphicsImageRenderer(size: CGSize(width: 24, height: 24)).image { _ in
-            let path = UIBezierPath()
-            path.lineWidth = 2.5
-            path.lineCapStyle = .round
-            path.lineJoinStyle = .round
-            for (x, y, dx, dy) in [(4, 9, 5, -5), (20, 9, -5, -5), (4, 15, 5, 5), (20, 15, -5, 5)] {
-                path.move(to: CGPoint(x: CGFloat(x), y: CGFloat(y)))
-                path.addLine(to: CGPoint(x: CGFloat(x + dx), y: CGFloat(y)))
-                path.addLine(to: CGPoint(x: CGFloat(x + dx), y: CGFloat(y + dy)))
-            }
-            UIColor.white.setStroke()
-            path.stroke()
-        }.withRenderingMode(.alwaysTemplate)
-    }
 }

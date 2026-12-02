@@ -145,9 +145,14 @@ const mapIconGroups = [
     ['viper-acr','Viper ACR'], ['mx5-miata','2025 Mazda MX-5 Miata'], ['bmw-m3','2026 BMW M3'],
     ['wrangler','2015 Jeep Wrangler'], ['porsche-911','2023 Porsche 911 Turbo S'], ['vw-gti','2016 VW GTI'],
     ['m1-abrams','M1 Abrams'], ['ninja-zx10r','Kawasaki Ninja ZX-10R'], ['cessna-172','Cessna 172'],
-    ['flying-saucer','Flying saucer'], ['top-fuel-dragster','Top Fuel dragster']
+    ['flying-saucer','Flying saucer'], ['top-fuel-dragster','Top Fuel dragster'],
+    ['road-bike','Road racing bicycle'], ['unicycle','Unicycle'], ['harley-road-king','Harley-Davidson Road King'],
+    ['golf-cart','Golf cart'], ['at-at','AT-AT walker']
   ]],
-  ['Animals', [['tortoise','Giant Tortoise']]],
+  ['Animals', [
+    ['tortoise','Giant Tortoise'], ['camel','Camel'], ['ostrich','Ostrich'],
+    ['snail','Snail'], ['squirrel','Squirrel']
+  ]],
   ['Flags', [
     ['flag-us','United States flag'], ['flag-kr','South Korea flag'], ['flag-jp','Japan flag'],
     ['flag-de','Germany flag'], ['flag-se','Sweden flag'], ['flag-au','Australia flag']
@@ -172,8 +177,7 @@ async function showMapIconSettings() {
       <input type="radio" name="icon" value="${key}" aria-label="${esc(label)}" ${key===selected?'checked':''}>
       ${mapIconImage(key) || '<span class="map-icon-default" aria-hidden="true"></span>'}
     </label>`;
-    const groups = mapIconGroups.map(([label,icons])=>`<div class="map-icon-group">
-      <h3>${label}</h3>
+    const groups = mapIconGroups.map(([label,icons])=>`<div class="map-icon-group" role="group" aria-label="${esc(label)}">
       <div class="map-icon-options">${icons.map(choice).join('')}</div>
     </div>`).join('');
     sheet(`<div class="form-sheet">${heading}<form data-form="map-icon">
@@ -257,7 +261,8 @@ function liveMapPage() {
       <div class="live-map-tools" aria-label="Map controls">
         <button type="button" class="live-map-member-list" data-live-map="member-list">Who’s Live</button>
         <button type="button" class="live-map-size" data-live-map="toggle-size" aria-label="Expand map">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="live-map-expand-icon" d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/><path class="live-map-shrink-icon" d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="live-map-expand-icon" d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/></svg>
+          <span class="live-map-return" aria-hidden="true">RETURN</span>
         </button>
         <button type="button" data-live-map="zoom-in" aria-label="Zoom in">+</button>
         <button type="button" data-live-map="zoom-out" aria-label="Zoom out">−</button>
@@ -495,7 +500,7 @@ function syncLiveMap() {
   if(statusLabel.textContent!==statusText)statusLabel.textContent=statusText;
   seconds.hidden=!countdown;
   if(seconds.textContent!==secondsText)seconds.textContent=secondsText;
-  $('[data-live-map="toggle-size"]').setAttribute('aria-label',liveMapExpanded?'Shrink map':'Expand map');
+  $('[data-live-map="toggle-size"]').setAttribute('aria-label',liveMapExpanded?'Return to normal map view':'Expand map');
   drawLiveMap();
 }
 

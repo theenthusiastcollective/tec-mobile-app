@@ -431,8 +431,9 @@ img.member-list-thumbnail {
 :is(.google-live-map,.apple-live-map) .live-map-satellite[aria-pressed="true"]{background:#19533b;border-color:#69a68b}
 .live-map-size{display:grid;place-items:center;justify-self:end;width:44px}
 .live-map-size svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.live-map-shrink-icon,.live-map-expanded .live-map-expand-icon,.live-map-expanded-status{display:none}
-.live-map-expanded .live-map-shrink-icon{display:inline}
+.live-map-return,.live-map-expanded .live-map-size svg,.live-map-expanded-status{display:none}
+.live-map-expanded .live-map-size{width:auto}
+.live-map-expanded .live-map-return{display:inline;font-weight:700}
 .app-frame:has(.live-map-expanded) :is(.app-header,.app-footer),
 #member-app:has(.live-map-expanded) .chat-bubble{display:none}
 .app-frame:has(.live-map-expanded) .app-scroll{overflow:hidden}
@@ -604,7 +605,7 @@ html[data-tec-platform="ios"],html[data-tec-platform="ios"] body{
 .map-icon-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;margin:0 0 12px;padding:0;border:0;min-width:0}
 .map-icon-picker{margin:0;padding:0;border:0;min-width:0}
 .map-icon-picker legend{margin-bottom:8px;font-weight:700}
-.form-sheet .map-icon-group h3{margin:0 0 6px;font-size:14px}
+.map-icon-group + .map-icon-group{border-top:1px solid var(--line);padding-top:12px}
 .form-sheet .map-icon-option{
   display:grid;grid-template-columns:18px minmax(0,1fr);
   align-items:center;gap:4px;padding:5px;margin:0;min-height:46px;cursor:pointer;
