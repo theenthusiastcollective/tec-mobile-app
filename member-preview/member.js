@@ -257,13 +257,23 @@ async function request(path, method='GET', body) {
     options.headers['Content-Type']='application/json';
     options.body=JSON.stringify(body);
   }
-  const response=await fetch(path,options);
-  const data=await response.json().catch(()=>null);
-  if (!response.ok || !data) {
-    if (response.status===401 && member) resetSession('Please sign in again.');
-    throw new Error(data?.error || 'TEC could not complete the request. Please try again.');
+  const controller = path.startsWith('/api/auth/') || path === '/api/me' ? new AbortController() : null;
+  const timer = controller && setTimeout(() => controller.abort(), 20000);
+  if (controller) options.signal = controller.signal;
+  try {
+    const response=await fetch(path,options);
+    const data=await response.json().catch(()=>null);
+    if (!response.ok || !data) {
+      if (response.status===401 && member) resetSession('Please sign in again.');
+      throw new Error(data?.error || 'TEC could not complete the request. Please try again.');
+    }
+    return data;
+  } catch (error) {
+    if (controller?.signal.aborted) throw new Error('TEC is taking too long to respond. Check your connection and try again.');
+    throw error;
+  } finally {
+    if (controller) clearTimeout(timer);
   }
-  return data;
 }
 const chatBubble = document.createElement('button');
 chatBubble.type = 'button';
@@ -449,7 +459,7 @@ function setMember(profile) {
   $('.avatar').setAttribute('aria-label','Member account');
   splash.hidden=true; shell.hidden=false;
 }
-async function startMember(splashLogin) {
+async function startMember({splashLogin, requireSession = false} = {}) {
   const token=++revision;
   const profile=await request('/api/me');
   if (token!==revision) return;
@@ -459,6 +469,9 @@ async function startMember(splashLogin) {
   if (!profile.member) {
     if (window.TecAndroidPush) void pushDevice('signedOut','signed-out').catch(() => undefined);
     const message=profile.membershipRemoved?'This membership is no longer active.':'';
+    if (requireSession) {
+      throw new Error(message || 'TEC could not start your session. Try signing in again.');
+    }
     if (splashLogin && !member) {
       splashLogin.querySelector('.form-error').textContent=message;
     } else {
@@ -817,8 +830,11 @@ async function submitForm(form) {
     try {
       if(data.has('remember')) localStorage.setItem(rememberedEmailKey,String(data.get('email')).trim());
       else localStorage.removeItem(rememberedEmailKey);
+      localStorage.removeItem(recoveryKey);
     } catch {}
-    localStorage.removeItem(recoveryKey);form.elements.password.value='';await startMember();return;
+    form.elements.password.value='';
+    if (dialog.open && form.isConnected) await startMember({requireSession:true});
+    return;
   }
   if(kind==='recover'){
     await request('/api/auth/email','POST',{email:data.get('email'),recovery:true});
@@ -924,13 +940,28 @@ async function submitForm(form) {
     toast('Photos submitted to the club gallery.');await refresh();
   }
 }
+const authProgressLabels = {
+  login:'Signing in…', recover:'Sending verification code…',
+  'confirm-code':'Verifying code…', 'new-password':'Saving password…'
+};
 document.addEventListener('submit',async event=>{
   event.preventDefault();const form=event.target;
   if(!form.dataset.form||form.dataset.saving)return;
   form.dataset.saving='1';const submit=form.querySelector('button');submit.disabled=true;
+  const progress = authProgressLabels[form.dataset.form];
+  const originalLabel = submit.textContent;
+  if (progress) {
+    form.querySelector('input:focus')?.blur();
+    form.querySelector('.form-error').textContent='';
+    submit.textContent=progress;
+  }
   try{await submitForm(form);}
   catch(error){form.querySelector('.form-error').textContent=error.message;}
-  finally{delete form.dataset.saving;submit.disabled=['chat-message','direct-message'].includes(form.dataset.form) && form.elements.message.disabled;}
+  finally{
+    delete form.dataset.saving;
+    submit.disabled=['chat-message','direct-message'].includes(form.dataset.form) && form.elements.message.disabled;
+    if (progress) submit.textContent=originalLabel;
+  }
 });
 document.addEventListener('keydown',event=>{
   const tab = event.target.closest('[data-shop-page]');
@@ -953,7 +984,7 @@ document.addEventListener('click',async event=>{
   if(button.id==='signin-tec'){
     event.preventDefault();
     showLogin();
-    if (splashLaunch) void startMember(dialog.querySelector('[data-form="login"]')).catch(()=>{});
+    if (splashLaunch) void startMember({splashLogin:dialog.querySelector('[data-form="login"]')}).catch(()=>{});
     return;
   }
   const d=button.dataset;
