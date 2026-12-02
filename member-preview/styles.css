@@ -285,9 +285,18 @@ dialog[open] {
 .settings-actions button:disabled{opacity:.6}
 .map-icon-back{margin-bottom:12px}
 .shop-tabs button[aria-selected="true"]{border-color:#c64549;background:var(--red-grain),linear-gradient(165deg,#8d272e,#400b14);color:#fff;box-shadow:inset 0 1px #ffb3b32e}
-.shop-merch-card{padding:26px 18px;border:1px solid #51252a;border-radius:10px;background:radial-gradient(ellipse at 50% 0,#62212870,transparent 75%),linear-gradient(#19151a,#101115);text-align:center}
-.shop-merch-card h2{margin:0 0 8px;font-size:1rem}
-.shop-merch-card p{margin:0;color:#b6bac5;font-size:.875rem}
+.shop-merch-card {
+  display: block;
+  overflow: hidden;
+  border: 1px solid #51252a;
+  border-radius: 10px;
+  background: linear-gradient(#19151a, #101115);
+  text-align: center;
+  text-decoration: none;
+}
+.shop-merch-card img { display: block; width: 100%; height: auto; }
+.shop-merch-card .action { min-width: 120px; min-height: 44px; margin: 12px; }
+.shop-merch-card:focus-visible { outline: 2px solid var(--red-highlight); outline-offset: 3px; }
 .form-sheet.chat-sheet{padding:16px}
 .chat-sheet h2{margin:4px 64px 14px 0;font-size:clamp(.75rem,3.2vw,.9rem)}
 .chat-thread{display:flex;flex-direction:column;gap:12px;min-height:9rem;max-height:min(48dvh,27rem);overflow-y:auto;overscroll-behavior:contain;padding:12px 10px;background:#0d1015;border:1px solid #ffffff13;border-radius:13px}
