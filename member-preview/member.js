@@ -646,14 +646,39 @@ function selectShopTab(next) {
   $(`#shop-tab-${next}`)?.focus({preventScroll:true});
 }
 const views={home,events:eventPage,garage:garagePage,members:membersPage,photos:galleryPage,shop:shopPage,perks:shopPage,liveMap:liveMapPage};
+function homeFeature(slot, className, title, card) {
+  const isOpen = slot.firstElementChild?.open;
+  return `<details class="home-feature ${className}"${isOpen ? ' open' : ''}>
+    <summary><h2 class="events-glance">${title}</h2></summary>
+    ${card}
+  </details>`;
+}
+
+async function loadNewsFlash() {
+  const slot = $('#news-flash');
+  if (!slot) return;
+  try {
+    const {newsFlash} = await request('/api/news-flash');
+    if (!slot.isConnected) return;
+    slot.innerHTML = newsFlash ? homeFeature(slot, 'news-flash', 'NEWS FLASH', `
+      <article class="event-ticket event-ticket-compact news-flash-card">
+        <div class="ticket-body">
+          ${newsFlash.headline ? `<h3>${esc(newsFlash.headline)}</h3>` : ''}
+          <p class="news-flash-message">${esc(newsFlash.message)}</p>
+        </div>
+      </article>`) : '';
+  } catch {
+    // News Flash is optional.
+  }
+}
+
 async function loadChallenge() {
   const slot = $('#tec-challenge');
   if (!slot) return;
   try {
     const {challenge} = await request('/api/challenge');
     if (!slot.isConnected) return;
-    slot.innerHTML = challenge ? `<details class="tec-challenge home-feature"${slot.firstElementChild?.open ? ' open' : ''}>
-      <summary><h2 class="events-glance">TEC Challenge</h2></summary>
+    slot.innerHTML = challenge ? homeFeature(slot, 'tec-challenge', 'TEC Challenge', `
       <article class="event-ticket event-ticket-compact challenge-card">
         <div class="ticket-body">
           <h3 class="challenge-question">${esc(challenge.question)}</h3>
@@ -661,8 +686,7 @@ async function loadChallenge() {
             <button type="button" class="challenge-reveal-button" data-challenge-revision="${esc(challenge.revision)}" aria-haspopup="dialog">Show Answer</button>
           </div>
         </div>
-      </article>
-    </details>` : '';
+      </article>`) : '';
   } catch {
     // The challenge is optional. The rest of Home still works when its feed is unavailable.
   }
@@ -686,8 +710,7 @@ async function loadSpotlight() {
   try {
     const {spotlight} = await request('/api/spotlight');
     if (!slot.isConnected) return;
-    slot.innerHTML = spotlight ? `<details class="member-spotlight home-feature"${slot.firstElementChild?.open ? ' open' : ''}>
-      <summary><h2 class="events-glance">Friends in Fuel - Member Spotlight</h2></summary>
+    slot.innerHTML = spotlight ? homeFeature(slot, 'member-spotlight', 'Friends in Fuel - Member Spotlight', `
       <article class="event-ticket event-ticket-compact spotlight-card">
         <div class="ticket-body">
           <h3 class="spotlight-name">${esc(spotlight.name)}</h3>
@@ -696,8 +719,7 @@ async function loadSpotlight() {
             <button type="button" class="spotlight-read-more" aria-haspopup="dialog">Read More</button>
           </div>
         </div>
-      </article>
-    </details>` : '';
+      </article>`) : '';
     slot.querySelector('.spotlight-read-more')?.addEventListener('click', () => {
       modalRequest++;
       sheet(`<div class="media-dialog-tools">${closeButton()}</div>
@@ -743,6 +765,7 @@ function render() {
   $('#app-main').innerHTML=status+(loading&&!events.length&&!vehicles.length?'<p class="empty-state" role="status">Loading your membership…</p>':views[view]());
   syncLiveMap();
   if(view==='home') {
+    void loadNewsFlash();
     void loadChallenge();
     void loadSpotlight();
   }

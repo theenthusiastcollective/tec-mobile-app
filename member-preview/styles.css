@@ -234,10 +234,11 @@ h1,h2,h3,h4,.design-caption strong,.intro-motto,.app-motto{font-weight:400;font-
   transform: rotate(225deg);
 }
 .home-feature > summary .events-glance { margin: 0; }
+.news-flash .event-ticket.news-flash-card,
 .tec-challenge .event-ticket.challenge-card,
 .member-spotlight .event-ticket.spotlight-card { grid-template-columns: minmax(0,1fr); }
 .spotlight-card .ticket-body .spotlight-name { font: 600 .75rem/1.5 var(--heading); }
-.spotlight-bio {
+.news-flash-message, .spotlight-bio {
   margin: 8px 0 0;
   color: var(--text);
   font-size: .875rem;
@@ -245,6 +246,7 @@ h1,h2,h3,h4,.design-caption strong,.intro-motto,.app-motto{font-weight:400;font-
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.news-flash-message:first-child { margin-top: 0; }
 .spotlight-excerpt {
   display: -webkit-box;
   -webkit-box-orient: vertical;
