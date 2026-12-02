@@ -10,7 +10,6 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import com.teccarclub.app.R;
 import java.util.function.Consumer;
 import org.json.JSONObject;
 
@@ -48,10 +47,7 @@ final class TecMapControls extends FrameLayout {
         header.addView(skipCountdown);
 
         tools = column(Gravity.TOP | Gravity.END, 10, 118);
-        Button shrink = control("", "Shrink map", "toggle-size");
-        shrink.setForeground(context.getDrawable(R.drawable.ic_live_map_shrink));
-        shrink.setForegroundGravity(Gravity.CENTER);
-        tools.addView(shrink);
+        tools.addView(control("RETURN", "Return to smaller map", "toggle-size"));
         tools.addView(control("+", "Zoom in", "zoom-in"));
         tools.addView(control("−", "Zoom out", "zoom-out"));
         tools.addView(control("◎", "Recenter and follow your location", "recenter"));
