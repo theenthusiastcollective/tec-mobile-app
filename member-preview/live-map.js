@@ -167,8 +167,9 @@ function mapIconImage(icon) {
 async function showMapIconSettings() {
   const owner = member.id;
   const token = ++modalRequest;
-  const heading = `${closeButton()}<h2 id="sheet-title">Settings</h2>`;
-  sheet(`<div class="form-sheet">${heading}<p role="status">Loading settings…</p></div>`,true);
+  const heading = `${closeButton()}<h2 id="sheet-title">Map Icons</h2>
+    <button type="button" class="small-link map-icon-back" data-action="settings">Back to Settings</button>`;
+  sheet(`<div class="form-sheet">${heading}<p role="status">Loading map icons…</p></div>`,true);
   try {
     const {icon} = await request('/api/map-icon');
     if (token !== modalRequest || !dialog.open || member?.id !== owner) return;
@@ -181,7 +182,7 @@ async function showMapIconSettings() {
       <div class="map-icon-options">${icons.map(choice).join('')}</div>
     </div>`).join('');
     sheet(`<div class="form-sheet">${heading}<form data-form="map-icon">
-      <fieldset class="map-icon-picker"><legend>Map Icon</legend>
+      <fieldset class="map-icon-picker" aria-label="Choose a map icon">
         <div class="map-icon-options">${choice(['','Default marker'])}</div>
         ${groups}
       </fieldset>
@@ -193,7 +194,7 @@ async function showMapIconSettings() {
   } catch (error) {
     if (token !== modalRequest || !dialog.open || member?.id !== owner) return;
     sheet(`<div class="form-sheet">${heading}<p role="alert">${esc(error.message)}</p>
-      <button class="action secondary full" data-action="settings">Try again</button></div>`,true);
+      <button class="action secondary full" data-action="map-icons">Try again</button></div>`,true);
   }
 }
 

@@ -164,10 +164,7 @@ async function refreshAnnouncements({open = false} = {}) {
   const requestId = ++announcementRequest;
   if (open) announcementOpening = requestId;
   try {
-    const [{announcements}, push] = await Promise.all([
-      request('/api/announcements'),
-      open && window.TecAndroidPush ? pushDevice('state',memberId).catch(()=>null) : null
-    ]);
+    const {announcements} = await request('/api/announcements');
     if (requestId !== announcementRequest || member?.id !== memberId) return;
     const read = readAnnouncements(memberId);
     const unread = announcements.filter(item => !read.has(item.id));
@@ -176,11 +173,7 @@ async function refreshAnnouncements({open = false} = {}) {
     const history = announcements.filter(item => read.has(item.id));
     const items = entries => entries.map(item =>
       `<article><h3>${esc(item.title)}</h3><p>${esc(item.body)}</p></article>`).join('');
-    const pushControls = push ? `<p><button class="action secondary" data-action="push-${push.enabled ? 'disable' : 'enable'}">
-      ${push.enabled ? 'Turn off Android alerts' : 'Enable Android alerts'}</button></p>
-      ${push.enabled && !push.allowed ? '<p>Android Settings is blocking TEC announcement alerts.</p>' : ''}` : '';
     sheet(`<div class="sheet-body">${closeButton()}<h2 id="sheet-title">Notifications</h2>
-      ${pushControls}
       ${unread.length ? items(unread) : '<p>No unread notifications.</p>'}
       <details><summary>View old notifications</summary>
         ${history.length ? items(history) : '<p>No older notifications.</p>'}
@@ -193,6 +186,43 @@ async function refreshAnnouncements({open = false} = {}) {
     if (open && modalRequest === token && member?.id === memberId) toast(error.message);
   } finally {
     if (announcementOpening === requestId) announcementOpening = 0;
+  }
+}
+
+// The recipient must be the organizer's verified TEC member ID.
+const tecContactMemberId = '';
+
+function showSettings() {
+  const owner = member.id;
+  modalRequest++;
+  sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Settings</h2>
+    <div class="settings-actions">
+      <button type="button" data-action="map-icons">Map Icons</button>
+      ${window.TecAndroidPush ? '<button type="button" data-action="push-enable" disabled>Push Notifications</button>' : ''}
+      <button type="button" data-action="recover">Reset Password</button>
+      ${tecContactMemberId && tecContactMemberId !== owner
+        ? '<button type="button" data-action="contact-tec">Contact The Enthusiast Collective</button>' : ''}
+    </div>
+    <p class="form-error" data-settings-status role="status"></p></div>`,true);
+  const button = dialog.querySelector('[data-action="push-enable"]');
+  if (button) void refreshSettingsPush(button,owner);
+}
+
+async function refreshSettingsPush(button,owner) {
+  const status = dialog.querySelector('[data-settings-status]');
+  try {
+    const {enabled,allowed} = await pushDevice('state',owner);
+    if (!button.isConnected || !dialog.open || member?.id !== owner) return;
+    button.dataset.action = enabled ? 'push-disable' : 'push-enable';
+    button.textContent = enabled ? 'Turn Off Push Notifications' : 'Enable Push Notifications';
+    status.textContent = enabled && !allowed ? 'Android Settings is blocking TEC announcement alerts.' : '';
+  } catch (error) {
+    if (!button.isConnected || !dialog.open || member?.id !== owner) return;
+    button.dataset.action = 'push-retry';
+    button.textContent = 'Retry Push Notification Status';
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -783,7 +813,8 @@ async function submitForm(form) {
   if(kind==='recover'){
     await request('/api/auth/email','POST',{email:data.get('email'),recovery:true});
     memberStorage.setItem(recoveryKey, JSON.stringify({email:String(data.get('email')).trim().toLowerCase(),until:Date.now()+60*60*1000}));
-    showRecoveryCode();return;
+    if (dialog.open && form.isConnected) showRecoveryCode();
+    return;
   }
   if(kind==='confirm-code'){
     const email=recoveryEmail();
@@ -916,7 +947,15 @@ document.addEventListener('click',async event=>{
   if(d.action==='have-code' && recoveryEmail()){showRecoveryCode();return;}
   if(d.action==='have-link'){showRecoveryLink();return;}
   if(d.action==='recover'){
-    sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Reset password</h2><form data-form="recover"><label>TEC account email<input type="email" name="email" required></label>${errorLine}<button class="action full">Send verification code</button></form>${recoveryEmail() ? '<button class="small-link" data-action="have-code">I have a verification code</button>' : ''}</div>`);return;
+    modalRequest++;
+    sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Reset Password</h2>
+      <form data-form="recover"><label>TEC account email
+        <input type="email" name="email" autocomplete="email" value="${esc(member?.email || '')}" required>
+      </label>${errorLine}<button class="action full">Send verification code</button></form>
+      ${recoveryEmail() ? '<button class="small-link" data-action="have-code">I have a verification code</button>' : ''}
+      ${member ? '<button type="button" class="small-link" data-action="settings">Back to Settings</button>' : ''}
+    </div>`,true);
+    return;
   }
   if(!member)return;
   if(handleDirectChatClick(button))return;
@@ -944,18 +983,30 @@ document.addEventListener('click',async event=>{
     </form></div>`, true);
   else if(d.action==='about')sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">${esc(member.name)}</h2><button class="action secondary full" data-action="settings">Settings</button>
     <form data-form="logout">${errorLine}<button class="action secondary full">Sign out</button></form><p><a href="https://teccarclub.com/privacy.html">Privacy Policy</a></p></div>`);
-  else if(d.action==='settings')await showMapIconSettings();
+  else if(d.action==='settings')showSettings();
+  else if(d.action==='map-icons')await showMapIconSettings();
+  else if(d.action==='contact-tec' && tecContactMemberId)openDirectThread(tecContactMemberId);
+  else if(d.action==='push-retry'){
+    button.disabled = true;
+    await refreshSettingsPush(button,member.id);
+  }
   else if (d.action==='push-enable' || d.action==='push-disable') {
     const memberId = member.id;
     const enable = d.action==='push-enable';
     button.disabled = true;
     try {
       await changePush(enable,memberId);
-      if (member?.id===memberId) {
-        toast(enable ? 'Android announcement alerts are on.' : 'Android announcement alerts are off.');
-        if (button.isConnected && dialog.open) await refreshAnnouncements({open:true});
+      if (button.isConnected && dialog.open && member?.id===memberId) {
+        await refreshSettingsPush(button,memberId);
+        if (button.isConnected && dialog.open && member?.id===memberId) {
+          toast(enable ? 'TEC announcement alerts are on.' : 'TEC announcement alerts are off.');
+        }
       }
-    } catch (error) { toast(error.message); }
+    } catch (error) {
+      if (button.isConnected && dialog.open && member?.id===memberId) {
+        dialog.querySelector('[data-settings-status]').textContent = error.message;
+      }
+    }
     finally { button.disabled = false; }
   }
   else if(d.action==='updates')await refreshAnnouncements({open:true});
