@@ -203,6 +203,15 @@ h1,h2,h3,h4,.design-caption strong,.intro-motto,.app-motto{font-weight:400;font-
   margin: 0 0 10px;
   font: 600 .82rem/1.4 var(--heading);
 }
+.tec-challenge { margin-bottom: 18px; }
+.challenge-card { display: grid; justify-items: start; gap: 12px; }
+.challenge-card p, .challenge-answer p {
+  margin: 0;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.challenge-card .action { min-height: 44px; }
 .garage-section-heading { padding-bottom: 0; }
 .garage-section-heading::after {
   position: static;
