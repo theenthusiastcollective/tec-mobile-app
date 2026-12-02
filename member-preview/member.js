@@ -658,7 +658,7 @@ async function loadChallenge() {
         <div class="ticket-body">
           <h3 class="challenge-question">${esc(challenge.question)}</h3>
           <div class="ticket-footer">
-            <button type="button" class="action" data-challenge-revision="${esc(challenge.revision)}" aria-haspopup="dialog">Reveal Answer</button>
+            <button type="button" class="challenge-reveal-button" data-challenge-revision="${esc(challenge.revision)}" aria-haspopup="dialog">Reveal Answer</button>
           </div>
         </div>
       </article>
