@@ -9,6 +9,7 @@ let liveReading = false;
 let liveMapViewport;
 let liveMapExpanded = false;
 let pendingLiveStart = null;
+let pendingLiveSkip = null;
 let liveOwner;
 let liveMessage = '';
 let mapPoint = {lat:26.82,lng:-80.12};
@@ -53,7 +54,7 @@ function liveBridge(action,memberId) {
     const expire=setTimeout(()=>{
       livePending.delete(requestId);
       reject(new Error('Live Map did not respond.'));
-    },action==='start'?90000:4000);
+    },action==='start'?90000:action==='skip'?20000:4000);
     livePending.set(requestId,message=>{
       clearTimeout(expire);
       livePending.delete(requestId);
@@ -87,6 +88,7 @@ function clearLiveMap(owner) {
   liveState={mode:'off'};
   liveMapExpanded=false;
   pendingLiveStart=null;
+  pendingLiveSkip=null;
   liveMessage='';
   liveCentered=false;
   followBackupMap=true;
@@ -130,17 +132,127 @@ function applyLiveState(update) {
   syncLiveMap();
 }
 
+const mapIconGroups = [
+  ['Vehicles', [
+    ['c6-corvette','C6 Corvette'], ['mustang-gt','2017 Mustang GT'], ['f150','F-150 Regular Cab'],
+    ['lifted-ram','Lifted Ram Crew Cab'], ['huracan','Lamborghini Huracán'], ['mustang-cobra','1995 Mustang Cobra'],
+    ['viper-acr','Viper ACR'], ['mx5-miata','2025 Mazda MX-5 Miata'], ['bmw-m3','2026 BMW M3'],
+    ['wrangler','2015 Jeep Wrangler'], ['porsche-911','2023 Porsche 911 Turbo S'], ['vw-gti','2016 VW GTI'],
+    ['m1-abrams','M1 Abrams'], ['ninja-zx10r','Kawasaki Ninja ZX-10R'], ['cessna-172','Cessna 172'],
+    ['flying-saucer','Flying saucer'], ['top-fuel-dragster','Top Fuel dragster']
+  ]],
+  ['Animals', [['tortoise','Giant Tortoise']]],
+  ['Flags', [
+    ['flag-us','United States flag'], ['flag-kr','South Korea flag'], ['flag-jp','Japan flag'],
+    ['flag-de','Germany flag'], ['flag-se','Sweden flag'], ['flag-au','Australia flag']
+  ]]
+];
+const mapIcons = new Map(mapIconGroups.flatMap(([,icons])=>icons));
+
+function mapIconImage(icon) {
+  return mapIcons.has(icon) ? `<img src="assets/map-icons/${icon}.png" alt="" width="80" height="36" draggable="false">` : '';
+}
+
+async function showMapIconSettings() {
+  const owner = member.id;
+  const token = ++modalRequest;
+  const heading = `${closeButton()}<h2 id="sheet-title">Settings</h2>`;
+  sheet(`<div class="form-sheet">${heading}<p role="status">Loading settings…</p></div>`,true);
+  try {
+    const {icon} = await request('/api/map-icon');
+    if (token !== modalRequest || !dialog.open || member?.id !== owner) return;
+    const selected = mapIcons.has(icon) ? icon : '';
+    const choice = ([key,label])=>`<label class="map-icon-option">
+      <input type="radio" name="icon" value="${key}" aria-label="${esc(label)}" ${key===selected?'checked':''}>
+      ${mapIconImage(key) || '<span class="map-icon-default" aria-hidden="true"></span>'}
+    </label>`;
+    const groups = mapIconGroups.map(([label,icons])=>`<div class="map-icon-group">
+      <h3>${label}</h3>
+      <div class="map-icon-options">${icons.map(choice).join('')}</div>
+    </div>`).join('');
+    sheet(`<div class="form-sheet">${heading}<form data-form="map-icon">
+      <fieldset class="map-icon-picker"><legend>Map Icon</legend>
+        <div class="map-icon-options">${choice(['','Default marker'])}</div>
+        ${groups}
+      </fieldset>
+      <p class="map-icon-status" data-map-icon-status role="status"></p>
+      ${errorLine}<button class="action full">Save Map Icon</button>
+    </form></div>`,true);
+    const form=dialog.querySelector('[data-form="map-icon"]');
+    form.addEventListener('change',()=>{form.querySelector('[data-map-icon-status]').textContent='';});
+  } catch (error) {
+    if (token !== modalRequest || !dialog.open || member?.id !== owner) return;
+    sheet(`<div class="form-sheet">${heading}<p role="alert">${esc(error.message)}</p>
+      <button class="action secondary full" data-action="settings">Try again</button></div>`,true);
+  }
+}
+
+function livePins() {
+  if (liveState.mode !== 'live') return [];
+  return (liveState.members || []).filter(pin =>
+    typeof pin.id === 'string' && /^[\w-]{1,80}$/.test(pin.id) &&
+    Number.isFinite(pin.lat) && Number.isFinite(pin.lng));
+}
+
+function updateLiveMemberList() {
+  const list = dialog.open && dialog.querySelector('[data-live-member-list]');
+  if (!list) return;
+  const members = livePins().filter(pin => pin.id !== member?.id)
+    .map(pin => ({id:pin.id, name:String(pin.name || 'TEC member')}));
+  members.sort((a,b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  const emptyMessage = liveState.mode === 'live'
+    ? 'No other nearby members are sharing right now.'
+    : 'Go live to see nearby TEC members who are sharing.';
+  const roster = JSON.stringify(members.length ? members : emptyMessage);
+  if (list.dataset.roster === roster) return;
+  list.dataset.roster = roster;
+  const focused = list.contains(document.activeElement) && document.activeElement.dataset.liveMember;
+  list.innerHTML = members.length
+    ? members.map(pin => `<button type="button" class="action secondary" data-live-member="${pin.id}">${esc(pin.name)}</button>`).join('')
+    : `<p class="empty-state">${emptyMessage}</p>`;
+  if (focused) {
+    const button = list.querySelector(`[data-live-member="${CSS.escape(focused)}"]`) || dialog.querySelector('.close');
+    button.focus({preventScroll:true});
+  }
+}
+
+function showLiveMemberList() {
+  sheet(`<div class="media-dialog-tools">${closeButton()}</div>
+    <div class="sheet-body"><h2 id="sheet-title">Who’s Live</h2>
+      <div class="live-member-list" data-live-member-list aria-live="polite"></div>
+    </div>`, true);
+  updateLiveMemberList();
+}
+
+function focusLiveMember(id) {
+  const pin = livePins().find(candidate => candidate.id === id);
+  if (!pin) { updateLiveMemberList(); return; }
+  chosenPin = pin.id;
+  followBackupMap = false;
+  mapPoint = {lat:pin.lat, lng:pin.lng};
+  googleKeepZoom = true;
+  googleCameraVersion++;
+  dialog.close();
+  if (!liveMapExpanded) $('.live-map')?.scrollIntoView({block:'center'});
+  drawLiveMap();
+}
+
 function liveMapPage() {
   return `<section class="page live-map-page${liveMapExpanded?' live-map-expanded':''}" aria-label="Live Map"><h1 class="page-title">Live Map</h1>
     <button class="action full" type="button" data-live-map="share">Go Live</button>
     <p class="live-map-intro">Go live to see nearby TEC members who are also sharing. Location history is never saved.</p>
-    <div class="live-map-expanded-status" role="status"><span></span><strong hidden></strong></div>
+    <div class="live-map-expanded-status">
+      <div role="status"><span></span><strong hidden></strong></div>
+      <button class="action" type="button" data-live-map="skip" hidden>Go Live Now</button>
+    </div>
     <div class="live-map" aria-label="Live street map">
       <div class="live-map-native-surface"></div>
       <div class="live-map-tiles"></div><div class="live-map-pins"></div>
       <div class="live-map-tools" aria-label="Map controls">
+        <button type="button" class="live-map-member-list" data-live-map="member-list">Who’s Live</button>
         <button type="button" class="live-map-size" data-live-map="toggle-size" aria-label="Expand map">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="live-map-expand-icon" d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/><path class="live-map-shrink-icon" d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/></svg>
+          <span class="live-map-return">RETURN</span>
         </button>
         <button type="button" data-live-map="zoom-in" aria-label="Zoom in">+</button>
         <button type="button" data-live-map="zoom-out" aria-label="Zoom out">−</button>
@@ -212,23 +324,24 @@ function updateGoogleMap() {
   const surface=$('.google-live-map .live-map-native-surface');
   const clip=$('.live-map-expanded')||$('#app-scroll');
   let update={action:'hide'};
-  if(member && surface && clip && !dialog.open && !document.hidden){
+  if(surface && clip && member && !dialog.open && !document.hidden){
     const area=surface.getBoundingClientRect().toJSON();
     const bounds=clip.getBoundingClientRect().toJSON();
     if(area.width>0 && area.height>0 && area.bottom>bounds.top && area.top<bounds.bottom){
-      const members=liveState.mode==='live'?(liveState.members||[]):[];
-      const pins=members.filter(pin=>/^[\w-]{1,80}$/.test(pin.id) && Number.isFinite(pin.lat) && Number.isFinite(pin.lng))
-        .map(pin=>({id:pin.id,lat:pin.lat,lng:pin.lng,own:pin.id===member.id,
+      const pins=livePins().map(pin=>({id:pin.id,lat:pin.lat,lng:pin.lng,own:pin.id===member.id,
+          icon:mapIcons.has(pin.icon)?pin.icon:null,
           label:pin.id===member.id?'You':Array.from(String(pin.name||'TEC member')).slice(0,32).join('')}));
       update={action:'update',area,clip:bounds,viewportWidth:innerWidth,pins,
         satellite:googleSatellite,daylight:googleDaylight,center:mapPoint,zoom:mapZoom,
-        cameraVersion:googleCameraVersion,keepZoom:googleKeepZoom};
+        cameraVersion:googleCameraVersion,keepZoom:googleKeepZoom,followOwn:followBackupMap,
+        selectedId:chosenPin};
       if(liveMapExpanded){
         const share=$('[data-live-map="share"]');
+        const skip=$('.live-map-page [data-live-map="skip"]');
         const status=$('.live-map-expanded-status');
         update.controls={action:share.textContent,enabled:!share.disabled,
           status:status.querySelector('span').textContent,seconds:status.querySelector('strong').textContent,
-          backup:googleTilesPending};
+          backup:googleTilesPending,skip:!skip.hidden,skipEnabled:!skip.disabled};
       }
     }
   }
@@ -291,10 +404,9 @@ function drawLiveMap() {
     }
   }
   for(const tile of [...tileLayer.children])if(!keep.has(tile.dataset.tile))tile.remove();
-  const pins=liveState.mode==='live'?(liveState.members||[]):[];
+  const pins=livePins();
   const visible=new Set();
   for(const pin of pins){
-    if(!/^[\w-]{1,80}$/.test(pin.id))continue;
     const [px,py]=mapProjection.forward(pin.lat,pin.lng,mapZoom);
     const offset=(px-x+tiles*256*1.5)%(tiles*256)-tiles*128;
     const pxOnMap=offset+rect.width/2,pyOnMap=py-top;
@@ -308,8 +420,15 @@ function drawLiveMap() {
       marker.dataset.livePin=pin.id;
       pinLayer.append(marker);
     }
-    marker.textContent=pin.id===member?.id?'You':pin.name;
+    const label=pin.id===member?.id?'You':String(pin.name||'TEC member');
+    const icon=mapIcons.has(pin.icon)?pin.icon:'';
+    if(marker.dataset.icon!==icon || marker.getAttribute('aria-label')!==label){
+      marker.dataset.icon=icon;
+      marker.setAttribute('aria-label',label);
+      marker.innerHTML=mapIconImage(icon)+`<span>${esc(label)}</span>`;
+    }
     marker.classList.toggle('live-pin-self',pin.id===member?.id);
+    marker.classList.toggle('live-pin-selected',pin.id===chosenPin);
     marker.style.left=pxOnMap+'px';
     marker.style.top=pyOnMap+'px';
   }
@@ -330,9 +449,15 @@ function changeMapZoom(delta) {
 }
 
 function syncLiveMap() {
+  updateLiveMemberList();
   const phase=pendingLiveStart&&liveState.mode==='off'?'starting':liveState.mode;
   const active=phase!=='off';
   const countdown=phase==='countdown';
+  const canSkip=countdown && liveState.canSkipCountdown;
+  for(const button of document.querySelectorAll('[data-live-map="skip"]')){
+    button.hidden=!canSkip;
+    button.disabled=!canSkip||Boolean(pendingLiveSkip);
+  }
   const starting=countdown||phase==='starting'||phase==='locating';
   const banner=$('#live-map-session');
   const note=phase==='countdown'?`Going live in ${liveState.seconds}s…`:
@@ -344,15 +469,14 @@ function syncLiveMap() {
     banner.querySelector('.live-session-label').textContent=countdown?'Going live in':note;
     timer.hidden=!countdown;
     if(countdown)timer.textContent=`${liveState.seconds}s`;
-    banner.querySelector('button').textContent=starting?'Cancel':'Stop Sharing';
-    placeChatBubble();
+    banner.querySelector('[data-live-map="stop"]').textContent=starting?'Cancel':'Stop Sharing';
   }
   const share=$('[data-live-map="share"]');
   if(!share){scheduleGoogleMap();return;}
   share.disabled=!active&&!liveAvailable;
   share.textContent=starting?'Cancel':active?'Stop Sharing':'Go Live';
   const idleNote=liveAvailable
-    ?'Your location stays private until the 30-second countdown ends.'
+    ?'Your location stays private during the countdown.'
     :window.TecAndroidLiveMap
       ?'Live Map is unavailable while the live location service is offline.'
       :'Live location sharing is unavailable in this build.';
@@ -365,12 +489,13 @@ function syncLiveMap() {
   if(statusLabel.textContent!==statusText)statusLabel.textContent=statusText;
   seconds.hidden=!countdown;
   if(seconds.textContent!==secondsText)seconds.textContent=secondsText;
-  $('[data-live-map="toggle-size"]').setAttribute('aria-label',liveMapExpanded?'Shrink map':'Expand map');
+  $('[data-live-map="toggle-size"]').setAttribute('aria-label',liveMapExpanded?'Return to smaller map':'Expand map');
   drawLiveMap();
 }
 
 async function handleLiveMapClick(button) {
   const action=button.dataset.liveMap;
+  if(action==='member-list'){showLiveMemberList();return;}
   if(action==='toggle-size'){setLiveMapExpanded(!liveMapExpanded);return;}
   if(action==='backup'){
     googleMapBridge.postMessage(JSON.stringify({action:'hide'}));
@@ -388,6 +513,7 @@ async function handleLiveMapClick(button) {
   if(action==='zoom-out'){changeMapZoom(-1);return;}
   if(action==='recenter'){
     followBackupMap=true;
+    chosenPin=null;
     const me=liveState.members?.find(pin=>pin.id===member?.id);
     mapPoint=me?{lat:me.lat,lng:me.lng}:{lat:26.82,lng:-80.12};
     googleKeepZoom=true;
@@ -396,15 +522,35 @@ async function handleLiveMapClick(button) {
   }
   if(!member)return;
   const owner=member.id;
+  if(action==='skip'){
+    if(liveState.mode!=='countdown'||!liveState.canSkipCountdown||pendingLiveSkip)return;
+    const skip={};
+    pendingLiveSkip=skip;
+    liveMessage='';
+    syncLiveMap();
+    try{
+      const response=await liveBridge('skip',owner);
+      if(member?.id===owner&&pendingLiveSkip===skip){
+        liveStatusToken++;
+        applyLiveState(response);
+      }
+    }catch(error){
+      if(member?.id===owner&&pendingLiveSkip===skip&&liveState.mode==='countdown')liveMessage=error.message;
+    }finally{
+      if(pendingLiveSkip===skip){pendingLiveSkip=null;syncLiveMap();}
+    }
+    return;
+  }
   const stop=action==='stop'||pendingLiveStart||liveState.mode!=='off';
   if(!stop&&!liveAvailable)return;
   if(!stop&&action!=='confirm'){
     sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Share your live location?</h2>
-      <p>After 30 seconds, nearby TEC members who are also live can see your current location and display name. Sharing continues when you leave this screen or lock your phone. Stop from TEC or the Android notification. No route history is saved.</p>
+      <p>Nearby TEC members who are also live can see your current location and display name after the countdown, or sooner if you tap Go Live Now. Sharing continues when you leave this screen or lock your phone. Stop from TEC or the Android notification. No route history is saved.</p>
       <button type="button" class="action full" data-live-map="confirm">Go Live</button></div>`,true);
     return;
   }
   const start=stop?null:{};
+  if(stop)pendingLiveSkip=null;
   pendingLiveStart=start;
   button.disabled=true;
   try{
@@ -432,6 +578,8 @@ async function handleLiveMapClick(button) {
 }
 
 document.addEventListener('click',event=>{
+  const entry=event.target.closest('[data-live-member]');
+  if(entry){focusLiveMember(entry.dataset.liveMember);return;}
   const pin=event.target.closest('[data-live-pin]');
   if(pin){chosenPin=pin.dataset.livePin;drawLiveMap();return;}
   const action=event.target.closest('button[data-live-map]');
@@ -442,7 +590,7 @@ if(googleMapAvailable){
   googleMapBridge.onmessage=event=>{
     if(event.data.startsWith('control:')){
       const action=event.data.slice(8);
-      const button=$(`[data-live-map="${CSS.escape(action)}"]`);
+      const button=$(`.live-map-page [data-live-map="${CSS.escape(action)}"]`);
       if(button&&!button.disabled)void handleLiveMapClick(button);
       return;
     }

@@ -96,6 +96,8 @@ module.exports = function withTecPreview(config) {
     await fs.mkdir(drawables, { recursive: true });
     await fs.copyFile(path.join(__dirname, 'tec-preview', 'res', 'drawable', 'ic_tec_announcement.xml'),
       path.join(drawables, 'ic_tec_announcement.xml'));
+    await fs.copyFile(path.join(__dirname, 'tec-preview', 'res', 'drawable', 'ic_live_map_shrink.xml'),
+      path.join(drawables, 'ic_live_map_shrink.xml'));
     await fs.rm(assets, { recursive: true, force: true });
     await fs.cp(path.join(root, 'member-preview'), assets, { recursive: true });
     const shell = await fs.readFile(path.join(assets, 'index.html'), 'utf8');

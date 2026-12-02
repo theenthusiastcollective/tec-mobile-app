@@ -9,6 +9,8 @@ let rsvps = {}, view = 'home', filter = 'all', toastTimer, revision = 0, modalRe
 let previousEvents = [], galleryEventId = '', eventPhotos = [], galleryStatus = '', galleryRequest = 0;
 let dataError = '', loading = false;
 const splash = $('#tec-splash'), shell = $('#member-app'), dialog = $('#sheet');
+const launchOptions = new URLSearchParams(location.search);
+const splashLaunch = launchOptions.has('launch');
 let announcementRequest = 0;
 let announcementOpening = 0;
 let pendingAnnouncement;
@@ -24,11 +26,13 @@ liveMapSession.id='live-map-session';
 liveMapSession.hidden=true;
 liveMapSession.innerHTML=`<div class="live-session-status">
   <span class="live-session-label"></span><strong class="live-session-countdown" hidden></strong>
-  </div><button type="button" class="action secondary" data-live-map="stop">Stop Sharing</button>`;
+  <button type="button" class="action" data-live-map="skip" hidden>Go Live Now</button></div>
+  <button type="button" class="action secondary" data-live-map="stop">Stop Sharing</button>`;
 $('.app-footer').prepend(liveMapSession);
 myGarageShortcut.className = 'my-garage-shortcut';
 myGarageShortcut.dataset.nav = 'garage';
-myGarageShortcut.innerHTML = `${icon('garage')}<span>MY GARAGE</span>`;
+myGarageShortcut.setAttribute('aria-label','My Garage');
+myGarageShortcut.innerHTML = icon('garage');
 shell.querySelector('.app-header').prepend(myGarageShortcut);
 
 if (window.TecAndroidPush) window.TecAndroidPush.onmessage = ({data}) => {
@@ -235,70 +239,12 @@ async function request(path, method='GET', body) {
 const chatBubble = document.createElement('button');
 chatBubble.type = 'button';
 chatBubble.className = 'chat-bubble';
-chatBubble.style.visibility = 'hidden';
 chatBubble.setAttribute('aria-label', 'TEC member chat');
 chatBubble.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h11a2 2 0 0 1 2 2v8"/><path d="M5 7h11a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-5l-5 3v-3H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="7" cy="12.5" r=".8"/><circle cx="10.5" cy="12.5" r=".8"/><circle cx="14" cy="12.5" r=".8"/></svg><span class="chat-unread" hidden></span>';
-shell.append(chatBubble);
+bell.before(chatBubble);
 
-let chatDrag = null, chatDragged = false, chatRequest = 0;
-let chatPosition = null;
-try {
-  const saved = JSON.parse(localStorage.getItem('tec-chat-position'));
-  if (saved && ['left','right'].includes(saved.side) && Number.isFinite(saved.offset)) chatPosition = saved;
-} catch {}
-
-function chatBounds() {
-  const footer = shell.querySelector('.app-footer');
-  const inMapLane = Boolean(shell.querySelector('.live-map-page:not(.live-map-expanded)'));
-  const anchor = liveMapSession.hidden ? shell.querySelector('.tabbar') : liveMapSession;
-  const bottom = inMapLane ? footer.getBoundingClientRect().top+4 : anchor.getBoundingClientRect().top-chatBubble.offsetHeight-12;
-  return {left:9,right:Math.max(9,innerWidth-chatBubble.offsetWidth-9),top:inMapLane?bottom:Math.min(10,bottom),bottom,inMapLane};
-}
-function moveChatBubble(x,y) {
-  const b=chatBounds();
-  chatBubble.style.left=Math.max(b.left,Math.min(x,b.right))+'px';
-  chatBubble.style.top=Math.max(b.top,Math.min(y,b.bottom))+'px';
-  chatBubble.style.right='auto';
-  chatBubble.style.bottom='auto';
-}
-function placeChatBubble() {
-  if (!member || shell.hidden || chatDrag) return;
-  const b=chatBounds();
-  const home = shell.querySelector('.tabbar [data-nav="home"]')?.getBoundingClientRect();
-  const x = chatPosition ? (chatPosition.side==='left'?b.left:b.right)
-    : home ? home.left+(home.width-chatBubble.offsetWidth)/2 : b.left;
-  moveChatBubble(x,b.bottom-(chatPosition?.offset ?? 0));
-  chatBubble.style.visibility = '';
-}
-window.addEventListener('resize',placeChatBubble);
-chatBubble.addEventListener('pointerdown',event=>{
-  if (!event.isPrimary || event.button!==0) return;
-  chatDragged=false;
-  const box=chatBubble.getBoundingClientRect();
-  chatDrag={pointer:event.pointerId,x:event.clientX,y:event.clientY,left:box.left,top:box.top};
-  chatBubble.setPointerCapture(event.pointerId);
-});
-chatBubble.addEventListener('pointermove',event=>{
-  if (chatDrag?.pointer!==event.pointerId) return;
-  const x=event.clientX-chatDrag.x,y=event.clientY-chatDrag.y;
-  if (!chatDragged && Math.hypot(x,y)<6) return;
-  chatDragged=true;
-  moveChatBubble(chatDrag.left+x,chatDrag.top+y);
-});
-function finishChatDrag(event) {
-  if (chatDrag?.pointer!==event.pointerId) return;
-  chatDrag=null;
-  if(!chatDragged)return;
-  const box=chatBubble.getBoundingClientRect(), bounds=chatBounds();
-  const offset=bounds.inMapLane?(chatPosition?.offset??0):Math.max(0,bounds.bottom-box.top);
-  chatPosition={side:box.left+box.width/2<innerWidth/2?'left':'right',offset};
-  try { localStorage.setItem('tec-chat-position',JSON.stringify(chatPosition)); } catch {}
-  placeChatBubble();
-}
-chatBubble.addEventListener('pointerup',finishChatDrag);
-chatBubble.addEventListener('pointercancel',finishChatDrag);
-chatBubble.addEventListener('click',event=>{
-  if (chatDragged && event.detail!==0){chatDragged=false;return;}
+let chatRequest = 0;
+chatBubble.addEventListener('click',()=>{
   if(!member)return;
   if (directUnread) openDirectInbox();
   else openGroupChat();
@@ -474,21 +420,35 @@ function setMember(profile) {
   $('.avatar').setAttribute('aria-label','Member account');
   splash.hidden=true; shell.hidden=false;
 }
-async function startMember() {
+async function startMember(splashLogin) {
   const token=++revision;
   const profile=await request('/api/me');
   if (token!==revision) return;
+  if (splashLogin && (!dialog.open || !splashLogin.isConnected || splashLogin.dataset.saving
+      || splashLogin.elements.password.value
+      || splashLogin.elements.email.value!==splashLogin.elements.email.defaultValue)) return;
   if (!profile.member) {
     if (window.TecAndroidPush) void pushDevice('signedOut','signed-out').catch(() => undefined);
-    resetSession(profile.membershipRemoved?'This membership is no longer active.':'');
+    const message=profile.membershipRemoved?'This membership is no longer active.':'';
+    if (splashLogin && !member) {
+      splashLogin.querySelector('.form-error').textContent=message;
+    } else {
+      resetSession(message);
+    }
     return;
   }
-  dialog.close(); setMember(profile); placeChatBubble(); void refreshChat();
+  dialog.close(); setMember(profile); void refreshChat();
   syncPush(member.id);
   void refreshDirectUnread();
   if (!consumeDirectPush() && pendingAnnouncement) void showPushAnnouncement();
   else void refreshAnnouncements();
   await refresh();
+}
+function returnToLaunchScreen() {
+  if (!splashLaunch || shell.hidden) return false;
+  shell.hidden=true;
+  splash.hidden=false;
+  return true;
 }
 async function refresh() {
   const token=++revision;
@@ -620,13 +580,27 @@ function galleryPage() {
     <div id="gallery-results">${galleryResults()}</div>
   </section>`;
 }
+const shopTabs = {shop:'TEC Merch', perks:'Member Perks'};
 function shopPage() {
-  return `<section class="page"><h1 class="page-title">Shop</h1>
-    <p class="page-subtitle">TEC merchandise is coming soon.</p>
-    <button type="button" class="action secondary" data-nav="perks">Member Perks</button>
+  return `<section class="page shop-page"><h1 class="page-title">Shop</h1>
+    <div class="shop-tabs" role="tablist" aria-label="Shop categories">
+      ${Object.entries(shopTabs).map(([id,label])=>
+        `<button type="button" role="tab" id="shop-tab-${id}" data-shop-page="${id}"
+          aria-selected="${view===id}" aria-controls="shop-panel-${id}" tabindex="${view===id?0:-1}">${label}</button>`).join('')}
+    </div>
+    <section class="shop-panel" id="shop-panel-shop" role="tabpanel" aria-labelledby="shop-tab-shop" tabindex="0" ${view==='shop'?'':'hidden'}>
+      <div class="shop-merch-card"><h2>Coming Soon</h2><p>TEC merchandise will be available here.</p></div>
+    </section>
+    <section class="shop-panel" id="shop-panel-perks" role="tabpanel" aria-labelledby="shop-tab-perks" tabindex="0" ${view==='perks'?'':'hidden'}>
+      ${view==='perks'?perksContent():''}
+    </section>
   </section>`;
 }
-const views={home,events:eventPage,garage:garagePage,members:membersPage,photos:galleryPage,shop:shopPage,perks:perksPage,liveMap:liveMapPage};
+function selectShopTab(next) {
+  if (view!==next) go(next);
+  $(`#shop-tab-${next}`)?.focus({preventScroll:true});
+}
+const views={home,events:eventPage,garage:garagePage,members:membersPage,photos:galleryPage,shop:shopPage,perks:shopPage,liveMap:liveMapPage};
 function render() {
   if (!member) return;
   nav();
@@ -634,7 +608,6 @@ function render() {
   else myGarageShortcut.removeAttribute('aria-current');
   const status=dataError?`<p class="empty-state" role="alert">${esc(dataError)} <button class="action" data-action="refresh">Retry</button></p>`:'';
   $('#app-main').innerHTML=status+(loading&&!events.length&&!vehicles.length?'<p class="empty-state" role="status">Loading your membership…</p>':views[view]());
-  placeChatBubble();
   syncLiveMap();
   if(view==='perks')loadPerks();
 }
@@ -851,6 +824,19 @@ async function submitForm(form) {
     await request('/api/auth/signout','POST',{});resetSession();return;
   }
   if(!member)return;
+  if (kind==='map-icon') {
+    const owner = member.id;
+    const status = form.querySelector('[data-map-icon-status]');
+    status.textContent = '';
+    form.querySelector('.form-error').textContent = '';
+    const {icon} = await request('/api/map-icon','PUT',{icon:data.get('icon') || null});
+    if (member?.id!==owner || !form.isConnected) return;
+    if (liveState.members) {
+      applyLiveState({...liveState,members:liveState.members.map(pin=>pin.id===owner?{...pin,icon}:pin)});
+    }
+    if (form.elements.icon.value === (icon || '')) status.textContent = 'Map icon saved.';
+    return;
+  }
   if(kind==='remove-vehicle'){
     await request('/api/vehicles/'+encodeURIComponent(id),'DELETE',{updatedAt:form.dataset.updatedAt});
     dialog.close();toast('Vehicle removed from your garage.');await refresh();return;
@@ -913,6 +899,15 @@ document.addEventListener('submit',async event=>{
   catch(error){form.querySelector('.form-error').textContent=error.message;}
   finally{delete form.dataset.saving;submit.disabled=['chat-message','direct-message'].includes(form.dataset.form) && form.elements.message.disabled;}
 });
+document.addEventListener('keydown',event=>{
+  const tab = event.target.closest('[data-shop-page]');
+  if (!tab) return;
+  const adjacent = tab.dataset.shopPage==='shop' ? 'perks' : 'shop';
+  const destination = {ArrowLeft:adjacent,ArrowRight:adjacent,Home:'shop',End:'perks'}[event.key];
+  if (!destination) return;
+  event.preventDefault();
+  selectShopTab(destination);
+});
 document.addEventListener('click',async event=>{
   const button=event.target.closest('button,a');
   if(!button){
@@ -922,7 +917,12 @@ document.addEventListener('click',async event=>{
     return;
   }
   if(button.id==='register-tec'){event.preventDefault();showRegistration();return;}
-  if(button.id==='signin-tec'){event.preventDefault();showLogin();return;}
+  if(button.id==='signin-tec'){
+    event.preventDefault();
+    showLogin();
+    if (splashLaunch) void startMember(dialog.querySelector('[data-form="login"]')).catch(()=>{});
+    return;
+  }
   const d=button.dataset;
   if(d.action==='close-sheet'){modalRequest++;dialog.close();return;}
   if(d.action==='registration-code'){showRegistrationCode('');return;}
@@ -933,7 +933,8 @@ document.addEventListener('click',async event=>{
   }
   if(!member)return;
   if(handleDirectChatClick(button))return;
-  if(d.nav)go(d.nav);
+  if(d.shopPage)selectShopTab(d.shopPage);
+  else if(d.nav)go(d.nav);
   else if(d.filter){filter=d.filter;render();}
   else if(d.event)await showEvent(d.event);
   else if(d.flyer){const e=events.find(e=>e.id===d.flyer);if(e)imageView(e.title,e.thumbnail);}
@@ -954,7 +955,9 @@ document.addEventListener('click',async event=>{
       <label>Gallery photos<input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label>
       ${errorLine}<button class="action full">Upload photos</button>
     </form></div>`, true);
-  else if(d.action==='about')sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">${esc(member.name)}</h2><form data-form="logout">${errorLine}<button class="action secondary full">Sign out</button></form><p><a href="https://teccarclub.com/privacy.html">Privacy Policy</a></p></div>`);
+  else if(d.action==='about')sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">${esc(member.name)}</h2><button class="action secondary full" data-action="settings">Settings</button>
+    <form data-form="logout">${errorLine}<button class="action secondary full">Sign out</button></form><p><a href="https://teccarclub.com/privacy.html">Privacy Policy</a></p></div>`);
+  else if(d.action==='settings')await showMapIconSettings();
   else if (d.action==='push-enable' || d.action==='push-disable') {
     const memberId = member.id;
     const enable = d.action==='push-enable';
@@ -971,7 +974,9 @@ document.addEventListener('click',async event=>{
   else if(d.action==='updates')await refreshAnnouncements({open:true});
 });
 dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
-window.addEventListener('pageshow',event=>{if(event.persisted)startMember().catch(error=>resetSession(error.message));});
+window.addEventListener('pageshow',event=>{
+  if (event.persisted && (!splashLaunch || !shell.hidden)) startMember().catch(error=>resetSession(error.message));
+});
 document.addEventListener('change',event=>{
   const input=event.target;
   if(input.matches('input[data-primary-vehicle]')){
@@ -1006,6 +1011,8 @@ document.addEventListener('visibilitychange',()=>{
 setInterval(()=>{
   if (!document.hidden && !dialog.open) void refreshAnnouncements();
 },60000);
-startMember().then(()=>{
-  if (!member && new URLSearchParams(location.search).has('register')) showRegistration();
-}).catch(error=>resetSession(error.message));
+if (!splashLaunch) {
+  startMember().then(()=>{
+    if (!member && launchOptions.has('register')) showRegistration();
+  }).catch(error=>resetSession(error.message));
+}

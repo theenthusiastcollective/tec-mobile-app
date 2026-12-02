@@ -58,6 +58,7 @@ public final class MemberPreviewActivity extends ComponentActivity {
     private static final String CLUB_HOST = "teccarclub.com";
     private static final String MEMBER_ROOT = "/_tec-android/";
     private static final String MEMBER = "https://" + CLUB_HOST + MEMBER_ROOT + "member.html";
+    private static final String MEMBER_LAUNCH = MEMBER + "?launch";
     private WebView web;
     private TecGoogleMap googleMap;
     private String pendingEmailToken;
@@ -105,7 +106,7 @@ public final class MemberPreviewActivity extends ComponentActivity {
     }
 
     private void startLiveMap(JavaScriptReplyProxy reply,int id,String owner) {
-        if (!MEMBER.equals(web.getUrl())) { liveError(reply,id,"Open Live Map to start sharing."); return; }
+        if (!isMemberPage(web.getUrl())) { liveError(reply,id,"Open Live Map to start sharing."); return; }
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
                 && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             liveError(reply,id,"Allow location for TEC in Android Settings to go live.");
@@ -127,7 +128,7 @@ public final class MemberPreviewActivity extends ComponentActivity {
         catch (PackageManager.NameNotFoundException disabled) { return; }
         WebViewCompat.addWebMessageListener(web,"TecAndroidLiveMap",Collections.singleton("https://"+CLUB_HOST),
             (view,message,origin,mainFrame,reply) -> {
-                if (!mainFrame || !MEMBER.equals(view.getUrl())) return;
+                if (!mainFrame || !isMemberPage(view.getUrl())) return;
                 int id=0;
                 try {
                     JSONObject input=new JSONObject(message.getData());
@@ -138,6 +139,17 @@ public final class MemberPreviewActivity extends ComponentActivity {
                         case "state":
                             LiveMapService.stopForAccountChange(owner);
                             liveReply(reply,id,LiveMapService.state(owner));
+                            break;
+                        case "skip":
+                            final int skipRequest = id;
+                            LiveMapService.skipCountdown(owner, skipped -> {
+                                try {
+                                    if (skipped) liveReply(reply,skipRequest,LiveMapService.state(owner));
+                                    else liveError(reply,skipRequest,"Could not skip the countdown. You can wait for it to finish.");
+                                } catch (Exception ignored) {
+                                    liveError(reply,skipRequest,"Live Map could not update the countdown.");
+                                }
+                            });
                             break;
                         case "stop":
                             pendingLiveReply=null;
@@ -179,7 +191,7 @@ public final class MemberPreviewActivity extends ComponentActivity {
         googleMap = new TecGoogleMap(this, frame, web);
         WebViewCompat.addWebMessageListener(web, "TecGoogleMap", Collections.singleton("https://" + CLUB_HOST),
                 (view, message, origin, mainFrame, reply) -> {
-                    if (!mainFrame || !MEMBER.equals(view.getUrl())) return;
+                    if (!mainFrame || !isMemberPage(view.getUrl())) return;
                     try { googleMap.handle(new JSONObject(message.getData()), reply); }
                     catch (JSONException | RuntimeException error) { googleMap.unavailable(); }
                 });
@@ -253,7 +265,7 @@ public final class MemberPreviewActivity extends ComponentActivity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if (MEMBER.equals(uri.toString()) || (MEMBER + "?register").equals(uri.toString())
+                if (isMemberPage(uri.toString()) || (MEMBER + "?register").equals(uri.toString())
                         || HOME.equals(uri.toString())
                         || (local(uri) && "/index.html".equals(uri.getPath()))) return false;
                 if (request.isForMainFrame() && request.hasGesture() && "https".equals(uri.getScheme())
@@ -281,6 +293,7 @@ public final class MemberPreviewActivity extends ComponentActivity {
                         + "if(dialog){dialog.close();return true;}"
                         + "if(typeof shrinkLiveMap==='function' && shrinkLiveMap())return true;"
                         + "if((location.hash==='#app' || location.pathname==='/_tec-android/member.html') && typeof view!=='undefined' && view!=='home'){go('home');return true;}"
+                        + "if(typeof returnToLaunchScreen==='function' && returnToLaunchScreen())return true;"
                         + "return false;})()", handled -> {
                     if ("true".equals(handled)) return;
                     if (web.canGoBack()) web.goBack(); else finish();
@@ -288,7 +301,7 @@ public final class MemberPreviewActivity extends ComponentActivity {
             }
         });
         if (!openPush(getIntent(), false) && !openEmailLink(getIntent())
-                && (saved == null || web.restoreState(saved) == null)) web.loadUrl(HOME);
+                && (saved == null || web.restoreState(saved) == null)) web.loadUrl(MEMBER_LAUNCH);
     }
 
     @Override protected void onStart() { super.onStart(); if (googleMap != null) googleMap.onStart(); }
@@ -338,7 +351,7 @@ public final class MemberPreviewActivity extends ComponentActivity {
                 || FirebaseApp.getApps(this).isEmpty()) return;
         WebViewCompat.addWebMessageListener(web, "TecAndroidPush", Collections.singleton("https://" + CLUB_HOST),
             (view, message, origin, mainFrame, reply) -> {
-                if (!mainFrame || !MEMBER.equals(view.getUrl())) return;
+                if (!mainFrame || !isMemberPage(view.getUrl())) return;
                 int requestId = 0;
                 try {
                     JSONObject request = new JSONObject(message.getData());
@@ -434,6 +447,10 @@ public final class MemberPreviewActivity extends ComponentActivity {
         return true;
     }
 
+    private static boolean isMemberPage(String url) {
+        return MEMBER.equals(url) || MEMBER_LAUNCH.equals(url);
+    }
+
     private static boolean local(Uri uri) {
         return "https".equals(uri.getScheme()) && HOST.equals(uri.getAuthority());
     }
@@ -475,7 +492,8 @@ public final class MemberPreviewActivity extends ComponentActivity {
     }
 
     private WebResourceResponse packaged(String path) {
-        if (path != null && path.matches("/(?:assets/)?[A-Za-z0-9_-]+\\.[A-Za-z0-9]+")) {
+        if (path != null && (path.matches("/(?:assets/)?[A-Za-z0-9_-]+\\.[A-Za-z0-9]+")
+                || path.matches("/assets/map-icons/[a-z0-9-]+\\.png"))) {
             try {
                 String ext = path.substring(path.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
                 String type;

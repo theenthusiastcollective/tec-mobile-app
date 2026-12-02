@@ -2,12 +2,15 @@ package com.teccarclub.preview;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.text.TextPaint;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.WebView;
@@ -21,6 +24,8 @@ import com.google.android.gms.maps.model.LatLng;
 import com.google.android.gms.maps.model.MapStyleOptions;
 import com.google.android.gms.maps.model.Marker;
 import com.google.android.gms.maps.model.MarkerOptions;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -46,6 +51,7 @@ final class TecGoogleMap {
     private final FrameLayout host;
     private final WebView web;
     private final Map<String, Marker> markers = new HashMap<>();
+    private final Map<String, Bitmap> markerImages = new HashMap<>();
     private final Rect mapBounds = new Rect();
     private final Rect visibleBounds = new Rect();
     private FrameLayout overlay;
@@ -163,7 +169,7 @@ final class TecGoogleMap {
             nightStyle = applyNight;
         }
         JSONObject mapControls = lastUpdate.optJSONObject("controls");
-        int padding = mapControls == null ? 0 : dp(mapControls.optBoolean("backup") ? 118 : 70);
+        int padding = mapControls == null ? 0 : dp(mapControls.optBoolean("backup") ? 166 : 118);
         if (bottomPadding != padding) {
             map.setPadding(0, 0, 0, padding);
             bottomPadding = padding;
@@ -175,9 +181,9 @@ final class TecGoogleMap {
                     ? map.getCameraPosition().zoom : (float) lastUpdate.optDouble("zoom", 11);
             if (center != null) map.moveCamera(CameraUpdateFactory.newLatLngZoom(position(center), zoom));
             cameraVersion = requestedCamera;
-            follow = true;
+            follow = lastUpdate.optBoolean("followOwn", true);
         }
-        LatLng own = updateMarkers(lastUpdate.optJSONArray("pins"));
+        LatLng own = updateMarkers(lastUpdate.optJSONArray("pins"), lastUpdate.optString("selectedId", ""));
         if (follow && own != null) keepInView(own, mapControls != null);
     }
 
@@ -185,7 +191,7 @@ final class TecGoogleMap {
         return new LatLng(point.optDouble("lat", 0), point.optDouble("lng", 0));
     }
 
-    private LatLng updateMarkers(JSONArray pins) {
+    private LatLng updateMarkers(JSONArray pins, String selectedId) {
         Set<String> seen = new HashSet<>();
         LatLng ownPosition = null;
         for (int i = 0; pins != null && i < pins.length(); i++) {
@@ -193,20 +199,27 @@ final class TecGoogleMap {
             if (pin == null) continue;
             String id = pin.optString("id");
             String name = pin.optString("label");
+            String icon = pin.isNull("icon") ? "" : pin.optString("icon");
             boolean own = pin.optBoolean("own");
+            float zIndex = id.equals(selectedId) ? 2 : own ? 1 : 0;
             LatLng point = position(pin);
             if (own) ownPosition = point;
             seen.add(id);
             Marker marker = markers.get(id);
             if (marker == null) {
                 marker = map.addMarker(new MarkerOptions().position(point).title(name).anchor(.5f, 1f)
-                        .zIndex(own ? 1 : 0).icon(BitmapDescriptorFactory.fromBitmap(memberLabel(name, own))));
-                if (marker != null) markers.put(id, marker);
+                        .zIndex(zIndex).icon(BitmapDescriptorFactory.fromBitmap(memberMarker(name, own, icon))));
+                if (marker != null) {
+                    marker.setTag(icon);
+                    markers.put(id, marker);
+                }
             } else {
                 if (!point.equals(marker.getPosition())) marker.setPosition(point);
-                if (!name.equals(marker.getTitle())) {
+                if (marker.getZIndex() != zIndex) marker.setZIndex(zIndex);
+                if (!name.equals(marker.getTitle()) || !icon.equals(marker.getTag())) {
                     marker.setTitle(name);
-                    marker.setIcon(BitmapDescriptorFactory.fromBitmap(memberLabel(name, own)));
+                    marker.setIcon(BitmapDescriptorFactory.fromBitmap(memberMarker(name, own, icon)));
+                    marker.setTag(icon);
                 }
             }
         }
@@ -227,7 +240,7 @@ final class TecGoogleMap {
         usable.offset(-mapBounds.left, -mapBounds.top);
         usable.inset(usable.width() / 7, usable.height() / 7);
         if (expanded) {
-            usable.top = Math.max(usable.top, dp(110));
+            usable.top = Math.max(usable.top, Math.max(dp(110), controls.headerBottom()));
             usable.bottom = Math.min(usable.bottom, view.getHeight() - bottomPadding - dp(16));
             usable.right = Math.min(usable.right, view.getWidth() - dp(90));
         }
@@ -240,6 +253,45 @@ final class TecGoogleMap {
         return Math.round(value * context.getResources().getDisplayMetrics().density);
     }
 
+    private Bitmap memberMarker(String label, boolean own, String icon) {
+        Bitmap art = markerArtwork(icon);
+        if (art == null) return memberLabel(label, own);
+        TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        paint.setTypeface(Typeface.DEFAULT_BOLD);
+        paint.setTextSize(dp(10));
+        int padding = dp(5);
+        int width = Math.min(dp(110), Math.max(art.getWidth(), (int) Math.ceil(paint.measureText(label)) + 2 * padding));
+        int artHeight = art.getHeight();
+        int height = artHeight + (int) Math.ceil(paint.descent() - paint.ascent()) + dp(4);
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        canvas.drawBitmap(art, (width - art.getWidth()) / 2f, 0, null);
+        paint.setColor(0xd1000000);
+        canvas.drawRoundRect(0, artHeight, width, height, dp(5), dp(5), paint);
+        paint.setColor(Color.WHITE);
+        paint.setTextAlign(Paint.Align.CENTER);
+        String shown = TextUtils.ellipsize(label, paint, width - 2f * padding, TextUtils.TruncateAt.END).toString();
+        canvas.drawText(shown, width / 2f, artHeight + dp(2) - paint.ascent(), paint);
+        return bitmap;
+    }
+
+    private Bitmap markerArtwork(String icon) {
+        Bitmap cached = markerImages.get(icon);
+        if (cached != null) return cached;
+        if (!icon.matches("[a-z0-9-]{1,24}")) return null;
+        try (InputStream stream = context.getAssets().open("member-preview/assets/map-icons/" + icon + ".png")) {
+            Bitmap artwork = BitmapFactory.decodeStream(stream);
+            if (artwork == null) return null;
+            int width = dp(56);
+            int height = Math.max(1, Math.round((float) width * artwork.getHeight() / artwork.getWidth()));
+            Bitmap scaled = Bitmap.createScaledBitmap(artwork, width, height, true);
+            markerImages.put(icon, scaled);
+            return scaled;
+        } catch (IOException ignored) {
+            return null;
+        }
+    }
+
     private Bitmap memberLabel(String label, boolean own) {
         float density = context.getResources().getDisplayMetrics().density;
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -249,9 +301,11 @@ final class TecGoogleMap {
         int height = (int) Math.ceil(27 * density);
         Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
-        paint.setColor(own ? 0xff176243 : 0xff273940);
+        paint.setColor(0xff3a2700);
         canvas.drawRoundRect(0, 0, width, height, 8 * density, 8 * density, paint);
-        paint.setColor(Color.WHITE);
+        paint.setColor(own ? 0xffffb137 : 0xffffc857);
+        canvas.drawRoundRect(density, density, width - density, height - density, 7 * density, 7 * density, paint);
+        paint.setColor(0xff211600);
         canvas.drawText(label, 9 * density, (height - paint.ascent() - paint.descent()) / 2, paint);
         return bitmap;
     }
@@ -262,7 +316,7 @@ final class TecGoogleMap {
             overlay.removeCallbacks(loadTimeout);
             overlay.setVisibility(View.GONE);
         }
-        updateMarkers(null);
+        updateMarkers(null, "");
     }
 
     void unavailable() {

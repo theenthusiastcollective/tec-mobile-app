@@ -33,6 +33,27 @@
         1.8 0 0 0 -.49
         0   0 0 1 0"/>
      </filter>
+     <filter id="dashboard-nav-live-chrome" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="
+        .86 .14 0 0 0
+        .90 .14 0 0 0
+        .96 .14 0 0 0
+         0   0  0 1 0"/>
+     </filter>
+     <filter id="dashboard-nav-live-face" color-interpolation-filters="sRGB">
+      <feComponentTransfer>
+       <feFuncR type="table" tableValues=".22 .63 .9 .99 1"/>
+       <feFuncG type="table" tableValues=".01 .07 .24 .64 1"/>
+       <feFuncB type="table" tableValues=".03 .09 .28 .67 1"/>
+      </feComponentTransfer>
+     </filter>
+     <filter id="dashboard-nav-live-led" color-interpolation-filters="sRGB">
+      <feComponentTransfer>
+       <feFuncR type="table" tableValues=".22 .63 .9 .99 1"/>
+       <feFuncG type="table" tableValues=".01 .07 .24 .27 .37"/>
+       <feFuncB type="table" tableValues=".03 .09 .28 .28 .33"/>
+      </feComponentTransfer>
+     </filter>
     </defs>
    </svg>
    <nav class="tabbar" aria-label="App navigation"></nav>
@@ -42,6 +63,6 @@
  </div>
  <aside class="design-caption"><span class="caption-rule"></span><p>01 / TEC MEMBER APP</p><strong>Built around<br>the people.</strong><p>Events. Garages. Connections.<br>One place for your collective.</p></aside>
 </div>
-<dialog id="sheet" aria-labelledby="sheet-title"><div id="sheet-content"></div></dialog>
+<dialog id="sheet" aria-labelledby="sheet-title"><div class="sheet-toast-anchor"><div id="sheet-toast" role="status"></div></div><div id="sheet-content"></div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 </body></html>

@@ -15,6 +15,7 @@ import org.json.JSONObject;
 
 final class TecMapControls extends FrameLayout {
     private final Button sharing;
+    private final Button skipCountdown;
     private final Button backup;
     private final Button satellite;
     private final Button theme;
@@ -40,9 +41,13 @@ final class TecMapControls extends FrameLayout {
         countdown.setTypeface(null, Typeface.BOLD);
         countdown.setBackground(panel(0xea163329, 0xff406c5e));
         header.addView(countdown);
+        skipCountdown = control("Go Live Now", "Go Live Now", "skip");
+        skipCountdown.setBackground(panel(0xffa81925, 0xffe07073));
+        skipCountdown.setVisibility(GONE);
+        header.addView(skipCountdown);
 
         tools = column(Gravity.TOP | Gravity.END, 10, 118);
-        tools.addView(control("↙", "Shrink map", "toggle-size"));
+        tools.addView(control("RETURN", "Return to smaller map", "toggle-size"));
         tools.addView(control("+", "Zoom in", "zoom-in"));
         tools.addView(control("−", "Zoom out", "zoom-out"));
         tools.addView(control("◎", "Recenter and follow your location", "recenter"));
@@ -55,6 +60,7 @@ final class TecMapControls extends FrameLayout {
         actions.getLayoutParams().width = LayoutParams.MATCH_PARENT;
         backup = control("Use backup map", "Use backup map", "backup");
         actions.addView(backup);
+        actions.addView(control("Who’s Live", "Who’s Live", "member-list"));
         sharing = control("Go Live", "Go Live", "share");
         sharing.setBackground(panel(0xffa81925, 0xffe07073));
         actions.addView(sharing, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(48)));
@@ -73,11 +79,17 @@ final class TecMapControls extends FrameLayout {
         sharing.setEnabled(controls.optBoolean("enabled"));
         sharing.setAlpha(sharing.isEnabled() ? 1f : .55f);
         backup.setVisibility(controls.optBoolean("backup") ? VISIBLE : GONE);
+        skipCountdown.setVisibility(controls.optBoolean("skip") ? VISIBLE : GONE);
+        skipCountdown.setEnabled(controls.optBoolean("skipEnabled"));
         satellite.setContentDescription(useSatellite ? "Switch to Streets" : "Switch to Satellite");
         setText(satellite, useSatellite ? "Streets" : "Satellite");
         setText(theme, daylight ? "☾" : "☀");
         theme.setContentDescription(daylight ? "Switch to Night" : "Switch to Daylight");
         theme.setVisibility(useSatellite ? GONE : VISIBLE);
+    }
+
+    int headerBottom() {
+        return header.getBottom();
     }
 
     private static void setText(TextView view, String text) {
