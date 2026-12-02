@@ -3,8 +3,6 @@ const path = require('node:path');
 const { IOSConfig, withDangerousMod, withInfoPlist, withXcodeProject } = require('expo/config-plugins');
 
 module.exports = function withTecIOS(config) {
-  if (process.env.TEC_MEMBER_IOS !== '1') return config;
-
   config = withInfoPlist(config, mod => {
     mod.modResults.NSLocationWhenInUseUsageDescription =
       'Share your live location with nearby TEC members only while you choose to go live.';

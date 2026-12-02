@@ -41,10 +41,7 @@
       }
     },
     "ios-testflight": {
-      "extends": "production",
-      "env": {
-        "TEC_MEMBER_IOS": "1"
-      }
+      "extends": "production"
     },
     "ios-simulator": {
       "extends": "ios-testflight",
