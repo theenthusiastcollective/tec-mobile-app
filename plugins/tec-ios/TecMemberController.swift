@@ -562,7 +562,7 @@ private final class TecMapAnnotation: MKPointAnnotation {
 }
 
 @MainActor
-private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate {
+private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate, @preconcurrency UIGestureRecognizerDelegate {
     private let map = MKMapView()
     private let viewport = UIView()
     private let onEvent: (String) -> Void
@@ -572,6 +572,7 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate {
     private var annotations: [String: TecMapAnnotation] = [:]
     private var markerImages: [String: UIImage] = [:]
     private var cameraVersion: Int?
+    private var followsOwnLocation = true
     private var needsBackup = false
 
     init(onEvent: @escaping (String) -> Void) {
@@ -583,6 +584,34 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate {
         map.delegate = self
         map.isRotateEnabled = false
         map.isPitchEnabled = false
+        observeManualCameraGestures()
+    }
+
+    private func observeManualCameraGestures() {
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(pauseFollowing(_:)))
+        let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pauseFollowing(_:)))
+        let doubleTap = UITapGestureRecognizer(target: self, action: #selector(pauseFollowing(_:)))
+        doubleTap.numberOfTapsRequired = 2
+        let twoFingerTap = UITapGestureRecognizer(target: self, action: #selector(pauseFollowing(_:)))
+        twoFingerTap.numberOfTouchesRequired = 2
+        let gestures: [UIGestureRecognizer] = [pan, pinch, doubleTap, twoFingerTap]
+        for gesture in gestures {
+            gesture.delegate = self
+            gesture.cancelsTouchesInView = false
+            gesture.delaysTouchesEnded = false
+            map.addGestureRecognizer(gesture)
+        }
+    }
+
+    @objc private func pauseFollowing(_ gesture: UIGestureRecognizer) {
+        if gesture.state == .began || gesture.state == .ended {
+            followsOwnLocation = false
+        }
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        true
     }
 
     func hide() {
@@ -595,6 +624,7 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate {
             hide()
         case "zoom":
             guard !viewport.isHidden, let delta = input["delta"] as? Int, [-1, 1].contains(delta) else { return }
+            followsOwnLocation = false
             let factor = delta > 0 ? 0.5 : 2.0
             let region = map.region
             setRegion(center: region.center, latitude: region.span.latitudeDelta * factor,
@@ -655,6 +685,7 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate {
            let center = coordinate(input["center"] as? [String: Any] ?? [:]) {
             let previouslySet = cameraVersion != nil
             cameraVersion = requested
+            followsOwnLocation = input["followOwn"] as? Bool != false
             if previouslySet && input["keepZoom"] as? Bool == true {
                 map.setCenter(center, animated: true)
             } else {
@@ -663,7 +694,7 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate {
                 let latitude = longitude * Double(full.height / full.width) * cos(center.latitude * .pi / 180)
                 setRegion(center: center, latitude: latitude, longitude: longitude, animated: previouslySet)
             }
-        } else if input["followOwn"] as? Bool != false, let ownLocation {
+        } else if followsOwnLocation, input["followOwn"] as? Bool != false, let ownLocation {
             let pin = map.convert(ownLocation, toPointTo: viewport)
             let safe = viewport.bounds.insetBy(dx: viewport.bounds.width * 0.15, dy: viewport.bounds.height * 0.15)
             if !safe.contains(pin) {

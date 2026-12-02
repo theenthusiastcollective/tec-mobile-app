@@ -140,19 +140,16 @@ function applyLiveState(update) {
 
 const mapIconGroups = [
   ['Vehicles', [
-    ['c6-corvette','C6 Corvette'], ['mustang-gt','2017 Mustang GT'], ['f150','F-150 Regular Cab'],
-    ['lifted-ram','Lifted Ram Crew Cab'], ['huracan','Lamborghini Huracán'], ['mustang-cobra','1995 Mustang Cobra'],
-    ['viper-acr','Viper ACR'], ['mx5-miata','2025 Mazda MX-5 Miata'], ['bmw-m3','2026 BMW M3'],
-    ['wrangler','2015 Jeep Wrangler'], ['porsche-911','2023 Porsche 911 Turbo S'], ['vw-gti','2016 VW GTI'],
-    ['m1-abrams','M1 Abrams'], ['ninja-zx10r','Kawasaki Ninja ZX-10R'], ['cessna-172','Cessna 172'],
-    ['flying-saucer','Flying saucer'], ['top-fuel-dragster','Top Fuel dragster'],
-    ['road-bike','Road racing bicycle'], ['unicycle','Unicycle'], ['harley-road-king','Harley-Davidson Road King'],
-    ['golf-cart','Golf cart'], ['at-at','AT-AT walker'],
-    ['infiniti-g37','2010 Infiniti G37 Coupe'], ['stagecoach','Stagecoach'],
+    ['c6-corvette','C6 Corvette'], ['mustang-gt','2017 Mustang GT'], ['mustang-cobra','1995 Mustang Cobra'],
+    ['viper-acr','Viper ACR'], ['huracan','Lamborghini Huracán'], ['mx5-miata','2025 Mazda MX-5 Miata'],
+    ['bmw-m3','2026 BMW M3'], ['porsche-911','2023 Porsche 911 Turbo S'], ['vw-gti','2016 VW GTI'],
+    ['infiniti-g37','2010 Infiniti G37 Coupe'], ['f150','F-150 Regular Cab'],
+    ['lifted-ram','Lifted Ram Crew Cab'], ['wrangler','2015 Jeep Wrangler'],
+    ['ninja-zx10r','Kawasaki Ninja ZX-10R'], ['harley-road-king','Harley-Davidson Road King'],
+    ['road-bike','Road racing bicycle'], ['unicycle','Unicycle'], ['golf-cart','Golf cart'],
+    ['stagecoach','Stagecoach'], ['top-fuel-dragster','Top Fuel dragster'], ['m1-abrams','M1 Abrams'],
+    ['at-at','AT-AT walker'], ['cessna-172','Cessna 172'], ['flying-saucer','Flying saucer'],
     ['tie-fighter','TIE fighter'], ['x-wing','X-wing']
-  ]],
-  ['Objects', [
-    ['dumpster','Green dumpster'], ['shopping-cart','Shopping cart']
   ]],
   ['Animals', [
     ['tortoise','Giant Tortoise'], ['camel','Camel'], ['ostrich','Ostrich'],
@@ -161,6 +158,9 @@ const mapIconGroups = [
   ['Flags', [
     ['flag-us','United States flag'], ['flag-kr','South Korea flag'], ['flag-jp','Japan flag'],
     ['flag-de','Germany flag'], ['flag-se','Sweden flag'], ['flag-au','Australia flag']
+  ]],
+  ['Objects', [
+    ['dumpster','Green dumpster'], ['shopping-cart','Shopping cart']
   ]]
 ];
 const mapIcons = new Map(mapIconGroups.flatMap(([,icons])=>icons));
@@ -457,6 +457,7 @@ function drawLiveMap() {
 }
 
 function changeMapZoom(delta) {
+  followBackupMap=false;
   if(googleMapAvailable){
     googleMapBridge.postMessage(JSON.stringify({action:'zoom',delta}));
     return;
