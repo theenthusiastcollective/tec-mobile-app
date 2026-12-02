@@ -4,6 +4,7 @@ const statusLabels = {going:'Going', interested:'Interested', declined:'Can’t 
 const previewLabel = () => '';
 const firstName = () => member.name.trim().split(/\s+/)[0];
 let member = null, vehicles = [], memberGarages = [], events = [], photos = [];
+const homeFeatureSlots = new Map();
 let primaryVehicleSave;
 let rsvps = {}, view = 'home', filter = 'all', toastTimer, revision = 0, modalRequest = 0;
 let previousEvents = [], galleryEventId = '', eventPhotos = [], galleryStatus = '', galleryRequest = 0;
@@ -355,6 +356,7 @@ setInterval(()=>{
 
 function resetSession(message='') {
   clearLiveMap(member?.id);
+  homeFeatureSlots.clear();
   revision++; modalRequest++; member=null; vehicles=[]; events=[]; photos=[]; memberGarages=[]; rsvps={}; primaryVehicleSave=null;
   previousEvents=[]; galleryEventId=''; eventPhotos=[]; galleryStatus=''; galleryRequest++;
   lastPushSync.clear();
@@ -451,7 +453,10 @@ window.tecReceiveEmailLink = token => {
   showRecoveryLink(token);
 };
 function setMember(profile) {
-  if(member?.id&&member.id!==profile.member.id)clearLiveMap(member.id);
+  if (member?.id && member.id !== profile.member.id) {
+    clearLiveMap(member.id);
+    homeFeatureSlots.clear();
+  }
   member=profile.member;
   void prepareLiveMap(member.id);
   vehicles=profile.vehicles.map(row=>asVehicle(row,member.name,true));
@@ -654,12 +659,33 @@ function homeFeature(slot, className, title, card) {
   </details>`;
 }
 
-async function loadNewsFlash() {
-  const slot = $('#news-flash');
-  if (!slot) return;
+async function refreshHomeFeature(id, path, key, update) {
+  const placeholder = document.getElementById(id);
+  if (!placeholder) return;
+  let state = homeFeatureSlots.get(id);
+  if (!state) {
+    state = {slot: placeholder, request: 0};
+    homeFeatureSlots.set(id, state);
+  } else if (placeholder !== state.slot) {
+    placeholder.replaceWith(state.slot);
+  }
+
+  const requestId = ++state.request;
   try {
-    const {newsFlash} = await request('/api/news-flash');
-    if (!slot.isConnected) return;
+    const data = (await request(path))[key];
+    if (homeFeatureSlots.get(id) !== state || state.request !== requestId || data === undefined) return;
+    const content = JSON.stringify(data);
+    if (content !== state.content) {
+      update(state.slot, data);
+      state.content = content;
+    }
+  } catch {
+    // Keep the last loaded content when the request fails.
+  }
+}
+
+function loadNewsFlash() {
+  return refreshHomeFeature('news-flash','/api/news-flash','newsFlash',(slot, newsFlash) => {
     slot.innerHTML = newsFlash ? homeFeature(slot, 'news-flash', 'NEWS FLASH', `
       <article class="event-ticket event-ticket-compact news-flash-card">
         <div class="ticket-body">
@@ -667,17 +693,11 @@ async function loadNewsFlash() {
           <p class="news-flash-message">${esc(newsFlash.message)}</p>
         </div>
       </article>`) : '';
-  } catch {
-    // News Flash is optional.
-  }
+  });
 }
 
-async function loadChallenge() {
-  const slot = $('#tec-challenge');
-  if (!slot) return;
-  try {
-    const {challenge} = await request('/api/challenge');
-    if (!slot.isConnected) return;
+function loadChallenge() {
+  return refreshHomeFeature('tec-challenge','/api/challenge','challenge',(slot, challenge) => {
     slot.innerHTML = challenge ? homeFeature(slot, 'tec-challenge', 'TEC Challenge', `
       <article class="event-ticket event-ticket-compact challenge-card">
         <div class="ticket-body">
@@ -687,9 +707,7 @@ async function loadChallenge() {
           </div>
         </div>
       </article>`) : '';
-  } catch {
-    // The challenge is optional. The rest of Home still works when its feed is unavailable.
-  }
+  });
 }
 
 function spotlightExcerpt(bio) {
@@ -704,12 +722,8 @@ function spotlightExcerpt(bio) {
   return excerpt;
 }
 
-async function loadSpotlight() {
-  const slot = $('#member-spotlight');
-  if (!slot) return;
-  try {
-    const {spotlight} = await request('/api/spotlight');
-    if (!slot.isConnected) return;
+function loadSpotlight() {
+  return refreshHomeFeature('member-spotlight','/api/spotlight','spotlight',(slot, spotlight) => {
     slot.innerHTML = spotlight ? homeFeature(slot, 'member-spotlight', 'Friends in Fuel - Member Spotlight', `
       <article class="event-ticket event-ticket-compact spotlight-card">
         <div class="ticket-body">
@@ -729,9 +743,7 @@ async function loadSpotlight() {
           <p class="spotlight-bio">${esc(spotlight.bio)}</p>
         </div>`, true);
     });
-  } catch {
-    // The spotlight is optional.
-  }
+  });
 }
 
 async function revealChallengeAnswer(button) {
@@ -773,6 +785,7 @@ function render() {
 }
 function go(next) {
   if(!Object.hasOwn(views,next))return;
+  if(view==='home'&&next!=='home')modalRequest++;
   if(next==='liveMap'&&view!=='liveMap')liveMapExpanded=Boolean(window.TecAndroidLiveMap);
   if (next === 'photos' && view !== 'photos') {
     galleryEventId = '';
