@@ -638,13 +638,33 @@ async function loadChallenge() {
         <div class="ticket-body">
           <h3 class="challenge-question">${esc(challenge.question)}</h3>
           <div class="ticket-footer">
-            <button type="button" class="challenge-reveal-button" data-challenge-revision="${esc(challenge.revision)}" aria-haspopup="dialog">Reveal Answer</button>
+            <button type="button" class="challenge-reveal-button" data-challenge-revision="${esc(challenge.revision)}" aria-haspopup="dialog">Show Answer</button>
           </div>
         </div>
       </article>
     </section>` : '';
   } catch {
     // The challenge is optional. The rest of Home still works when its feed is unavailable.
+  }
+}
+
+async function loadSpotlight() {
+  const slot = $('#member-spotlight');
+  if (!slot) return;
+  try {
+    const {spotlight} = await request('/api/spotlight');
+    if (!slot.isConnected) return;
+    slot.innerHTML = spotlight ? `<section class="member-spotlight" aria-labelledby="member-spotlight-title">
+      <h2 class="events-glance" id="member-spotlight-title">Friends in Fuel - Member Spotlight</h2>
+      <article class="event-ticket event-ticket-compact spotlight-card">
+        <div class="ticket-body">
+          <h3 class="spotlight-name">${esc(spotlight.name)}</h3>
+          <p class="spotlight-bio">${esc(spotlight.bio)}</p>
+        </div>
+      </article>
+    </section>` : '';
+  } catch {
+    // The spotlight is optional.
   }
 }
 
@@ -678,7 +698,10 @@ function render() {
   const status=dataError?`<p class="empty-state" role="alert">${esc(dataError)} <button class="action" data-action="refresh">Retry</button></p>`:'';
   $('#app-main').innerHTML=status+(loading&&!events.length&&!vehicles.length?'<p class="empty-state" role="status">Loading your membership…</p>':views[view]());
   syncLiveMap();
-  if(view==='home')void loadChallenge();
+  if(view==='home') {
+    void loadChallenge();
+    void loadSpotlight();
+  }
   if(view==='perks')loadPerks();
 }
 function go(next) {

@@ -202,8 +202,18 @@ h1,h2,h3,h4,.design-caption strong,.intro-motto,.app-motto{font-weight:400;font-
   margin: 0 0 10px;
   font: 600 .82rem/1.4 var(--heading);
 }
-.tec-challenge { margin-bottom: 18px; }
-.tec-challenge .event-ticket.challenge-card { grid-template-columns: minmax(0,1fr); }
+.tec-challenge, .member-spotlight { margin-bottom: 18px; }
+.tec-challenge .event-ticket.challenge-card,
+.member-spotlight .event-ticket.spotlight-card { grid-template-columns: minmax(0,1fr); }
+.spotlight-card .ticket-body .spotlight-name { font: 600 .75rem/1.5 var(--heading); }
+.spotlight-bio {
+  margin: 8px 0 0;
+  color: var(--text);
+  font-size: .875rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .challenge-card .challenge-question, .challenge-answer p {
   margin: 0;
   color: var(--text);
