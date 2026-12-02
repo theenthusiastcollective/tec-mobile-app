@@ -611,7 +611,10 @@ function shopPage() {
           aria-selected="${view===id}" aria-controls="shop-panel-${id}" tabindex="${view===id?0:-1}">${label}</button>`).join('')}
     </div>
     <section class="shop-panel" id="shop-panel-shop" role="tabpanel" aria-labelledby="shop-tab-shop" tabindex="0" ${view==='shop'?'':'hidden'}>
-      <div class="shop-merch-card"><h2>Coming Soon</h2><p>TEC merchandise will be available here.</p></div>
+      <a class="shop-merch-card" href="https://theenthusiastcollective.printify.me/" aria-label="Shop TEC merch on Printify">
+        <img src="assets/tec-merch-shirts.webp" width="1536" height="1152" alt="Black TEC logo and Break the Warranty T-shirts">
+        <span class="action">Shop</span>
+      </a>
     </section>
     <section class="shop-panel" id="shop-panel-perks" role="tabpanel" aria-labelledby="shop-tab-perks" tabindex="0" ${view==='perks'?'':'hidden'}>
       ${view==='perks'?perksContent():''}
