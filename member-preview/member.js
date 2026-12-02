@@ -648,6 +648,18 @@ async function loadChallenge() {
   }
 }
 
+function spotlightExcerpt(bio) {
+  const sentences = typeof Intl.Segmenter === 'function'
+    ? Array.from(new Intl.Segmenter('en', {granularity:'sentence'}).segment(bio), item => item.segment)
+    : bio.match(/[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$/g) || [bio];
+  const excerpt = sentences.slice(0,2).join('').trim();
+  if (excerpt.length > 240) {
+    const end = excerpt.lastIndexOf(' ', 240);
+    return excerpt.slice(0, end > 0 ? end : 240).trimEnd() + '…';
+  }
+  return excerpt;
+}
+
 async function loadSpotlight() {
   const slot = $('#member-spotlight');
   if (!slot) return;
@@ -659,10 +671,22 @@ async function loadSpotlight() {
       <article class="event-ticket event-ticket-compact spotlight-card">
         <div class="ticket-body">
           <h3 class="spotlight-name">${esc(spotlight.name)}</h3>
-          <p class="spotlight-bio">${esc(spotlight.bio)}</p>
+          <p class="spotlight-bio spotlight-excerpt">${esc(spotlightExcerpt(spotlight.bio))}</p>
+          <div class="ticket-footer">
+            <button type="button" class="spotlight-read-more" aria-haspopup="dialog">Read More</button>
+          </div>
         </div>
       </article>
     </section>` : '';
+    slot.querySelector('.spotlight-read-more')?.addEventListener('click', () => {
+      modalRequest++;
+      sheet(`<div class="media-dialog-tools">${closeButton()}</div>
+        <div class="sheet-body spotlight-details">
+          <p class="eyebrow">Friends in Fuel - Member Spotlight</p>
+          <h2 id="sheet-title">${esc(spotlight.name)}</h2>
+          <p class="spotlight-bio">${esc(spotlight.bio)}</p>
+        </div>`, true);
+    });
   } catch {
     // The spotlight is optional.
   }
