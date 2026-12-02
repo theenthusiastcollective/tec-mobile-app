@@ -626,6 +626,46 @@ function selectShopTab(next) {
   $(`#shop-tab-${next}`)?.focus({preventScroll:true});
 }
 const views={home,events:eventPage,garage:garagePage,members:membersPage,photos:galleryPage,shop:shopPage,perks:shopPage,liveMap:liveMapPage};
+async function loadChallenge() {
+  const slot = $('#tec-challenge');
+  if (!slot) return;
+  try {
+    const {challenge} = await request('/api/challenge');
+    if (!slot.isConnected) return;
+    slot.innerHTML = challenge ? `<section class="tec-challenge" aria-labelledby="tec-challenge-title">
+      <h2 class="events-glance" id="tec-challenge-title">TEC Challenge</h2>
+      <div class="event-venue-details challenge-card">
+        <p>${esc(challenge.question)}</p>
+        <button type="button" class="action" data-challenge-revision="${esc(challenge.revision)}" aria-haspopup="dialog">Reveal Answer</button>
+      </div>
+    </section>` : '';
+  } catch {
+    // The challenge is optional. The rest of Home still works when its feed is unavailable.
+  }
+}
+
+async function revealChallengeAnswer(button) {
+  button.disabled = true;
+  const token = ++modalRequest;
+  try {
+    const version = encodeURIComponent(button.dataset.challengeRevision);
+    const {answer} = await request('/api/challenge/answer?revision=' + version);
+    if (button.isConnected && token === modalRequest && !dialog.open) {
+      sheet(`<div class="media-dialog-tools">${closeButton()}</div>
+        <div class="sheet-body challenge-answer"><h2 id="sheet-title">TEC Challenge Answer</h2>
+          <p>${esc(answer)}</p>
+        </div>`, true);
+    }
+  } catch (error) {
+    if (button.isConnected && token === modalRequest && !dialog.open) {
+      toast(error.message);
+      void loadChallenge();
+    }
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function render() {
   if (!member) return;
   nav();
@@ -634,6 +674,7 @@ function render() {
   const status=dataError?`<p class="empty-state" role="alert">${esc(dataError)} <button class="action" data-action="refresh">Retry</button></p>`:'';
   $('#app-main').innerHTML=status+(loading&&!events.length&&!vehicles.length?'<p class="empty-state" role="status">Loading your membership…</p>':views[view]());
   syncLiveMap();
+  if(view==='home')void loadChallenge();
   if(view==='perks')loadPerks();
 }
 function go(next) {
@@ -973,6 +1014,7 @@ document.addEventListener('click',async event=>{
   else if(d.edit)vehicleForm(vehicles.find(v=>v.id===d.edit));
   else if(d.vehiclePhoto)imageView('Vehicle photo',clubImage(d.vehiclePhoto));
   else if(d.photo!==undefined){const p=visibleGalleryPhotos()[Number(d.photo)];if(p)imageView(p.caption||'Club photo',p.url);}
+  else if(d.challengeRevision)await revealChallengeAnswer(button);
   else if(d.perk)showPerk(d.perk);
   else if(d.action==='retry-perks')await loadPerks();
   else if(d.action==='refresh')await refresh();
