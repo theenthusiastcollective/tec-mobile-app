@@ -634,10 +634,14 @@ async function loadChallenge() {
     if (!slot.isConnected) return;
     slot.innerHTML = challenge ? `<section class="tec-challenge" aria-labelledby="tec-challenge-title">
       <h2 class="events-glance" id="tec-challenge-title">TEC Challenge</h2>
-      <div class="event-venue-details challenge-card">
-        <p>${esc(challenge.question)}</p>
-        <button type="button" class="action" data-challenge-revision="${esc(challenge.revision)}" aria-haspopup="dialog">Reveal Answer</button>
-      </div>
+      <article class="event-ticket event-ticket-compact challenge-card">
+        <div class="ticket-body">
+          <h3 class="challenge-question">${esc(challenge.question)}</h3>
+          <div class="ticket-footer">
+            <button type="button" class="challenge-reveal-button" data-challenge-revision="${esc(challenge.revision)}" aria-haspopup="dialog">Reveal Answer</button>
+          </div>
+        </div>
+      </article>
     </section>` : '';
   } catch {
     // The challenge is optional. The rest of Home still works when its feed is unavailable.
