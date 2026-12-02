@@ -192,7 +192,7 @@ async function refreshAnnouncements({open = false} = {}) {
 }
 
 // The recipient must be the organizer's verified TEC member ID.
-const tecContactMemberId = '';
+const tecContactMemberId = 'm_09f3cdcda8904ac580328fe56806290d';
 
 function showSettings() {
   const owner = member.id;
