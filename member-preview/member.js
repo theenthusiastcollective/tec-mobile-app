@@ -202,8 +202,7 @@ function showSettings() {
       <button type="button" data-action="map-icons">Map Icons</button>
       ${window.TecAndroidPush ? '<button type="button" data-action="push-enable" disabled>Push Notifications</button>' : ''}
       <button type="button" data-action="recover">Reset Password</button>
-      ${tecContactMemberId && tecContactMemberId !== owner
-        ? '<button type="button" data-action="contact-tec">Contact The Enthusiast Collective</button>' : ''}
+      <button type="button" data-action="contact-tec">Contact The Enthusiast Collective</button>
     </div>
     <p class="form-error" data-settings-status role="status"></p></div>`,true);
   const button = dialog.querySelector('[data-action="push-enable"]');
@@ -998,7 +997,10 @@ document.addEventListener('click',async event=>{
     <form data-form="logout">${errorLine}<button class="action secondary full">Sign out</button></form><p><a href="https://teccarclub.com/privacy.html">Privacy Policy</a></p></div>`);
   else if(d.action==='settings')showSettings();
   else if(d.action==='map-icons')await showMapIconSettings();
-  else if(d.action==='contact-tec' && tecContactMemberId)openDirectThread(tecContactMemberId);
+  else if(d.action==='contact-tec'){
+    if(member.id===tecContactMemberId)openDirectInbox();
+    else openDirectThread(tecContactMemberId);
+  }
   else if(d.action==='push-retry'){
     button.disabled = true;
     await refreshSettingsPush(button,member.id);
