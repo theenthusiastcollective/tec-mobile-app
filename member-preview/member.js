@@ -652,8 +652,8 @@ async function loadChallenge() {
   try {
     const {challenge} = await request('/api/challenge');
     if (!slot.isConnected) return;
-    slot.innerHTML = challenge ? `<section class="tec-challenge" aria-labelledby="tec-challenge-title">
-      <h2 class="events-glance" id="tec-challenge-title">TEC Challenge</h2>
+    slot.innerHTML = challenge ? `<details class="tec-challenge home-feature"${slot.firstElementChild?.open ? ' open' : ''}>
+      <summary><h2 class="events-glance">TEC Challenge</h2></summary>
       <article class="event-ticket event-ticket-compact challenge-card">
         <div class="ticket-body">
           <h3 class="challenge-question">${esc(challenge.question)}</h3>
@@ -662,7 +662,7 @@ async function loadChallenge() {
           </div>
         </div>
       </article>
-    </section>` : '';
+    </details>` : '';
   } catch {
     // The challenge is optional. The rest of Home still works when its feed is unavailable.
   }
@@ -686,8 +686,8 @@ async function loadSpotlight() {
   try {
     const {spotlight} = await request('/api/spotlight');
     if (!slot.isConnected) return;
-    slot.innerHTML = spotlight ? `<section class="member-spotlight" aria-labelledby="member-spotlight-title">
-      <h2 class="events-glance" id="member-spotlight-title">Friends in Fuel - Member Spotlight</h2>
+    slot.innerHTML = spotlight ? `<details class="member-spotlight home-feature"${slot.firstElementChild?.open ? ' open' : ''}>
+      <summary><h2 class="events-glance">Friends in Fuel - Member Spotlight</h2></summary>
       <article class="event-ticket event-ticket-compact spotlight-card">
         <div class="ticket-body">
           <h3 class="spotlight-name">${esc(spotlight.name)}</h3>
@@ -697,7 +697,7 @@ async function loadSpotlight() {
           </div>
         </div>
       </article>
-    </section>` : '';
+    </details>` : '';
     slot.querySelector('.spotlight-read-more')?.addEventListener('click', () => {
       modalRequest++;
       sheet(`<div class="media-dialog-tools">${closeButton()}</div>
@@ -718,14 +718,14 @@ async function revealChallengeAnswer(button) {
   try {
     const version = encodeURIComponent(button.dataset.challengeRevision);
     const {answer} = await request('/api/challenge/answer?revision=' + version);
-    if (button.isConnected && token === modalRequest && !dialog.open) {
+    if (button.isConnected && button.closest('details')?.open && token === modalRequest && !dialog.open) {
       sheet(`<div class="media-dialog-tools">${closeButton()}</div>
         <div class="sheet-body challenge-answer"><h2 id="sheet-title">TEC Challenge Answer</h2>
           <p>${esc(answer)}</p>
         </div>`, true);
     }
   } catch (error) {
-    if (button.isConnected && token === modalRequest && !dialog.open) {
+    if (button.isConnected && button.closest('details')?.open && token === modalRequest && !dialog.open) {
       toast(error.message);
       void loadChallenge();
     }

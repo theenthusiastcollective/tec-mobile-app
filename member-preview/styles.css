@@ -203,7 +203,37 @@ h1,h2,h3,h4,.design-caption strong,.intro-motto,.app-motto{font-weight:400;font-
   margin: 0 0 10px;
   font: 600 .82rem/1.4 var(--heading);
 }
-.tec-challenge, .member-spotlight { margin-bottom: 18px; }
+.home-feature { margin-bottom: 12px; }
+.home-feature > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  list-style: none;
+  border: 1px solid #633030;
+  border-radius: 8px;
+  background: #11151a;
+  cursor: pointer;
+}
+.home-feature > summary::-webkit-details-marker { display: none; }
+.home-feature > summary::after {
+  content: "";
+  box-sizing: border-box;
+  flex: 0 0 9px;
+  height: 9px;
+  margin: 0 2px 4px 0;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.home-feature[open] > summary { margin-bottom: 8px; }
+.home-feature[open] > summary::after {
+  margin-bottom: -4px;
+  transform: rotate(225deg);
+}
+.home-feature > summary .events-glance { margin: 0; }
 .tec-challenge .event-ticket.challenge-card,
 .member-spotlight .event-ticket.spotlight-card { grid-template-columns: minmax(0,1fr); }
 .spotlight-card .ticket-body .spotlight-name { font: 600 .75rem/1.5 var(--heading); }
