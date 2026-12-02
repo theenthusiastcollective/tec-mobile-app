@@ -147,7 +147,12 @@ const mapIconGroups = [
     ['m1-abrams','M1 Abrams'], ['ninja-zx10r','Kawasaki Ninja ZX-10R'], ['cessna-172','Cessna 172'],
     ['flying-saucer','Flying saucer'], ['top-fuel-dragster','Top Fuel dragster'],
     ['road-bike','Road racing bicycle'], ['unicycle','Unicycle'], ['harley-road-king','Harley-Davidson Road King'],
-    ['golf-cart','Golf cart'], ['at-at','AT-AT walker']
+    ['golf-cart','Golf cart'], ['at-at','AT-AT walker'],
+    ['infiniti-g37','2010 Infiniti G37 Coupe'], ['stagecoach','Stagecoach'],
+    ['tie-fighter','TIE fighter'], ['x-wing','X-wing']
+  ]],
+  ['Objects', [
+    ['dumpster','Green dumpster'], ['shopping-cart','Shopping cart']
   ]],
   ['Animals', [
     ['tortoise','Giant Tortoise'], ['camel','Camel'], ['ostrich','Ostrich'],
