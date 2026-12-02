@@ -613,7 +613,7 @@ function shopPage() {
     <section class="shop-panel" id="shop-panel-shop" role="tabpanel" aria-labelledby="shop-tab-shop" tabindex="0" ${view==='shop'?'':'hidden'}>
       <a class="shop-merch-card" href="https://theenthusiastcollective.printify.me/" aria-label="Shop TEC merch on Printify">
         <img src="assets/tec-merch-shirts.webp" width="1536" height="1152" alt="Black TEC logo and Break the Warranty T-shirts">
-        <span class="action">Shop</span>
+        <span class="shop-merch-button">Shop</span>
       </a>
     </section>
     <section class="shop-panel" id="shop-panel-perks" role="tabpanel" aria-labelledby="shop-tab-perks" tabindex="0" ${view==='perks'?'':'hidden'}>
