@@ -257,7 +257,8 @@ function liveMapPage() {
       <div class="live-map-tools" aria-label="Map controls">
         <button type="button" class="live-map-member-list" data-live-map="member-list">Who’s Live</button>
         <button type="button" class="live-map-size" data-live-map="toggle-size" aria-label="Expand map">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="live-map-expand-icon" d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/><path class="live-map-shrink-icon" d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/></svg>
+          <span class="live-map-return">RETURN</span>
         </button>
         <button type="button" data-live-map="zoom-in" aria-label="Zoom in">+</button>
         <button type="button" data-live-map="zoom-out" aria-label="Zoom out">−</button>
@@ -495,7 +496,7 @@ function syncLiveMap() {
   if(statusLabel.textContent!==statusText)statusLabel.textContent=statusText;
   seconds.hidden=!countdown;
   if(seconds.textContent!==secondsText)seconds.textContent=secondsText;
-  $('[data-live-map="toggle-size"]').setAttribute('aria-label',liveMapExpanded?'Shrink map':'Expand map');
+  $('[data-live-map="toggle-size"]').setAttribute('aria-label',liveMapExpanded?'Return to smaller map':'Expand map');
   drawLiveMap();
 }
 
