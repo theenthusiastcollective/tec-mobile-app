@@ -82,7 +82,11 @@ final class TecGoogleMap {
             case "hide": hide(); break;
             case "update": show(message); break;
             case "zoom":
-                if (map != null) map.animateCamera(CameraUpdateFactory.zoomBy(message.getInt("delta")));
+                if (map != null) {
+                    int delta = message.getInt("delta");
+                    follow = false;
+                    map.animateCamera(CameraUpdateFactory.zoomBy(delta));
+                }
                 break;
         }
     }

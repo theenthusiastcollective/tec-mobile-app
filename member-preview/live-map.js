@@ -450,6 +450,7 @@ function drawLiveMap() {
 }
 
 function changeMapZoom(delta) {
+  followBackupMap=false;
   if(googleMapAvailable){
     googleMapBridge.postMessage(JSON.stringify({action:'zoom',delta}));
     return;
