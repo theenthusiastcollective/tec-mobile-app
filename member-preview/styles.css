@@ -445,8 +445,9 @@ img.member-list-thumbnail {
 .google-live-map .live-map-satellite[aria-pressed="true"]{background:#19533b;border-color:#69a68b}
 .live-map-size{display:grid;place-items:center;justify-self:end;width:44px}
 .live-map-size svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.live-map-shrink-icon,.live-map-expanded .live-map-expand-icon,.live-map-expanded-status{display:none}
-.live-map-expanded .live-map-shrink-icon{display:inline}
+.live-map-return,.live-map-expanded .live-map-size svg,.live-map-expanded-status{display:none}
+.live-map-expanded .live-map-size{width:auto}
+.live-map-expanded .live-map-return{display:inline;font-size:.875rem;font-weight:700}
 .app-frame:has(.live-map-expanded) :is(.app-header,.app-footer){display:none}
 .app-frame:has(.live-map-expanded) .app-scroll{overflow:hidden}
 .live-map-page.live-map-expanded{
