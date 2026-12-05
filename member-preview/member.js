@@ -203,11 +203,24 @@ function showSettings() {
       <button type="button" data-action="map-icons">Map Icons</button>
       ${window.TecAndroidPush ? '<button type="button" data-action="push-enable" disabled>Push Notifications</button>' : ''}
       <button type="button" data-action="recover">Reset Password</button>
+      <button type="button" data-action="delete-account">Delete Account</button>
       <button type="button" data-action="contact-tec">Contact The Enthusiast Collective</button>
     </div>
     <p class="form-error" data-settings-status role="status"></p></div>`,true);
   const button = dialog.querySelector('[data-action="push-enable"]');
   if (button) void refreshSettingsPush(button,owner);
+}
+
+function showDeleteAccount() {
+  if (!member) return;
+  modalRequest++;
+  sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Delete Account</h2>
+    <p>Request permanent deletion of your TEC account and associated data. Your account stays active while TEC processes the request. Allow up to 30 days. TEC will email you when the deletion is complete.</p>
+    <form data-form="delete-account">
+      ${errorLine}
+      <button type="submit" class="action full">Request Account Deletion</button>
+      <button type="button" class="action secondary full" data-action="settings">Cancel</button>
+    </form></div>`,true);
 }
 
 async function refreshSettingsPush(button,owner) {
@@ -948,6 +961,17 @@ async function submitForm(form) {
     await request('/api/auth/recovery-code','POST',{email:data.get('email'),code:data.get('code')});
     form.reset();await startMember();return;
   }
+  if(kind==='delete-account'){
+    const owner = member?.id;
+    if (!owner) throw new Error('Sign in again to request account deletion.');
+    await request('/api/account/deletion-request','POST',{confirm:true});
+    if (!form.isConnected || !dialog.open || member?.id !== owner) return;
+    sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Request received</h2>
+      <p role="status">TEC received your account deletion request. We’ll email you when it’s complete.</p>
+      <button type="button" class="action secondary full" data-action="settings">Back to Settings</button>
+    </div>`,true);
+    return;
+  }
   if(kind==='direct-message')return sendDirectMessage(form,String(data.get('message')));
   if(kind==='chat-message'){
     await request('/api/chat','POST',{message:data.get('message')});
@@ -1159,6 +1183,7 @@ document.addEventListener('click',async event=>{
   else if(d.action==='about')sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">${esc(member.name)}</h2><button class="action secondary full" data-action="settings">Settings</button>
     <form data-form="logout">${errorLine}<button class="action secondary full">Sign out</button></form><p><a href="https://teccarclub.com/privacy.html">Privacy Policy</a></p></div>`);
   else if(d.action==='settings')showSettings();
+  else if(d.action==='delete-account')showDeleteAccount();
   else if(d.action==='map-icons')await showMapIconSettings();
   else if(d.action==='contact-tec'){
     if(member.id===tecContactMemberId)openDirectInbox();
