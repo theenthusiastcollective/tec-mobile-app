@@ -923,6 +923,19 @@ function rsvpForm(e,mine) {
     <label><input type="checkbox" name="reminder" ${mine?.reminder?'checked':''}> Send me a reminder</label>${errorLine}
     <button class="action full">Save RSVP</button></form>`;
 }
+function eventLineup(attendees, stops) {
+  const lineup = (attendees ?? []).filter(({status}) => status === 'going' || status === 'interested');
+  const rows = lineup.map(person => {
+    const vehicle = [person.year,person.make,person.model].filter(Boolean).join(' ');
+    const stop = stops.find(({id}) => id === person.join_stop)?.name;
+    const details = [vehicle,stop].filter(Boolean).join(' · ');
+    const guests = Number(person.guests);
+    return `<li><div><strong>${esc(person.name)}</strong>${details ? `<small>${esc(details)}</small>` : ''}</div>
+      <span>${statusLabels[person.status]}${guests > 0 ? ' +' + guests : ''}</span></li>`;
+  }).join('');
+  return `<section class="event-lineup" aria-labelledby="lineup-title"><h3 id="lineup-title">The lineup</h3>
+    ${rows ? `<ul>${rows}</ul>` : '<p>No RSVPs yet.</p>'}</section>`;
+}
 async function showEvent(id) {
   const token=++modalRequest;
   sheet(`<div class="sheet-body">${closeButton()}<h2 id="sheet-title">Event details</h2><p>Loading event…</p></div>`,true);
@@ -932,7 +945,7 @@ async function showEvent(id) {
     const e=asEvent(detail.event);
     const flyer=e.thumbnail?`<button class="detail-flyer" data-flyer="${esc(id)}"><img src="${esc(e.thumbnail)}" alt="${esc(e.title)}"><span>Tap flyer to enlarge</span></button>`:'';
     sheet(`<div class="media-dialog-tools">${closeButton()}</div>${flyer}<div class="sheet-body"><p class="eyebrow">${esc(e.type)}</p><h2 id="sheet-title">${esc(e.title)}</h2><p>${esc(e.dateLabel)} · ${esc(e.time)}</p><p>${esc(e.description)}</p><div class="event-venue-details"><strong>${esc(e.location)}</strong><p>${esc(e.address)}</p></div>
-      ${rsvpForm(e,detail.myRsvp)}<h3>The day at a glance</h3><ol class="itinerary">${e.stops.map(s=>`<li><time>${esc(s.time)}<small>${esc(s.period)}</small></time><div><strong>${esc(s.name)}</strong><p>${esc(s.note)}</p></div></li>`).join('')}</ol></div>`,true);
+      ${rsvpForm(e,detail.myRsvp)}${eventLineup(detail.attendees,e.stops)}<h3>The day at a glance</h3><ol class="itinerary">${e.stops.map(s=>`<li><time>${esc(s.time)}<small>${esc(s.period)}</small></time><div><strong>${esc(s.name)}</strong><p>${esc(s.note)}</p></div></li>`).join('')}</ol></div>`,true);
   } catch(error) {
     if(token===modalRequest&&dialog.open&&member)sheet(`<div class="sheet-body">${closeButton()}<h2 id="sheet-title">Event details</h2><p>${esc(error.message)}</p><button class="action" data-event="${esc(id)}">Retry</button></div>`,true);
   }
