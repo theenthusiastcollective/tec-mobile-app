@@ -40,7 +40,8 @@
     "ios": {
       "bundleIdentifier": "com.teccarclub.com",
       "buildNumber": "8",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "entitlements": { "aps-environment": "production" }
     },
     "extra": {
       "eas": {

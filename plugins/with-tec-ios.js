@@ -31,6 +31,27 @@ module.exports = function withTecIOS(config) {
     const target = path.join(platformProjectRoot, projectName);
     const assets = path.join(target, 'TecMemberAssets');
     const sources = path.join(projectRoot, 'plugins', 'tec-ios');
+    const delegatePath = path.join(target, 'AppDelegate.swift');
+    let delegate = await fs.readFile(delegatePath, 'utf8');
+    if (!delegate.includes('TecPushNotifications.shared')) {
+      const entry = '  var window: UIWindow?';
+      if (!delegate.includes(entry)) throw new Error('Could not locate the TEC iOS application delegate.');
+      delegate = delegate.replace(entry, `${entry}
+
+  override func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
+    TecPushNotifications.shared.registered(token)
+    super.application(application, didRegisterForRemoteNotificationsWithDeviceToken: token)
+  }
+
+  override func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+    TecPushNotifications.shared.registrationFailed()
+    super.application(application, didFailToRegisterForRemoteNotificationsWithError: error)
+  }`);
+      const launch = '    return super.application(application, didFinishLaunchingWithOptions: launchOptions)';
+      if (!delegate.includes(launch)) throw new Error('Could not locate the TEC iOS launch hook.');
+      delegate = delegate.replace(launch, `    TecPushNotifications.shared.install()\n${launch}`);
+      await fs.writeFile(delegatePath, delegate);
+    }
     const scenePath = path.join(target, 'SceneDelegate.swift');
     const marker = '// Extension point for config plugins.';
     let scene = await fs.readFile(scenePath, 'utf8');

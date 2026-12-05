@@ -2,6 +2,7 @@ import CoreLocation
 import MapKit
 import UIKit
 import UniformTypeIdentifiers
+import UserNotifications
 import WebKit
 
 private let clubOrigin = "https://teccarclub.com"
@@ -54,6 +55,137 @@ private final class ClubConnection: NSObject, URLSessionTaskDelegate, @unchecked
         let (data, response) = try await send(path, method: method, body: body, contentType: contentType)
         let value = (try? JSONSerialization.jsonObject(with: data)) ?? NSNull()
         return (response.statusCode, value)
+    }
+}
+
+@MainActor
+final class TecPushNotifications: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = TecPushNotifications()
+    private let center = UNUserNotificationCenter.current()
+    private let defaults = UserDefaults.standard
+    private let ownerKey = "tec.push.member"
+    private let channelsKey = "tec.push.channels"
+    private var token: String?
+    private var failed = false
+    private var pending: [String: String]?
+    var onNotificationTap: (() -> Void)?
+
+    private lazy var installationId: String = {
+        let key = "tec.push.installation"
+        if let value = defaults.string(forKey: key) { return value }
+        let value = "ios-" + UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
+        defaults.set(value, forKey: key)
+        return value
+    }()
+
+    func install() {
+        center.delegate = self
+    }
+
+    func registered(_ data: Data) {
+        token = data.map { String(format: "%02x", $0) }.joined()
+    }
+
+    func registrationFailed() {
+        failed = true
+    }
+
+    private func channels(for owner: String) -> Set<String> {
+        guard defaults.string(forKey: ownerKey) == owner else { return [] }
+        return Set(defaults.stringArray(forKey: channelsKey) ?? [])
+    }
+
+    private func save(_ channels: Set<String>, for owner: String) {
+        defaults.set(owner, forKey: ownerKey)
+        defaults.set(channels.sorted(), forKey: channelsKey)
+    }
+
+    private func allowed() async -> Bool {
+        let state = await center.notificationSettings().authorizationStatus
+        return state == .authorized || state == .provisional || state == .ephemeral
+    }
+
+    private func remoteToken() async -> String? {
+        if let token, UIApplication.shared.isRegisteredForRemoteNotifications { return token }
+        failed = false
+        UIApplication.shared.registerForRemoteNotifications()
+        for _ in 0..<36 {
+            if let token { return token }
+            if failed { return nil }
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        return nil
+    }
+
+    func handle(_ input: [String: Any]) async -> [String: Any] {
+        guard let action = input["action"] as? String,
+              let owner = input["memberId"] as? String, owner.count <= 90 else { return [:] }
+        if action == "takeNotification" {
+            let notification = pending
+            pending = nil
+            return notification?["memberId"] == owner ? notification ?? [:] : [:]
+        }
+        if action == "signedOut" {
+            if defaults.string(forKey: ownerKey) == owner {
+                defaults.removeObject(forKey: ownerKey)
+                defaults.removeObject(forKey: channelsKey)
+            }
+            pending = nil
+            center.removeAllDeliveredNotifications()
+            return [:]
+        }
+        let channel = input["channel"] as? String ?? ""
+        guard ["announcements", "direct-messages"].contains(channel) else { return [:] }
+        var enabled = channels(for: owner)
+        switch action {
+        case "state":
+            return ["allowed": await allowed(), "enabled": enabled.contains(channel), "installationId": installationId]
+        case "enable", "sync":
+            if action == "enable", await center.notificationSettings().authorizationStatus == .notDetermined {
+                _ = try? await center.requestAuthorization(options: [.alert, .badge, .sound])
+            }
+            guard await allowed() else {
+                return ["transportError": "In iPhone Settings, open Notifications → The Enthusiast Collective and turn on Allow Notifications."]
+            }
+            guard let token = await remoteToken() else {
+                return ["transportError": "TEC couldn't register with Apple Push Notifications. Try again on your iPhone."]
+            }
+            return ["installationId": installationId, "token": token]
+        case "activate":
+            enabled.insert(channel)
+            save(enabled, for: owner)
+        case "clear":
+            enabled.remove(channel)
+            save(enabled, for: owner)
+        default: break
+        }
+        return ["installationId": installationId]
+    }
+
+    private func notificationInfo(_ notification: UNNotification) -> [String: String] {
+        let payload = notification.request.content.userInfo
+        let data = payload["body"] as? [String: Any] ?? payload["data"] as? [String: Any] ?? [:]
+        var info: [String: String] = [:]
+        for key in ["memberId", "announcementId", "directMessagePeer"] {
+            info[key] = data[key] as? String ?? payload[key] as? String
+        }
+        return info
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
+        async -> UNNotificationPresentationOptions {
+        let info = notificationInfo(notification)
+        guard let owner = info["memberId"] else { return [] }
+        let channel = info["directMessagePeer"] == nil ? "announcements" : "direct-messages"
+        return channels(for: owner).contains(channel) ? [.banner, .list, .sound] : []
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let info = notificationInfo(response.notification)
+        if info["memberId"] != nil {
+            pending = info
+            onNotificationTap?()
+        }
     }
 }
 
@@ -184,6 +316,10 @@ final class TecMemberController: UIViewController, WKNavigationDelegate, WKUIDel
             browser.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             browser.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
+        TecPushNotifications.shared.onNotificationTap = { [weak self] in
+            guard let self, self.isMemberPage(self.browser.url) else { return }
+            self.browser.evaluateJavaScript("window.tecReadIOSPush?.()", completionHandler: nil)
+        }
         browser.load(URLRequest(url: memberHome))
     }
 
@@ -261,6 +397,7 @@ final class TecMemberController: UIViewController, WKNavigationDelegate, WKUIDel
                 switch type {
                 case "api": result = try await api(input)
                 case "live": result = await locationSharing.handle(input)
+                case "push": result = await TecPushNotifications.shared.handle(input)
                 case "map":
                     appleMap.handle(input, browser: browser)
                     result = [:]

@@ -78,7 +78,7 @@ function openDirectInbox() {
   sheet(`<div class="form-sheet chat-sheet direct-chat-panel">${closeButton()}
     <h2 id="sheet-title">TEC member chat</h2>${chatTabs(true)}
     ${directRecipientPicker()}
-    ${window.TecAndroidPush ? '<div class="dm-push-controls"></div>' : ''}
+    ${pushSupported ? '<div class="dm-push-controls"></div>' : ''}
     <p class="chat-status" role="status">Loading conversations…</p>
     <ul class="dm-inbox"></ul>
   </div>`,true);
@@ -220,7 +220,7 @@ async function refreshDirectPushControl(panel) {
     if (panel !== activeDirectPanel()) return;
     const label = state.enabled ? 'Turn off private message alerts' : 'Enable private message alerts';
     controls.innerHTML = `<button type="button" class="action secondary" data-action="direct-push" aria-pressed="${state.enabled}">${label}</button>
-      ${state.enabled && !state.allowed ? '<p>Android Settings is blocking private message alerts.</p>' : ''}`;
+      ${state.enabled && !state.allowed ? '<p>' + notificationSettings + ' is blocking private message alerts.</p>' : ''}`;
   } catch (error) {
     if (panel === activeDirectPanel()) controls.textContent = error.message;
   }

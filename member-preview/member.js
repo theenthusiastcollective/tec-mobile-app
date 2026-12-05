@@ -41,7 +41,12 @@ if (window.TecAndroidPush) window.TecAndroidPush.onmessage = ({data}) => {
   if (reply) reply(answer);
 };
 
+const pushSupported = Boolean(window.TecAndroidPush || window.TecIOS?.push);
+const pushPath = window.TecIOS?.push ? '/api/ios/push-device' : '/api/android/push-device';
+const notificationSettings = window.TecIOS?.push ? 'iPhone Settings' : 'Android Settings';
+
 function pushDevice(action, memberId, channel = 'announcements') {
+  if (window.TecIOS?.push) return window.TecIOS.push({action,memberId,channel});
   const requestId = ++pushSequence;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -71,7 +76,7 @@ function queuePushUpdate(update) {
 }
 
 function syncPush(memberId) {
-  if (!window.TecAndroidPush) return;
+  if (!pushSupported) return;
   for (const channel of ['announcements',directPushChannel]) {
     const needsSync = () => Date.now() - (lastPushSync.get(channel) || 0) >= 3600000;
     if (!needsSync()) continue;
@@ -81,7 +86,7 @@ function syncPush(memberId) {
       if (!enabled || !allowed) return;
       const {installationId,token} = await pushDevice('sync',memberId,channel);
       if (member?.id !== memberId) return;
-      await request('/api/android/push-device','PUT',{installationId,token,channel});
+      await request(pushPath,'PUT',{installationId,token,channel});
       lastPushSync.set(channel,Date.now());
     }).catch(() => undefined);
   }
@@ -93,13 +98,19 @@ async function changePush(enable, memberId, channel = 'announcements') {
     if (enable) {
       const {installationId,token} = await pushDevice('enable',memberId,channel);
       if (member?.id !== memberId) return;
-      await request('/api/android/push-device','PUT',{installationId,token,channel});
+      await request(pushPath,'PUT',{installationId,token,channel});
       if (member?.id !== memberId) return;
       await pushDevice('activate',memberId,channel);
       lastPushSync.set(channel,Date.now());
     } else {
-      const {installationId} = await pushDevice('clear',memberId,channel);
-      await request('/api/android/push-device','DELETE',{installationId,channel});
+      if (window.TecIOS?.push) {
+        const {installationId} = await pushDevice('state',memberId,channel);
+        await request(pushPath,'DELETE',{installationId,channel});
+        await pushDevice('clear',memberId,channel);
+      } else {
+        const {installationId} = await pushDevice('clear',memberId,channel);
+        await request(pushPath,'DELETE',{installationId,channel});
+      }
       lastPushSync.delete(channel);
     }
   });
@@ -129,6 +140,15 @@ window.tecOpenAnnouncement = (id, memberId) => {
   if (!/^news_[a-f0-9]{32}$/.test(id) || typeof memberId !== 'string') return;
   pendingAnnouncement = {id, memberId};
   void showPushAnnouncement();
+};
+
+window.tecReadIOSPush = async () => {
+  const owner = member?.id;
+  if (!owner || !window.TecIOS?.push) return;
+  const notification = await pushDevice('takeNotification',owner).catch(() => null);
+  if (!notification || member?.id !== owner || notification.memberId !== owner) return;
+  if (notification.announcementId) window.tecOpenAnnouncement(notification.announcementId,owner);
+  if (notification.directMessagePeer) window.tecOpenDirectMessage(notification.directMessagePeer,owner);
 };
 
 function announcementKey(memberId) {
@@ -199,7 +219,7 @@ function showSettings() {
   sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Settings</h2>
     <div class="settings-actions">
       <button type="button" data-action="map-icons">Map Icons</button>
-      ${window.TecAndroidPush ? '<button type="button" data-action="push-enable" disabled>Push Notifications</button>' : ''}
+      ${pushSupported ? '<button type="button" data-action="push-enable" disabled>Push Notifications</button>' : ''}
       <button type="button" data-action="recover">Reset Password</button>
       <button type="button" data-action="delete-account">Delete Account</button>
       ${tecContactMemberId && tecContactMemberId !== owner
@@ -229,7 +249,7 @@ async function refreshSettingsPush(button,owner) {
     if (!button.isConnected || !dialog.open || member?.id !== owner) return;
     button.dataset.action = enabled ? 'push-disable' : 'push-enable';
     button.textContent = enabled ? 'Turn Off Push Notifications' : 'Enable Push Notifications';
-    status.textContent = enabled && !allowed ? 'Android Settings is blocking TEC announcement alerts.' : '';
+    status.textContent = enabled && !allowed ? notificationSettings + ' is blocking TEC announcement alerts.' : '';
   } catch (error) {
     if (!button.isConnected || !dialog.open || member?.id !== owner) return;
     button.dataset.action = 'push-retry';
@@ -531,6 +551,7 @@ async function startMember({launch = false} = {}) {
   }
   void refreshChat();
   syncPush(member.id);
+  void window.tecReadIOSPush();
   void refreshDirectUnread();
   if (!consumeDirectPush() && pendingAnnouncement) void showPushAnnouncement();
   else void refreshAnnouncements();
@@ -1073,6 +1094,16 @@ async function submitForm(form) {
   }
   if(kind==='logout'){
     clearLiveMap(member?.id);
+    if (member && window.TecIOS?.push) {
+      const owner = member.id;
+      await queuePushUpdate(async () => {
+        const {installationId} = await pushDevice('state',owner);
+        await request('/api/auth/signout','POST',{iosPushInstallation:installationId});
+        await pushDevice('signedOut',owner).catch(() => undefined);
+      });
+      resetSession();
+      return;
+    }
     if (member && window.TecAndroidPush) {
       await Promise.allSettled(['announcements',directPushChannel].map(channel=>changePush(false,member.id,channel)));
     }
@@ -1273,6 +1304,7 @@ document.addEventListener('change',event=>{
 document.addEventListener('visibilitychange',()=>{
   if (document.hidden || !member) return;
   syncPush(member.id);
+  void window.tecReadIOSPush();
   void refreshDirectUnread();
   void refreshDirectPanel();
   if (dialog.open) return;

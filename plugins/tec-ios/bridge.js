@@ -14,7 +14,8 @@
       const timeout = setTimeout(() => {
         calls.delete(id);
         reject(new Error('TEC could not connect. Try again.'));
-      }, type === 'live' && input.action === 'start' ? 85000 : 35000);
+      }, type === 'push' && input.action === 'enable' ? 120000 :
+        type === 'live' && input.action === 'start' ? 85000 : 35000);
       calls.set(id, result => {
         clearTimeout(timeout);
         calls.delete(id);
@@ -71,6 +72,7 @@
     complete(replyPage, id, result) {
       if (replyPage === page) calls.get(id)?.(result);
     },
+    push(input) { return call('push', input); },
     async request(path, options = {}) {
       const input = {path, method: options.method || 'GET'};
       if (options.body instanceof FormData) {
