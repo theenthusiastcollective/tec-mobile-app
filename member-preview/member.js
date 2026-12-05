@@ -291,6 +291,51 @@ chatBubble.addEventListener('click',()=>{
   if (directUnread) openDirectInbox();
   else openGroupChat();
 });
+function moderationMenu(label, type, target, blockAction = '') {
+  return `<details class="moderation-menu">
+    <summary aria-label="${esc(label)}">⋯</summary>
+    <div class="moderation-actions">
+      <button type="button" data-action="report-content" data-report-type="${esc(type)}" data-report-target="${esc(target)}">${type==='member'?'Report Member':'Report'}</button>
+      ${blockAction}
+    </div>
+  </details>`;
+}
+
+function showReport(type,target) {
+  modalRequest++;
+  sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">${type==='member'?'Report Member':'Report Content'}</h2>
+    <p>The TEC organizer will receive your report privately${type==='direct-message'?' along with the selected message':''}.</p>
+    <form data-form="report-content" data-report-type="${esc(type)}" data-id="${esc(target)}">
+      <label>Reason<select name="reason" required><option value="">Choose a reason</option>
+        <option>Harassment or bullying</option><option>Inappropriate content</option>
+        <option>Spam or scam</option><option>Other</option>
+      </select></label>
+      <label>Details (optional)<textarea name="details" maxlength="500" rows="3"></textarea></label>
+      ${errorLine}<button type="submit" class="action full">Send Report</button>
+    </form></div>`,true);
+}
+
+async function toggleGarageBlock(button, peerId) {
+  const current = member.id;
+  button.disabled = true;
+  try {
+    const path = directPath(peerId) + '/block';
+    const {blocked} = await request(path);
+    if (!button.isConnected || member?.id !== current) return;
+    await request(path,'PUT',{blocked:!blocked});
+    if (member?.id !== current) return;
+    if (button.isConnected) {
+      button.textContent = blocked ? 'Block Member' : 'Unblock Member';
+      button.closest('details').open = false;
+    }
+    toast(blocked ? 'Member unblocked.' : 'Member blocked.');
+  } catch (error) {
+    if (member?.id === current) toast(error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function openGroupChat() {
   if (!member) return;
   modalRequest++;
@@ -328,12 +373,13 @@ async function refreshChat() {
       const stamp=new Date(message.createdAt);
       const time=stamp.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
       return `<article class="chat-message ${own?'chat-message-own':'chat-message-other'}">
-        ${own?'':`<strong class="chat-sender">${esc(message.name)}</strong>`}
+        ${own?'':`<strong class="chat-sender">${esc(message.name)}</strong>${moderationMenu('Club chat message actions','chat-message',message.id)}`}
         <div class="chat-text"><p>${esc(message.body)}</p>
           <time datetime="${esc(stamp.toISOString())}" title="${esc(stamp.toLocaleString())}">${esc(time)}</time></div>
       </article>`;
     }).join('');
-    if(thread.innerHTML!==display){
+    if(thread.dataset.renderedMessages!==display){
+      thread.dataset.renderedMessages=display;
       thread.innerHTML=display;
       if(atBottom)thread.scrollTop=thread.scrollHeight;
     }
@@ -832,6 +878,7 @@ function showMemberGarage(id) {
     <article class="vehicle-card">
       <div class="vehicle-cover">${vehicleImage(vehicle)}</div>
       <div class="vehicle-copy">
+        ${garage.id!==member?.id?photoReportMenu(vehicle.image):''}
         <h3>${esc(vehicle.title)}</h3>
         ${vehicle.color ? `<p>${esc(vehicle.color)}</p>` : ''}
         ${vehicle.mods ? `<p>${esc(vehicle.mods)}</p>` : ''}
@@ -840,7 +887,7 @@ function showMemberGarage(id) {
     </article>`).join('');
   sheet(`<div class="media-dialog-tools">${closeButton()}</div>
     <div class="sheet-body member-garage-body">
-      <div class="member-garage-title"><h2 id="sheet-title">${esc(garage.owner)}’s Garage</h2>${directMessageButton(garage.id,garage.owner)}</div>${cards}
+      <div class="member-garage-title"><h2 id="sheet-title">${esc(garage.owner)}’s Garage</h2>${directMessageButton(garage.id,garage.owner)}${garage.id!==member?.id?moderationMenu('Member actions','member',garage.id,`<button type="button" data-action="garage-block" data-peer-id="${esc(garage.id)}">Block or Unblock Member</button>`):''}</div>${cards}
     </div>`, true);
 }
 function vehicleDetails(v) {
@@ -856,9 +903,14 @@ function confirmVehicleRemoval(vehicle) {
       <button class="action secondary" type="button" data-vehicle="${esc(vehicle.id)}">Cancel</button></div>
     </form></div>`,true);
 }
-function imageView(title,url) {
+function photoReportMenu(url) {
+  const photoId = url?.match(/^\/api\/media\/([A-Za-z0-9_-]+)$/)?.[1];
+  return photoId ? moderationMenu('Photo actions','photo',photoId) : '';
+}
+
+function imageView(title,url,canReport=false) {
   if(!url)return;
-  sheet(`<div class="media-dialog-tools">${closeButton()}</div><div class="lightbox event-flyer-lightbox"><h2 id="sheet-title">${esc(title)}</h2><img src="${esc(url)}" alt="${esc(title)}"></div>`,true);
+  sheet(`<div class="media-dialog-tools">${canReport?photoReportMenu(url):''}${closeButton()}</div><div class="lightbox event-flyer-lightbox"><h2 id="sheet-title">${esc(title)}</h2><img src="${esc(url)}" alt="${esc(title)}"></div>`,true);
 }
 function rsvpForm(e,mine) {
   const stops=e.stops.filter(s=>s.join);
@@ -940,6 +992,18 @@ async function submitForm(form) {
   if(kind==='confirm-registration'){
     await request('/api/auth/recovery-code','POST',{email:data.get('email'),code:data.get('code')});
     form.reset();await startMember();return;
+  }
+  if(kind==='report-content'){
+    const owner = member?.id;
+    await request('/api/moderation/reports','POST',{
+      type:form.dataset.reportType,target:id,reason:data.get('reason'),details:data.get('details')
+    });
+    if (form.isConnected && dialog.open && member?.id === owner) {
+      sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Report Received</h2>
+        <p role="status">The TEC organizer received your report.</p>
+        <button type="button" class="action secondary full" data-action="close-sheet">Done</button></div>`,true);
+    }
+    return;
   }
   if(kind==='delete-account'){
     const owner = member?.id;
@@ -1123,8 +1187,8 @@ document.addEventListener('click',async event=>{
   else if(d.removeVehicle)confirmVehicleRemoval(vehicles.find(v=>v.id===d.removeVehicle));
   else if(d.memberGarage) showMemberGarage(d.memberGarage);
   else if(d.edit)vehicleForm(vehicles.find(v=>v.id===d.edit));
-  else if(d.vehiclePhoto)imageView('Vehicle photo',clubImage(d.vehiclePhoto));
-  else if(d.photo!==undefined){const p=visibleGalleryPhotos()[Number(d.photo)];if(p)imageView(p.caption||'Club photo',p.url);}
+  else if(d.vehiclePhoto)imageView('Vehicle photo',clubImage(d.vehiclePhoto),true);
+  else if(d.photo!==undefined){const p=visibleGalleryPhotos()[Number(d.photo)];if(p)imageView(p.caption||'Club photo',p.url,true);}
   else if(d.challengeRevision)await revealChallengeAnswer(button);
   else if(d.perk)showPerk(d.perk);
   else if(d.action==='retry-perks')await loadPerks();
@@ -1141,6 +1205,8 @@ document.addEventListener('click',async event=>{
     <form data-form="logout">${errorLine}<button class="action secondary full">Sign out</button></form><p><a href="https://teccarclub.com/privacy.html">Privacy Policy</a></p></div>`);
   else if(d.action==='settings')showSettings();
   else if(d.action==='delete-account')showDeleteAccount();
+  else if(d.action==='report-content')showReport(d.reportType,d.reportTarget);
+  else if(d.action==='garage-block')await toggleGarageBlock(button,d.peerId);
   else if(d.action==='map-icons')await showMapIconSettings();
   else if(d.action==='contact-tec' && tecContactMemberId)openDirectThread(tecContactMemberId);
   else if(d.action==='push-retry'){
