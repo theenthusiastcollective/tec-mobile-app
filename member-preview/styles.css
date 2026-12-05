@@ -691,3 +691,17 @@ img.member-list-thumbnail {
 .moderation-actions{display:grid;gap:4px;padding:4px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
 .moderation-actions button{min-height:44px;padding:4px 9px;text-align:left;background:transparent;color:var(--text);border:0;border-radius:4px;white-space:normal}
 .moderation-actions button:focus-visible,.moderation-menu summary:focus-visible{outline:1px solid currentColor;outline-offset:-2px}
+
+.event-lineup { margin-top: 24px }
+.event-lineup ul { list-style: none; margin: 0; padding: 0 }
+.event-lineup li {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.event-lineup li > div { min-width: 0; overflow-wrap: anywhere }
+.event-lineup small { display: block; margin-top: 4px; color: var(--muted) }
+.event-lineup li > span { flex-shrink: 0; font-size: 13px }
