@@ -97,7 +97,7 @@ function openDirectThread(peerId,drafts=new Map()) {
     ${directRecipientPicker()}
     <div class="dm-thread-tools">
       <button type="button" class="action secondary" data-action="direct-inbox">Back to inbox</button>
-      <button type="button" class="action secondary" data-action="direct-block" hidden>Block</button>
+      ${moderationMenu('Conversation actions','member',peerId,'<button type="button" data-action="direct-block" disabled>Block</button>')}
     </div>
     <h3 class="dm-peer"></h3>
     <button type="button" class="action secondary dm-older" data-action="direct-older" hidden>Load earlier messages</button>
@@ -175,7 +175,7 @@ async function refreshDirectPanel({older=false}={}) {
     panel.querySelector('.dm-peer').textContent = result.peer.name;
     const block = panel.querySelector('[data-action="direct-block"]');
     block.textContent = result.blocked ? 'Unblock' : 'Block';
-    block.hidden = false;
+    block.disabled = false;
     panel.querySelector('.dm-older').hidden = !state.hasOlder;
     const messages = [...state.messages.values()].sort((a,b) => a.id-b.id);
     const html = messages.map(message => {
@@ -183,10 +183,12 @@ async function refreshDirectPanel({older=false}={}) {
       const stamp = new Date(message.createdAt);
       const time = stamp.toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
       return `<article class="chat-message ${own?'chat-message-own':'chat-message-other'}">
+        ${own?'':moderationMenu('Private message actions','direct-message',message.id)}
         <div class="chat-text"><p>${esc(message.body)}</p><time datetime="${esc(stamp.toISOString())}">${esc(time)}</time></div>
       </article>`;
     }).join('');
-    if (thread.innerHTML !== html) {
+    if (thread.dataset.renderedMessages !== html) {
+      thread.dataset.renderedMessages = html;
       thread.innerHTML = html;
       if (older) thread.scrollTop += thread.scrollHeight-previousHeight;
       else if (wasAtBottom) thread.scrollTop = thread.scrollHeight;

@@ -684,3 +684,10 @@ img.member-list-thumbnail {
 #sheet-toast.toast-show{opacity:1}
 .form-sheet .map-icon-status{margin:4px 0;color:#a6edc3;font-size:14px}
 .form-sheet .map-icon-status:empty{margin:0}
+
+.moderation-menu{display:inline-block;position:relative;width:max-content;max-width:100%;vertical-align:middle}
+.moderation-menu summary{display:grid;place-items:center;list-style:none;min-width:44px;min-height:44px;color:var(--muted);font-size:1.25rem;cursor:pointer}
+.moderation-menu summary::-webkit-details-marker{display:none}
+.moderation-actions{display:grid;gap:4px;padding:4px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.moderation-actions button{min-height:44px;padding:4px 9px;text-align:left;background:transparent;color:var(--text);border:0;border-radius:4px;white-space:normal}
+.moderation-actions button:focus-visible,.moderation-menu summary:focus-visible{outline:1px solid currentColor;outline-offset:-2px}
