@@ -647,12 +647,16 @@ function galleryEventOptions(defaultLabel) {
 function visibleGalleryPhotos() {
   return galleryEventId ? eventPhotos : photos;
 }
+function galleryPhotoDetails({caption, name}) {
+  return `${caption ? `<span class="gallery-caption">${esc(caption)}</span>` : ''}
+    ${name ? `<span class="gallery-credit">Uploaded by ${esc(name)}</span>` : ''}`;
+}
 function galleryResults() {
   if (galleryEventId && galleryStatus) return galleryStatus;
   const visible = visibleGalleryPhotos();
   if (!visible.length) return `<p class="empty-state">${galleryEventId ? 'No photos for this event yet.' : 'No photos yet.'}</p>`;
   return `<div class="gallery-grid">${visible.map((p,i) =>
-    `<button class="gallery-button" data-photo="${i}" aria-label="Open photo ${i+1}"><img src="${esc(p.url)}" alt="${esc(p.caption||'TEC member photo')}" loading="lazy"></button>`
+    `<button class="gallery-button gallery-photo" data-photo="${i}"><img src="${esc(p.url)}" alt="TEC member photo ${i+1}" loading="lazy">${galleryPhotoDetails(p)}</button>`
   ).join('')}</div>`;
 }
 async function loadGalleryEvent(eventId) {
@@ -928,9 +932,10 @@ function photoReportMenu(url) {
   return photoId ? moderationMenu('Photo actions','photo',photoId) : '';
 }
 
-function imageView(title,url,canReport=false) {
+function imageView(title,url,canReport=false,photo) {
   if(!url)return;
-  sheet(`<div class="media-dialog-tools">${canReport?photoReportMenu(url):''}${closeButton()}</div><div class="lightbox event-flyer-lightbox"><h2 id="sheet-title">${esc(title)}</h2><img src="${esc(url)}" alt="${esc(title)}"></div>`,true);
+  const details = photo ? `<div class="gallery-photo-details">${galleryPhotoDetails(photo)}</div>` : "";
+  sheet(`<div class="media-dialog-tools">${canReport?photoReportMenu(url):''}${closeButton()}</div><div class="lightbox event-flyer-lightbox"><h2 id="sheet-title">${esc(title)}</h2><img src="${esc(url)}" alt="${esc(title)}">${details}</div>`,true);
 }
 function rsvpForm(e,mine) {
   const stops=e.stops.filter(s=>s.join);
@@ -1004,10 +1009,11 @@ async function preparePhoto(file) {
   throw new Error('This photo is too large to resize for upload.');
 }
 
-async function upload(file,kind,eventId) {
+async function upload(file,kind,eventId,caption) {
   const photo = await preparePhoto(file);
   const body=new FormData();body.set('file',photo);body.set('kind',kind);
   if (eventId) body.set('eventId',eventId);
+  if (caption) body.set('caption',caption);
   return request('/api/uploads','POST',body);
 }
 async function submitForm(form) {
@@ -1151,22 +1157,42 @@ async function submitForm(form) {
     const {photos: fileInput, eventId: eventInput} = form.elements;
     const files = [...fileInput.files];
     const eventId = eventInput.value;
-    form.sentFiles ||= new Set();
-    fileInput.disabled = eventInput.disabled = true;
+    const captions = [...form.querySelectorAll('[name="caption"]')];
+    const close = form.closest('.form-sheet').querySelector('.close');
+    const status = form.querySelector('[data-upload-status]');
+    form.sentPhotos ||= new Set();
+    form.querySelector('.form-error').textContent = '';
+    fileInput.disabled = eventInput.disabled = close.disabled = true;
+    captions.forEach(input => { input.disabled = true; });
     try {
-      for (const file of files) {
+      for (const [index, file] of files.entries()) {
         if (!form.isConnected || member?.id !== memberId) return;
-        if (form.sentFiles.has(file)) continue;
-        await upload(file, 'gallery', eventId);
-        form.sentFiles.add(file);
+        if (form.sentPhotos.has(index)) continue;
+        status.textContent = `Uploading photo ${index+1} of ${files.length}… Keep this window open.`;
+        await upload(file, 'gallery', eventId, captions[index].value.trim());
+        form.sentPhotos.add(index);
       }
+    } catch (error) {
+      const uploaded = form.sentPhotos.size;
+      status.textContent = uploaded
+        ? `${uploaded} of ${files.length} uploaded. Tap Upload photos to retry the remaining photos.`
+        : 'Upload paused. Tap Upload photos to try again.';
+      throw error;
     } finally {
-      // Keep a partially uploaded batch intact when the member retries.
-      fileInput.disabled = eventInput.disabled = form.sentFiles.size > 0;
+      // Keep successful uploads and their file selections intact on retry.
+      fileInput.disabled = eventInput.disabled = form.sentPhotos.size > 0;
+      close.disabled = false;
+      captions.forEach((input, index) => { input.disabled = form.sentPhotos.has(index); });
     }
     if (member?.id !== memberId) return;
-    if (form.isConnected && dialog.open) dialog.close();
-    toast('Photos submitted to the club gallery.');await refresh();
+    if (form.isConnected && dialog.open) {
+      const submission = files.length === 1 ? 'Photo uploaded' : 'Photos uploaded';
+      sheet(`<div class="form-sheet"><h2 id="sheet-title">${submission}</h2>
+        <p>Tap Done to close this window and return to the gallery.</p>
+        <button type="button" class="action full" data-action="close-sheet">Done</button></div>`, true);
+      dialog.querySelector('[data-action="close-sheet"]').focus({preventScroll:true});
+    }
+    void refresh();
   }
 }
 const authProgressLabels = {
@@ -1244,7 +1270,7 @@ document.addEventListener('click',async event=>{
   else if(d.memberGarage) showMemberGarage(d.memberGarage);
   else if(d.edit)vehicleForm(vehicles.find(v=>v.id===d.edit));
   else if(d.vehiclePhoto)imageView('Vehicle photo',clubImage(d.vehiclePhoto),true);
-  else if(d.photo!==undefined){const p=visibleGalleryPhotos()[Number(d.photo)];if(p)imageView(p.caption||'Club photo',p.url,true);}
+  else if(d.photo!==undefined){const p=visibleGalleryPhotos()[Number(d.photo)];if(p)imageView('Club photo',p.url,true,p);}
   else if(d.challengeRevision)await revealChallengeAnswer(button);
   else if(d.perk)showPerk(d.perk);
   else if(d.action==='retry-perks')await loadPerks();
@@ -1255,6 +1281,8 @@ document.addEventListener('click',async event=>{
     <form data-form="photos">
       <label>Previous event (optional)<select class="gallery-event-select" name="eventId">${galleryEventOptions('No event')}</select></label>
       <label>Gallery photos<input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label>
+      <div data-photo-captions></div>
+      <p data-upload-status role="status" aria-live="polite"></p>
       ${errorLine}<button class="action full">Upload photos</button>
     </form></div>`, true);
   else if(d.action==='about')sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">${esc(member.name)}</h2><button class="action secondary full" data-action="settings">Settings</button>
@@ -1293,7 +1321,9 @@ document.addEventListener('click',async event=>{
   }
   else if(d.action==='updates')await refreshAnnouncements({open:true});
 });
-dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
+const galleryUploadInProgress = () => Boolean(dialog.querySelector('[data-form="photos"][data-saving]'));
+dialog.addEventListener('cancel',event=>{if(galleryUploadInProgress())event.preventDefault();});
+dialog.addEventListener('click',event=>{if(event.target===dialog && !galleryUploadInProgress())dialog.close();});
 window.addEventListener('pageshow',event=>{
   if (event.persisted && (!splashLaunch || !shell.hidden)) startMember().catch(error=>resetSession(error.message));
 });
@@ -1305,6 +1335,15 @@ document.addEventListener('change',event=>{
   }
   if(input.id==='gallery-event-filter'){
     void loadGalleryEvent(input.value);
+    return;
+  }
+  if(input.matches('form[data-form="photos"] input[name="photos"]')){
+    input.form.querySelector('[data-photo-captions]').innerHTML = [...input.files].map((file,index) =>
+      `<label>Caption for photo ${index+1} (optional)<small class="gallery-upload-filename">${esc(file.name)}</small>
+        <textarea name="caption" rows="2" maxlength="240"></textarea></label>`
+    ).join('');
+    input.form.querySelector('[data-upload-status]').textContent = '';
+    input.form.querySelector('.form-error').textContent = '';
     return;
   }
   if(!input.matches('form[data-form="vehicle"] input[name="photo"]'))return;
