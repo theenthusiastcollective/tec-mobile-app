@@ -84,6 +84,8 @@
           name: file.name,
           mime: file.type,
           kind: options.body.get('kind'),
+          eventId: options.body.get('eventId'),
+          caption: options.body.get('caption'),
           data: await readUpload(file)
         };
       } else if (typeof options.body === 'string') {

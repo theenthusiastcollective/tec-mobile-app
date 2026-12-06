@@ -450,7 +450,23 @@ final class TecMemberController: UIViewController, WKNavigationDelegate, WKUIDel
             let original = (upload["name"] as? String) ?? "photo"
             let name = String(original.prefix(100)).replacingOccurrences(of: #"[^A-Za-z0-9_.-]"#, with: "_",
                                                                          options: .regularExpression)
-            var multipart = Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"kind\"\r\n\r\n\(kind)\r\n".utf8)
+            var multipart = Data()
+            func appendField(_ name: String, _ value: String) {
+                multipart.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n".utf8))
+            }
+            appendField("kind", kind)
+            if kind == "gallery" {
+                if let eventId = upload["eventId"] as? String, !eventId.isEmpty {
+                    guard eventId.range(of: #"^[A-Za-z0-9_-]{1,128}$"#, options: .regularExpression) != nil else {
+                        throw URLError(.cannotDecodeContentData)
+                    }
+                    appendField("eventId", eventId)
+                }
+                if let caption = upload["caption"] as? String, !caption.isEmpty {
+                    guard caption.utf16.count <= 240 else { throw URLError(.cannotDecodeContentData) }
+                    appendField("caption", caption)
+                }
+            }
             multipart.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(name)\"\r\nContent-Type: \(mime)\r\n\r\n".utf8))
             multipart.append(file)
             multipart.append(Data("\r\n--\(boundary)--\r\n".utf8))

@@ -732,3 +732,12 @@ html[data-tec-platform="ios"],html[data-tec-platform="ios"] body{
 .event-lineup li > div { min-width: 0; overflow-wrap: anywhere }
 .event-lineup small { display: block; margin-top: 4px; color: var(--muted) }
 .event-lineup li > span { flex-shrink: 0; font-size: 13px }
+
+.gallery-photo { text-align: left; }
+.gallery-photo-details { padding-inline: 12px; }
+.gallery-caption, .gallery-credit { display: block; margin-top: 6px; line-height: 1.4; overflow-wrap: anywhere; }
+.gallery-caption { color: var(--text); font-size: .875rem; white-space: pre-wrap; }
+.gallery-credit, .gallery-upload-filename { color: #a9b4c5; font-size: .75rem; }
+.gallery-upload-filename { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+[data-upload-status]:empty { display: none; }
+.form-sheet .close:disabled { opacity: .5; }
