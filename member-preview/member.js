@@ -606,7 +606,7 @@ const maintenanceTrash = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M
 
 function maintenanceCard(vehicle) {
   return `<section class="maintenance-card" data-maintenance-card="${esc(vehicle.id)}">
-    <div class="maintenance-toolbar"><button type="button" class="action secondary garage-add" data-maintenance-add="${esc(vehicle.id)}">Add Record</button></div>
+    <div class="maintenance-toolbar"><button type="button" class="shop-merch-button garage-merch-button" data-maintenance-add="${esc(vehicle.id)}">Add Record</button></div>
     <div data-maintenance-records aria-live="polite"><p>Loading maintenance records…</p></div>
   </section>`;
 }
@@ -637,12 +637,17 @@ async function loadMaintenance() {
     const {records} = await request(maintenancePath(vehicle));
     if (!card.isConnected) return;
     destination.innerHTML = records.length ? `<ul class="maintenance-list">${records.map(record=>`
-      <li><div><strong>${esc(record.service)}</strong>
-      <small>${esc(record.date)} · ${esc(Number(record.mileage).toLocaleString())} mi</small>
-      ${record.description ? `<p>${esc(record.description)}</p>` : ''}
-      ${record.notes ? `<p class="maintenance-notes">${esc(record.notes)}</p>` : ''}</div>
-      <button type="button" class="action secondary maintenance-trash" aria-label="Delete maintenance record"
-        data-maintenance-delete="${esc(record.id)}">${maintenanceTrash}</button></li>`).join('')}</ul>`
+      <li class="maintenance-record">
+      <div class="maintenance-record-summary">
+        <time datetime="${esc(record.date)}">${esc(new Date(record.date+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}))}</time>
+        <strong title="${esc(record.service)}">${esc(record.service)}</strong>
+        <span>${esc(Number(record.mileage).toLocaleString())} mi</span>
+      </div>
+      <div class="maintenance-record-details"><div>
+        ${record.description ? `<p>${esc(record.description)}</p>` : ''}
+        ${record.notes ? `<p class="maintenance-notes">${esc(record.notes)}</p>` : ''}
+      </div><button type="button" class="action secondary maintenance-trash" aria-label="Delete maintenance record"
+        data-maintenance-delete="${esc(record.id)}">${maintenanceTrash}</button></div></li>`).join('')}</ul>`
       : '<p>No maintenance records yet.</p>';
   } catch (error) {
     if (card.isConnected) destination.textContent = error.message;
@@ -651,20 +656,20 @@ async function loadMaintenance() {
 
 function garagePage() {
   const selectedVehicle = vehicles.length===1 ? vehicles[0] : vehicles.find(v=>v.id===maintenanceVehicle);
-  return `<section class="page"><header class="garage-heading"><h1 class="page-title">MY GARAGE</h1>
-    <button class="action secondary garage-add" data-action="add-vehicle">Add Vehicle</button></header>
+  return `<section class="page"><header class="garage-heading"><h1 class="page-title">MY GARAGE</h1></header>
     <div class="shop-tabs" role="tablist" aria-label="My Garage sections">
       ${Object.entries(garageTabs).map(([id,label])=>`<button type="button" role="tab" id="garage-tab-${id}"
         data-garage-tab="${id}" aria-selected="${garageTab===id}" aria-controls="garage-panel-${id}" tabindex="${garageTab===id?0:-1}">${label}</button>`).join('')}
     </div>
     <section id="garage-panel-${garageTab}" role="tabpanel" aria-labelledby="garage-tab-${garageTab}" tabindex="0">
-      ${garageTab==='vehicles' ? `${vehicles.map(v=>`<article class="vehicle-card">${garagePhotoRail(v)}
+      ${garageTab==='vehicles' ? `${vehicles.length ? vehicles.map((v,index)=>`<article class="vehicle-card garage-vehicle-card"><div class="garage-card-photo">${vehicleImage(v)}</div>
     <div class="vehicle-copy"><h2>${esc(v.title)}</h2><p>${esc(v.mods)}</p>
-      <button class="action secondary" data-vehicle="${esc(v.id)}">View/Edit</button>
+      <div class="garage-card-actions"><button class="action secondary" data-vehicle="${esc(v.id)}">View/Edit</button>
+        ${index===0 ? '<button class="shop-merch-button garage-merch-button" data-action="add-vehicle">Add Vehicle</button>' : ''}</div>
       ${vehicles.length>1 ? `<label class="primary-vehicle-choice"><input type="checkbox" data-primary-vehicle="${esc(v.id)}"
         aria-label="Make ${esc(v.title)} the primary vehicle" ${v.primary?'checked':''} ${primaryVehicleSave?'disabled':''}> Make Primary Vehicle</label>` : ''}
-    </div></article>`).join('')}` :
-        `${vehicles.length>1 ? `<label class="garage-vehicle-choice">Choose Vehicle<select data-maintenance-vehicle>
+    </div></article>`).join('') : '<button class="shop-merch-button garage-merch-button" data-action="add-vehicle">Add Vehicle</button>'}` :
+        `${vehicles.length>1 ? `<label class="garage-vehicle-choice"><span>Choose Vehicle</span><select data-maintenance-vehicle>
       <option value="">Select a vehicle</option>${vehicles.map(v=>`<option value="${esc(v.id)}" ${v.id===maintenanceVehicle?'selected':''}>${esc(v.title)}</option>`).join('')}
     </select></label>` : ''}${selectedVehicle ? maintenanceCard(selectedVehicle) : `<p class="empty-state">${vehicles.length ? 'Choose a vehicle to view its maintenance records.' : 'Add a vehicle to keep maintenance records.'}</p>`}`}
     </section></section>`;
@@ -933,18 +938,6 @@ function go(next) {
   view=next;render();$('#app-scroll').scrollTop=0;
   if(next==='liveMap')void prepareLiveMap(member?.id);
 }
-function garagePhotoRail(vehicle) {
-  const images = [...new Set([vehicle.image, ...(vehicle.photos || []).map(photo => photo.url)].map(clubImage).filter(Boolean))];
-  if (images.length < 2) return `<div class="vehicle-cover">${vehicleImage(vehicle)}</div>`;
-
-  return `<div class="garage-photo-rail" role="region" tabindex="0" aria-label="${esc(vehicle.title)} photos">
-    ${images.map((url,index) => `<button type="button" class="garage-photo-slide" data-vehicle-photo="${esc(url)}"
-      aria-label="Open photo ${index+1} of ${images.length}">
-      <img src="${esc(url)}" alt="" ${index===0?'':'loading="lazy"'} draggable="false">
-    </button>`).join('')}
-  </div>`;
-}
-
 function vehiclePhotoGallery(vehicle) {
   const extraPhotos = (vehicle.photos || []).filter(photo => clubImage(photo.url) && photo.url !== vehicle.image);
   if (!extraPhotos.length) return '';
