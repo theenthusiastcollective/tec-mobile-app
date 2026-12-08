@@ -715,10 +715,13 @@ img.member-list-thumbnail {
 .form-sheet .close:disabled { opacity: .5; }
 
 .garage-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }
-.garage-heading .page-title { margin:0; font-size:clamp(18px,5.5vw,30px); }
+.garage-heading .page-title { margin:0; font-size:clamp(16px,5vw,28px); white-space:nowrap; }
 .garage-heading .garage-add { flex:none; margin:0; min-height:36px; padding:7px 10px; white-space:nowrap; }
 .garage-vehicle-choice { display:block; margin-top:16px; font-size:.875rem; }
-.maintenance-card { padding:16px; margin-top:-12px; }
+.maintenance-card { padding:16px; }
+.maintenance-toolbar { display:flex; justify-content:flex-end; }
+.maintenance-card[data-maintenance-card] { padding:0; margin-top:12px; }
+.maintenance-card.form-sheet h2 { font-size:clamp(16px,5vw,22px); }
 .maintenance-card h3 { margin:0; font-size:clamp(.72rem,3.55vw,.925rem); white-space:nowrap; }
 .maintenance-card small { color:var(--muted); }
 .maintenance-card label { display:block; font-size:.875rem; margin:12px 0; min-width:0; }
