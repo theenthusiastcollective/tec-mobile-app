@@ -424,6 +424,7 @@ setInterval(()=>{
 
 function resetSession(message='') {
   maintenanceVehicle = '';
+  garageTab = 'vehicles';
   clearLiveMap(member?.id);
   homeFeatureSlots.clear();
   revision++; modalRequest++; member=null; vehicles=[]; events=[]; photos=[]; memberGarages=[]; rsvps={}; primaryVehicleSave=null;
@@ -595,6 +596,8 @@ async function refresh() {
   }
 }
 let maintenanceVehicle = '';
+let garageTab = 'vehicles';
+const garageTabs = {vehicles:'My Vehicles',maintenance:'Maintenance'};
 const maintenanceServices = [
   'Oil Change', 'Spark Plugs', 'Fuel Injector Cleaning', 'Fuel Injector Replacement',
   'Cooling System Flush', 'Transmission Service', 'Differential Service', 'Parts Install', 'Other'
@@ -603,8 +606,13 @@ const maintenancePath = vehicle => '/api/vehicles/' + encodeURIComponent(vehicle
 const maintenanceTrash = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg>';
 
 function maintenanceCard(vehicle) {
-  return `<section class="vehicle-card maintenance-card" data-maintenance-card="${esc(vehicle.id)}">
-    <header class="garage-heading"><h3>Maintenance Record</h3></header>
+  return `<section class="maintenance-card" data-maintenance-card="${esc(vehicle.id)}">
+    <div class="maintenance-toolbar"><button type="button" class="action secondary garage-add" data-maintenance-add="${esc(vehicle.id)}">Add Record</button></div>
+    <div data-maintenance-records aria-live="polite"><p>Loading maintenance records…</p></div>
+  </section>`;
+}
+function openMaintenanceForm(vehicle) {
+  sheet(`<div class="form-sheet maintenance-card">${closeButton()}<h2 id="sheet-title">Add Maintenance Record</h2>
     <form data-form="maintenance-save" data-id="${esc(vehicle.id)}">
       <div class="maintenance-fields">
         <label>Date<input name="date" type="date" required></label>
@@ -616,9 +624,9 @@ function maintenanceCard(vehicle) {
       <label hidden>Brief description<textarea name="description" rows="2" maxlength="120"></textarea></label>
       <label>Notes (optional)<textarea name="notes" rows="3" maxlength="500"></textarea></label>
       ${errorLine}<button class="action secondary">Save Record</button>
+      <button type="button" class="action secondary" data-action="close-sheet">Cancel</button>
     </form>
-    <div data-maintenance-records aria-live="polite"><p>Loading maintenance records…</p></div>
-  </section>`;
+  </div>`,true);
 }
 
 async function loadMaintenance() {
@@ -643,18 +651,32 @@ async function loadMaintenance() {
 }
 
 function garagePage() {
+  const selectedVehicle = vehicles.length===1 ? vehicles[0] : vehicles.find(v=>v.id===maintenanceVehicle);
   return `<section class="page"><header class="garage-heading"><h1 class="page-title">MY GARAGE</h1>
     <button class="action secondary garage-add" data-action="add-vehicle">Add Vehicle</button></header>
-    ${vehicles.length>1 ? `<label class="garage-vehicle-choice">Choose Vehicle<select data-maintenance-vehicle>
-      <option value="">Select a vehicle</option>${vehicles.map(v=>`<option value="${esc(v.id)}" ${v.id===maintenanceVehicle?'selected':''}>${esc(v.title)}</option>`).join('')}
-    </select></label>` : ''}${vehicles.map(v=>`<article class="vehicle-card">${garagePhotoRail(v)}
+    <div class="shop-tabs" role="tablist" aria-label="My Garage sections">
+      ${Object.entries(garageTabs).map(([id,label])=>`<button type="button" role="tab" id="garage-tab-${id}"
+        data-garage-tab="${id}" aria-selected="${garageTab===id}" aria-controls="garage-panel-${id}" tabindex="${garageTab===id?0:-1}">${label}</button>`).join('')}
+    </div>
+    <section id="garage-panel-${garageTab}" role="tabpanel" aria-labelledby="garage-tab-${garageTab}" tabindex="0">
+      ${garageTab==='vehicles' ? `${vehicles.map(v=>`<article class="vehicle-card">${garagePhotoRail(v)}
     <div class="vehicle-copy"><h2>${esc(v.title)}</h2><p>${esc(v.mods)}</p>
       <button class="action secondary" data-vehicle="${esc(v.id)}">View/Edit</button>
       ${vehicles.length>1 ? `<label class="primary-vehicle-choice"><input type="checkbox" data-primary-vehicle="${esc(v.id)}"
         aria-label="Make ${esc(v.title)} the primary vehicle" ${v.primary?'checked':''} ${primaryVehicleSave?'disabled':''}> Make Primary Vehicle</label>` : ''}
-    </div></article>${(vehicles.length===1 || v.id===maintenanceVehicle) ? maintenanceCard(v) : ''}`).join('')}
-    </section>`;
+    </div></article>`).join('')}` :
+        `${vehicles.length>1 ? `<label class="garage-vehicle-choice">Choose Vehicle<select data-maintenance-vehicle>
+      <option value="">Select a vehicle</option>${vehicles.map(v=>`<option value="${esc(v.id)}" ${v.id===maintenanceVehicle?'selected':''}>${esc(v.title)}</option>`).join('')}
+    </select></label>` : ''}${selectedVehicle ? maintenanceCard(selectedVehicle) : `<p class="empty-state">${vehicles.length ? 'Choose a vehicle to view its maintenance records.' : 'Add a vehicle to keep maintenance records.'}</p>`}`}
+    </section></section>`;
 }
+function selectGarageTab(next) {
+  if (view!=='garage' || !Object.hasOwn(garageTabs,next)) return;
+  garageTab=next;
+  render();
+  document.querySelector(`[data-garage-tab="${next}"]`)?.focus({preventScroll:true});
+}
+
 async function savePrimaryVehicle(input) {
   if (!member || primaryVehicleSave) return;
   const restoreFocus = document.activeElement===input;
@@ -1077,10 +1099,7 @@ async function submitForm(form) {
       date:date.value,mileage:Number(mileage.value),service:service.value,description:description.value,notes:notes.value
     });
     if (!form.isConnected) return;
-    form.reset();
-    description.required=false;
-    description.closest('label').hidden=true;
-    form.querySelector('.form-error').textContent='';
+    dialog.close();
     toast('Maintenance record saved.');
     await loadMaintenance();
     return;
@@ -1288,6 +1307,16 @@ document.addEventListener('submit',async event=>{
   finally{delete form.dataset.saving;submit.disabled=['chat-message','direct-message'].includes(form.dataset.form) && form.elements.message.disabled;}
 });
 document.addEventListener('keydown',event=>{
+  const garageButton=event.target.closest('[data-garage-tab]');
+  if(garageButton) {
+    const adjacent=garageButton.dataset.garageTab==='vehicles' ? 'maintenance' : 'vehicles';
+    const next={ArrowLeft:adjacent,ArrowRight:adjacent,Home:'vehicles',End:'maintenance'}[event.key];
+    if(next) {
+      event.preventDefault();
+      selectGarageTab(next);
+    }
+    return;
+  }
   const tab = event.target.closest('[data-shop-page]');
   if (!tab) return;
   const adjacent = tab.dataset.shopPage==='shop' ? 'perks' : 'shop';
@@ -1331,6 +1360,11 @@ document.addEventListener('click',async event=>{
   else if(d.flyer){const e=events.find(e=>e.id===d.flyer);if(e)imageView(e.title,e.thumbnail);}
   else if(d.vehicle)vehicleDetails(vehicles.find(v=>v.id===d.vehicle));
   else if(d.removeVehicle)confirmVehicleRemoval(vehicles.find(v=>v.id===d.removeVehicle));
+  else if(d.garageTab) selectGarageTab(d.garageTab);
+  else if(d.maintenanceAdd) {
+    const vehicle=vehicles.find(v=>v.id===d.maintenanceAdd);
+    if(vehicle)openMaintenanceForm(vehicle);
+  }
   else if(d.maintenanceDelete) {
     const vehicle=button.closest('[data-maintenance-card]').dataset.maintenanceCard;
     sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Delete maintenance record?</h2>
