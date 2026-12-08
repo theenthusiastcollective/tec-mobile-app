@@ -719,7 +719,7 @@ img.member-list-thumbnail {
 .garage-heading .garage-add { flex:none; margin:0; min-height:36px; padding:7px 10px; white-space:nowrap; }
 .garage-vehicle-choice { display:block; margin-top:16px; font-size:.875rem; }
 .maintenance-card { padding:16px; }
-.maintenance-toolbar { display:flex; justify-content:flex-end; }
+.maintenance-toolbar { display:flex; justify-content:flex-start; }
 .maintenance-card[data-maintenance-card] { padding:0; margin-top:12px; }
 .maintenance-card.form-sheet h2 { font-size:clamp(16px,5vw,22px); }
 .maintenance-card h3 { margin:0; font-size:clamp(.72rem,3.55vw,.925rem); white-space:nowrap; }
@@ -733,8 +733,38 @@ img.member-list-thumbnail {
   min-width:0; overflow:hidden; text-overflow:ellipsis; text-align:left;
 }
 .maintenance-notes { white-space:pre-wrap; }
-.maintenance-list { list-style:none; padding:0; margin:12px 0 0; }
-.maintenance-list li { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
-.maintenance-list small { display:block; margin-top:5px; }
+.maintenance-list { display:grid; gap:10px; list-style:none; padding:0; margin:12px 0 0; }
+.maintenance-list li { padding:11px 12px; border:1px solid #6c333a; border-radius:12px; background:var(--panel); overflow-wrap:anywhere; }
 .maintenance-list p { margin:5px 0 0; }
 .maintenance-list .maintenance-trash { padding:8px; width:42px; min-height:42px; flex:none; }
+
+.garage-vehicle-card {
+  display:grid; grid-template-columns:minmax(78px,36%) minmax(0,1fr);
+  gap:clamp(7px,2.5vw,14px); align-items:stretch;
+  padding:clamp(7px,2.5vw,13px); margin:12px 0;
+}
+.garage-card-photo { display:flex; min-width:0; border-radius:8px; overflow:hidden; background:#101115; }
+.garage-card-photo img { width:100%; height:100%; min-height:90px; object-fit:cover; }
+.garage-vehicle-card .vehicle-copy { padding:0; min-width:0; }
+.garage-vehicle-card .vehicle-copy h2 { margin:0 0 5px; font-size:clamp(.85rem,4vw,1.25rem); overflow-wrap:anywhere; }
+.garage-vehicle-card .vehicle-copy p { margin:0 0 8px; overflow-wrap:anywhere; }
+.garage-card-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
+.garage-card-actions button,
+.garage-merch-button.shop-merch-button {
+  margin:0; min-width:0; min-height:36px; padding:4px 6px; white-space:nowrap;
+  font-size:clamp(.625rem,2.9vw,.8rem);
+}
+.garage-card-actions .action { padding-inline:2px; letter-spacing:0; }
+.garage-vehicle-choice { display:flex; align-items:center; gap:10px; }
+.garage-vehicle-choice span { flex:none; }
+.garage-vehicle-choice select { flex:1; width:auto; margin-top:0; }
+.maintenance-record-summary {
+  display:grid; grid-template-columns:max-content minmax(0,1fr) max-content;
+  align-items:start; gap:7px; font-size:clamp(.65rem,2.85vw,.9rem);
+}
+.maintenance-record-summary strong { min-width:0; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.maintenance-record-summary span { white-space:nowrap; text-align:right; }
+.maintenance-record-details { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:6px; }
+.maintenance-record-details > div { min-width:0; }
+.maintenance-record-details .maintenance-trash { width:36px; min-height:36px; padding:6px; }
+.maintenance-record-details p { color:var(--muted); font-size:.85rem; }
