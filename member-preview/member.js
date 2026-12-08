@@ -596,14 +596,14 @@ async function refresh() {
 let maintenanceVehicle = '';
 const maintenanceServices = [
   'Oil Change', 'Spark Plugs', 'Fuel Injector Cleaning', 'Fuel Injector Replacement',
-  'Cooling System Flush', 'Transmission Service', 'Differential Service', 'Other'
+  'Cooling System Flush', 'Transmission Service', 'Differential Service', 'Parts Install', 'Other'
 ];
 const maintenancePath = vehicle => '/api/vehicles/' + encodeURIComponent(vehicle) + '/maintenance';
 const maintenanceTrash = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg>';
 
 function maintenanceCard(vehicle) {
   return `<section class="vehicle-card maintenance-card" data-maintenance-card="${esc(vehicle.id)}">
-    <header class="garage-heading"><h3>Maintenance Record</h3><small>Only you</small></header>
+    <header class="garage-heading"><h3>Maintenance Record</h3></header>
     <form data-form="maintenance-save" data-id="${esc(vehicle.id)}">
       <div class="maintenance-fields">
         <label>Date<input name="date" type="date" required></label>
@@ -613,6 +613,7 @@ function maintenanceCard(vehicle) {
         ${maintenanceServices.map(service=>`<option>${esc(service)}</option>`).join('')}
       </select></label>
       <label hidden>Brief description<textarea name="description" rows="2" maxlength="120"></textarea></label>
+      <label>Notes (optional)<textarea name="notes" rows="3" maxlength="500"></textarea></label>
       ${errorLine}<button class="action secondary">Save Record</button>
     </form>
     <div data-maintenance-records aria-live="polite"><p>Loading maintenance records…</p></div>
@@ -630,7 +631,8 @@ async function loadMaintenance() {
     destination.innerHTML = records.length ? `<ul class="maintenance-list">${records.map(record=>`
       <li><div><strong>${esc(record.service)}</strong>
       <small>${esc(record.date)} · ${esc(Number(record.mileage).toLocaleString())} mi</small>
-      ${record.description ? `<p>${esc(record.description)}</p>` : ''}</div>
+      ${record.description ? `<p>${esc(record.description)}</p>` : ''}
+      ${record.notes ? `<p class="maintenance-notes">${esc(record.notes)}</p>` : ''}</div>
       <button type="button" class="action secondary maintenance-trash" aria-label="Delete maintenance record"
         data-maintenance-delete="${esc(record.id)}">${maintenanceTrash}</button></li>`).join('')}</ul>`
       : '<p>No maintenance records yet.</p>';
@@ -706,7 +708,7 @@ function galleryResults() {
   const visible = visibleGalleryPhotos();
   if (!visible.length) return `<p class="empty-state">${galleryEventId ? 'No photos for this event yet.' : 'No photos yet.'}</p>`;
   return `<div class="gallery-grid">${visible.map((p,i) =>
-    `<button class="gallery-button gallery-photo" data-photo="${i}"><img src="${esc(p.url)}" alt="TEC member photo ${i+1}" loading="lazy">${galleryPhotoDetails(p)}</button>`
+    `<button class="gallery-button" data-photo="${i}"><img src="${esc(p.url)}" alt="TEC member photo ${i+1}" loading="lazy"></button>`
   ).join('')}</div>`;
 }
 async function loadGalleryEvent(eventId) {
@@ -1069,9 +1071,9 @@ async function upload(file,kind,eventId,caption) {
 }
 async function submitForm(form) {
   if (form.dataset.form==='maintenance-save') {
-    const {date,mileage,service,description} = form.elements;
+    const {date,mileage,service,description,notes} = form.elements;
     await request(maintenancePath(form.dataset.id),'POST',{
-      date:date.value,mileage:Number(mileage.value),service:service.value,description:description.value
+      date:date.value,mileage:Number(mileage.value),service:service.value,description:description.value,notes:notes.value
     });
     if (!form.isConnected) return;
     form.reset();
