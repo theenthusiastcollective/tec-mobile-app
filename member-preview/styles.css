@@ -706,7 +706,6 @@ img.member-list-thumbnail {
 .event-lineup small { display: block; margin-top: 4px; color: var(--muted) }
 .event-lineup li > span { flex-shrink: 0; font-size: 13px }
 
-.gallery-photo { text-align: left; }
 .gallery-photo-details { padding-inline: 12px; }
 .gallery-caption, .gallery-credit { display: block; margin-top: 6px; line-height: 1.4; overflow-wrap: anywhere; }
 .gallery-caption { color: var(--text); font-size: .875rem; white-space: pre-wrap; }
@@ -720,20 +719,17 @@ img.member-list-thumbnail {
 .garage-heading .garage-add { flex:none; margin:0; min-height:36px; padding:7px 10px; white-space:nowrap; }
 .garage-vehicle-choice { display:block; margin-top:16px; font-size:.875rem; }
 .maintenance-card { padding:16px; margin-top:-12px; }
-.maintenance-card h3 { margin:0; font-size:1rem; }
+.maintenance-card h3 { margin:0; font-size:clamp(.72rem,3.55vw,.925rem); white-space:nowrap; }
 .maintenance-card small { color:var(--muted); }
 .maintenance-card label { display:block; font-size:.875rem; margin:12px 0; min-width:0; }
 .maintenance-card input,.maintenance-card textarea,.maintenance-card select,.garage-vehicle-choice select { display:block; width:100%; min-width:0; margin-top:5px; min-height:42px; padding:8px; border-radius:6px; border:1px solid #454954; background:#111419; color:var(--text); font-size:16px; }
-.maintenance-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.maintenance-fields { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; margin-top:12px; }
+.maintenance-fields label { margin:0; }
 .maintenance-fields input { box-sizing:border-box; min-width:0; max-width:100%; }
 .maintenance-fields input[type="date"]::-webkit-date-and-time-value {
   min-width:0; overflow:hidden; text-overflow:ellipsis; text-align:left;
 }
-@media (max-width:480px) {
-  .maintenance-fields { grid-template-columns:minmax(0,1fr); gap:12px; }
-  .maintenance-fields label { margin:0; }
-  .maintenance-fields { margin-top:12px; }
-}
+.maintenance-notes { white-space:pre-wrap; }
 .maintenance-list { list-style:none; padding:0; margin:12px 0 0; }
 .maintenance-list li { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
 .maintenance-list small { display:block; margin-top:5px; }
