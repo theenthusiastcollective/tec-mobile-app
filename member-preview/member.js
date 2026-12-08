@@ -414,6 +414,7 @@ setInterval(()=>{
 },5000);
 
 function resetSession(message='') {
+  maintenanceVehicle = '';
   clearLiveMap(member?.id);
   homeFeatureSlots.clear();
   revision++; modalRequest++; member=null; vehicles=[]; events=[]; photos=[]; memberGarages=[]; rsvps={}; primaryVehicleSave=null;
@@ -592,14 +593,63 @@ async function refresh() {
     if(token===revision) {loading=false;render();}
   }
 }
+let maintenanceVehicle = '';
+const maintenanceServices = [
+  'Oil Change', 'Spark Plugs', 'Fuel Injector Cleaning', 'Fuel Injector Replacement',
+  'Cooling System Flush', 'Transmission Service', 'Differential Service', 'Other'
+];
+const maintenancePath = vehicle => '/api/vehicles/' + encodeURIComponent(vehicle) + '/maintenance';
+const maintenanceTrash = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg>';
+
+function maintenanceCard(vehicle) {
+  return `<section class="vehicle-card maintenance-card" data-maintenance-card="${esc(vehicle.id)}">
+    <header class="garage-heading"><h3>Maintenance Record</h3><small>Only you</small></header>
+    <form data-form="maintenance-save" data-id="${esc(vehicle.id)}">
+      <div class="maintenance-fields">
+        <label>Date<input name="date" type="date" required></label>
+        <label>Mileage<input name="mileage" type="text" inputmode="numeric" maxlength="7" pattern="[0-9]{1,7}" required></label>
+      </div>
+      <label>Type of service<select name="service" required><option value="">Select service</option>
+        ${maintenanceServices.map(service=>`<option>${esc(service)}</option>`).join('')}
+      </select></label>
+      <label hidden>Brief description<textarea name="description" rows="2" maxlength="120"></textarea></label>
+      ${errorLine}<button class="action secondary">Save Record</button>
+    </form>
+    <div data-maintenance-records aria-live="polite"><p>Loading maintenance records…</p></div>
+  </section>`;
+}
+
+async function loadMaintenance() {
+  const card = document.querySelector('[data-maintenance-card]');
+  if (!card || !member || view!=='garage') return;
+  const destination = card.querySelector('[data-maintenance-records]');
+  const vehicle = card.dataset.maintenanceCard;
+  try {
+    const {records} = await request(maintenancePath(vehicle));
+    if (!card.isConnected) return;
+    destination.innerHTML = records.length ? `<ul class="maintenance-list">${records.map(record=>`
+      <li><div><strong>${esc(record.service)}</strong>
+      <small>${esc(record.date)} · ${esc(Number(record.mileage).toLocaleString())} mi</small>
+      ${record.description ? `<p>${esc(record.description)}</p>` : ''}</div>
+      <button type="button" class="action secondary maintenance-trash" aria-label="Delete maintenance record"
+        data-maintenance-delete="${esc(record.id)}">${maintenanceTrash}</button></li>`).join('')}</ul>`
+      : '<p>No maintenance records yet.</p>';
+  } catch (error) {
+    if (card.isConnected) destination.textContent = error.message;
+  }
+}
+
 function garagePage() {
-  return `<section class="page"><h1 class="page-title">MY GARAGE</h1>${vehicles.map(v=>`<article class="vehicle-card">${garagePhotoRail(v)}
+  return `<section class="page"><header class="garage-heading"><h1 class="page-title">MY GARAGE</h1>
+    <button class="action secondary garage-add" data-action="add-vehicle">Add Vehicle</button></header>
+    ${vehicles.length>1 ? `<label class="garage-vehicle-choice">Choose Vehicle<select data-maintenance-vehicle>
+      <option value="">Select a vehicle</option>${vehicles.map(v=>`<option value="${esc(v.id)}" ${v.id===maintenanceVehicle?'selected':''}>${esc(v.title)}</option>`).join('')}
+    </select></label>` : ''}${vehicles.map(v=>`<article class="vehicle-card">${garagePhotoRail(v)}
     <div class="vehicle-copy"><h2>${esc(v.title)}</h2><p>${esc(v.mods)}</p>
       <button class="action secondary" data-vehicle="${esc(v.id)}">View/Edit</button>
       ${vehicles.length>1 ? `<label class="primary-vehicle-choice"><input type="checkbox" data-primary-vehicle="${esc(v.id)}"
         aria-label="Make ${esc(v.title)} the primary vehicle" ${v.primary?'checked':''} ${primaryVehicleSave?'disabled':''}> Make Primary Vehicle</label>` : ''}
-    </div></article>`).join('')}
-    <button class="action full" data-action="add-vehicle">${vehicles.length?'Add vehicle':'Create Garage'}</button>
+    </div></article>${(vehicles.length===1 || v.id===maintenanceVehicle) ? maintenanceCard(v) : ''}`).join('')}
     </section>`;
 }
 async function savePrimaryVehicle(input) {
@@ -844,6 +894,7 @@ function render() {
     void loadChallenge();
     void loadSpotlight();
   }
+  if(view==='garage')void loadMaintenance();
   if(view==='perks')loadPerks();
 }
 function go(next) {
@@ -1017,6 +1068,29 @@ async function upload(file,kind,eventId,caption) {
   return request('/api/uploads','POST',body);
 }
 async function submitForm(form) {
+  if (form.dataset.form==='maintenance-save') {
+    const {date,mileage,service,description} = form.elements;
+    await request(maintenancePath(form.dataset.id),'POST',{
+      date:date.value,mileage:Number(mileage.value),service:service.value,description:description.value
+    });
+    if (!form.isConnected) return;
+    form.reset();
+    description.required=false;
+    description.closest('label').hidden=true;
+    form.querySelector('.form-error').textContent='';
+    toast('Maintenance record saved.');
+    await loadMaintenance();
+    return;
+  }
+  if (form.dataset.form==='maintenance-delete') {
+    await request(maintenancePath(form.dataset.vehicle)+'/'+encodeURIComponent(form.dataset.id),'DELETE');
+    if (!form.isConnected) return;
+    dialog.close();
+    toast('Maintenance record deleted.');
+    await loadMaintenance();
+    return;
+  }
+
   const data=new FormData(form), id=form.dataset.id, kind=form.dataset.form;
   if(kind==='register'){
     const email=String(data.get('email')).trim().toLowerCase(), password=data.get('password');
@@ -1267,6 +1341,15 @@ document.addEventListener('click',async event=>{
   else if(d.flyer){const e=events.find(e=>e.id===d.flyer);if(e)imageView(e.title,e.thumbnail);}
   else if(d.vehicle)vehicleDetails(vehicles.find(v=>v.id===d.vehicle));
   else if(d.removeVehicle)confirmVehicleRemoval(vehicles.find(v=>v.id===d.removeVehicle));
+  else if(d.maintenanceDelete) {
+    const vehicle=button.closest('[data-maintenance-card]').dataset.maintenanceCard;
+    sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Delete maintenance record?</h2>
+      <p>This action cannot be undone.</p>
+      <form data-form="maintenance-delete" data-vehicle="${esc(vehicle)}" data-id="${esc(d.maintenanceDelete)}">
+        ${errorLine}<button class="action">Delete</button>
+        <button type="button" class="action secondary" data-action="close-sheet">Cancel</button>
+      </form></div>`,true);
+  }
   else if(d.memberGarage) showMemberGarage(d.memberGarage);
   else if(d.edit)vehicleForm(vehicles.find(v=>v.id===d.edit));
   else if(d.vehiclePhoto)imageView('Vehicle photo',clubImage(d.vehiclePhoto),true);
@@ -1329,6 +1412,20 @@ window.addEventListener('pageshow',event=>{
 });
 document.addEventListener('change',event=>{
   const input=event.target;
+  if(input.matches('[data-maintenance-vehicle]')) {
+    maintenanceVehicle=input.value;
+    render();
+    document.querySelector('[data-maintenance-vehicle]')?.focus({preventScroll:true});
+    return;
+  }
+  if(input.matches('[data-form="maintenance-save"] select[name="service"]')) {
+    const description=input.form.elements.description;
+    description.required=input.value==='Other';
+    description.closest('label').hidden=!description.required;
+    if(!description.required)description.value='';
+    return;
+  }
+
   if(input.matches('input[data-primary-vehicle]')){
     void savePrimaryVehicle(input);
     return;
