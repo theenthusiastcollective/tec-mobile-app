@@ -1,6 +1,8 @@
 package com.teccarclub.preview;
 
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -9,12 +11,14 @@ import android.graphics.Paint;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.net.Uri;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 import androidx.webkit.JavaScriptReplyProxy;
 import com.google.android.gms.maps.CameraUpdateFactory;
 import com.google.android.gms.maps.GoogleMap;
@@ -158,6 +162,9 @@ final class TecGoogleMap {
             map.getUiSettings().setTiltGesturesEnabled(false);
             map.setMinZoomPreference(5);
             map.setMaxZoomPreference(18);
+            map.setOnInfoWindowClickListener(marker -> {
+                if ("e85-station".equals(marker.getTag())) openStationInMaps(marker.getPosition());
+            });
             map.setOnCameraMoveStartedListener(reason -> {
                 if (reason == GoogleMap.OnCameraMoveStartedListener.REASON_GESTURE) follow = false;
             });
@@ -221,6 +228,22 @@ final class TecGoogleMap {
         }));
     }
 
+    private void openStationInMaps(LatLng point) {
+        String coordinates = point.latitude + "," + point.longitude;
+        Intent maps = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(coordinates)));
+        try {
+            context.startActivity(maps);
+        } catch (ActivityNotFoundException missingMaps) {
+            Intent web = new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(coordinates)));
+            try {
+                context.startActivity(web);
+            } catch (ActivityNotFoundException missingBrowser) {
+                Toast.makeText(context, "No map app is available.", Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
     private static LatLng position(JSONObject point) {
         return new LatLng(point.optDouble("lat", 0), point.optDouble("lng", 0));
     }
@@ -236,6 +259,9 @@ final class TecGoogleMap {
             String icon = pin.isNull("icon") ? "" : pin.optString("icon");
             String address = "e85-station".equals(icon) && !pin.isNull("address")
                     ? pin.optString("address", null) : null;
+            if ("e85-station".equals(icon)) {
+                address = address == null ? "Tap to open in Maps" : address + "\nTap to open in Maps";
+            }
             boolean own = pin.optBoolean("own");
             float zIndex = id.equals(selectedId) ? 2 : own ? 1 : 0;
             LatLng point = position(pin);
