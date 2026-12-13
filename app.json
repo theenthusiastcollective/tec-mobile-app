@@ -41,12 +41,20 @@
       "bundleIdentifier": "com.teccarclub.com",
       "buildNumber": "8",
       "supportsTablet": true,
-      "entitlements": { "aps-environment": "production" }
+      "entitlements": {
+        "aps-environment": "production"
+      }
     },
     "extra": {
       "eas": {
         "projectId": "f17a4d59-d112-41e7-aabb-b2ff51cdc218"
       }
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/f17a4d59-d112-41e7-aabb-b2ff51cdc218"
     }
   }
 }

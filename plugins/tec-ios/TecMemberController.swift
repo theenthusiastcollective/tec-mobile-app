@@ -714,6 +714,25 @@ private final class TecMapAnnotation: MKPointAnnotation {
     var icon: String?
 }
 
+private final class TecRadarOverlay: MKTileOverlay {
+    private let frame: Int
+    init(frame: Int) {
+        self.frame = frame
+        super.init(urlTemplate: nil)
+        canReplaceMapContent = false
+    }
+
+    override func url(forTilePath path: MKTileOverlayPath) -> URL {
+        let half = 20037508.342789244
+        let step = 2 * half / pow(2, Double(path.z))
+        let bounds = [-half + Double(path.x) * step, half - Double(path.y + 1) * step,
+                      -half + Double(path.x + 1) * step, half - Double(path.y) * step]
+        let box = bounds.map { String($0) }.joined(separator: ",")
+        // All interpolated values are numeric and the host is fixed.
+        return URL(string: "https://mapservices.weather.noaa.gov/eventdriven/rest/services/radar/radar_base_reflectivity/MapServer/export?bbox=\(box)&bboxSR=3857&imageSR=3857&size=256,256&format=png32&transparent=true&f=image&frame=\(frame)")!
+    }
+}
+
 @MainActor
 private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate, @preconcurrency UIGestureRecognizerDelegate {
     private let map = MKMapView()
@@ -727,6 +746,23 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate, @p
     private var cameraVersion: Int?
     private var followsOwnLocation = true
     private var needsBackup = false
+    private var radar: TecRadarOverlay?
+    private var radarFrame = 0
+
+    func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer {
+        guard let tiles = overlay as? TecRadarOverlay else { return MKOverlayRenderer(overlay: overlay) }
+        let renderer = MKTileOverlayRenderer(tileOverlay: tiles)
+        renderer.alpha = 0.5
+        return renderer
+    }
+
+    private func setRadarFrame(_ frame: Int) {
+        guard frame != radarFrame else { return }
+        radarFrame = frame
+        if let radar { map.removeOverlay(radar) }
+        radar = frame > 0 ? TecRadarOverlay(frame: frame) : nil
+        if let radar { map.addOverlay(radar, level: .aboveRoads) }
+    }
 
     init(onEvent: @escaping (String) -> Void) {
         self.onEvent = onEvent
@@ -833,6 +869,7 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate, @p
         let appearance: UIUserInterfaceStyle = input["daylight"] as? Bool == true ? .light : .dark
         if map.mapType != mapType { map.mapType = mapType }
         if map.overrideUserInterfaceStyle != appearance { map.overrideUserInterfaceStyle = appearance }
+        setRadarFrame(input["radarFrame"] as? Int ?? 0)
         let ownLocation = updatePins(input["pins"] as? [[String: Any]] ?? [])
         if let requested = input["cameraVersion"] as? Int, requested != cameraVersion,
            let center = coordinate(input["center"] as? [String: Any] ?? [:]) {
@@ -975,6 +1012,8 @@ private final class TecAppleMapControls {
     private lazy var backup = button("Use backup map", command: "backup")
     private lazy var satellite = button("Satellite", command: "satellite")
     private lazy var theme = button("☀", command: "theme")
+    private lazy var e85 = button("E85", command: "e85")
+    private lazy var radar = button("Radar", command: "radar")
 
     init(host: UIView, action: @escaping (String) -> Void) {
         self.action = action
@@ -998,7 +1037,7 @@ private final class TecAppleMapControls {
         let recenter = button("◎", command: "recenter")
         recenter.accessibilityLabel = "Recenter and follow your location"
         for item in [returnButton, button("+", command: "zoom-in"), button("−", command: "zoom-out"),
-                     recenter, satellite, theme] { tools.addArrangedSubview(item) }
+                     recenter, satellite, theme, e85, radar] { tools.addArrangedSubview(item) }
         tools.arrangedSubviews[1].accessibilityLabel = "Zoom in"
         tools.arrangedSubviews[2].accessibilityLabel = "Zoom out"
         for item in [backup, button("Who’s Live", command: "member-list"), sharing] { actions.addArrangedSubview(item) }
@@ -1035,6 +1074,13 @@ private final class TecAppleMapControls {
         theme.setTitle(daylight ? "☾" : "☀", for: .normal)
         theme.accessibilityLabel = daylight ? "Switch to Night" : "Switch to Daylight"
         theme.isHidden = useSatellite
+        e85.tintColor = .black
+        e85.backgroundColor = controls["e85"] as? Bool == true ? .systemOrange : .systemYellow
+        e85.accessibilityValue = controls["e85"] as? Bool == true ? "On" : "Off"
+        radar.backgroundColor = controls["radar"] as? Bool == true
+            ? UIColor(red: 0.1, green: 0.33, blue: 0.23, alpha: 1)
+            : UIColor(white: 0.1, alpha: 0.92)
+        radar.accessibilityValue = controls["radar"] as? Bool == true ? "On" : "Off"
     }
 
     private func button(_ title: String, command: String, red: Bool = false) -> UIButton {
