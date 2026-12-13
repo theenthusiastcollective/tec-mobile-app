@@ -914,6 +914,8 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate, @p
             }
             annotation.coordinate = point
             annotation.title = label
+            let address = icon == "e85-station" ? pin["address"] as? String : nil
+            if annotation.subtitle != address { annotation.subtitle = address }
             annotation.icon = icon
             if annotations[id] == nil {
                 annotations[id] = annotation
