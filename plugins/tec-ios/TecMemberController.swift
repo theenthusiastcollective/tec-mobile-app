@@ -942,6 +942,7 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate, @p
             view.annotation = marker
             view.titleVisibility = .visible
             view.canShowCallout = true
+            view.rightCalloutAccessoryView = marker.icon == "e85-station" ? stationMapsButton() : nil
             return view
         }
         let identifier = "vehicle-icon"
@@ -969,7 +970,24 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate, @p
         }
         view.centerOffset = CGPoint(x: 0, y: -size.height / 2)
         view.canShowCallout = true
+        view.rightCalloutAccessoryView = marker.icon == "e85-station" ? stationMapsButton() : nil
         return view
+    }
+
+    private func stationMapsButton() -> UIButton {
+        let button = UIButton(type: .system)
+        button.setTitle("Maps", for: .normal)
+        button.accessibilityLabel = "Open in Maps"
+        button.frame = CGRect(x: 0, y: 0, width: 48, height: 44)
+        return button
+    }
+
+    func mapView(_ mapView: MKMapView, annotationView view: MKAnnotationView,
+                 calloutAccessoryControlTapped control: UIControl) {
+        guard let marker = view.annotation as? TecMapAnnotation, marker.icon == "e85-station" else { return }
+        let item = MKMapItem(placemark: MKPlacemark(coordinate: marker.coordinate))
+        item.name = marker.title
+        item.openInMaps()
     }
 
     private func markerImage(_ icon: String) -> UIImage? {

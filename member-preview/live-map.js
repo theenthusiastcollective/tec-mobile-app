@@ -525,6 +525,13 @@ function drawLiveMap() {
   detail.textContent=chosen?.icon==='e85-station'
     ? [name, chosen.address || 'E85 station'].join(' · ')
     : chosen ? name+' · Live now' : '';
+  if(chosen?.icon==='e85-station'){
+    const maps=document.createElement('a');
+    const mapUrl=appleMapBridge ? 'https://maps.apple.com/?ll=' : 'https://www.google.com/maps/search/?api=1&query=';
+    maps.href=mapUrl+encodeURIComponent(`${chosen.lat},${chosen.lng}`);
+    maps.textContent='Open in Maps';
+    detail.append(' · ',maps);
+  }
 }
 
 function changeMapZoom(delta) {
