@@ -149,7 +149,9 @@ const mapIconGroups = [
     ['road-bike','Road racing bicycle'], ['unicycle','Unicycle'], ['golf-cart','Golf cart'],
     ['stagecoach','Stagecoach'], ['top-fuel-dragster','Top Fuel dragster'], ['m1-abrams','M1 Abrams'],
     ['at-at','AT-AT walker'], ['cessna-172','Cessna 172'], ['flying-saucer','Flying saucer'],
-    ['tie-fighter','TIE fighter'], ['x-wing','X-wing']
+    ['tie-fighter','TIE fighter'], ['x-wing','X-wing'],
+    ['explorer-st','Ford Explorer ST'], ['trackhawk','Jeep Grand Cherokee Trackhawk'],
+    ['dumpster','Green dumpster'], ['shopping-cart','Shopping cart']
   ]],
   ['Animals', [
     ['tortoise','Giant Tortoise'], ['camel','Camel'], ['ostrich','Ostrich'],
@@ -159,8 +161,11 @@ const mapIconGroups = [
     ['flag-us','United States flag'], ['flag-kr','South Korea flag'], ['flag-jp','Japan flag'],
     ['flag-de','Germany flag'], ['flag-se','Sweden flag'], ['flag-au','Australia flag']
   ]],
-  ['Objects', [
-    ['dumpster','Green dumpster'], ['shopping-cart','Shopping cart']
+  ['Emblems', [
+    ['demon-emblem','Dodge Demon emblem'], ['hellcat-emblem','Dodge Hellcat emblem'],
+    ['gt500-cobra-emblem','GT500 Cobra emblem'], ['mustang-horse-emblem','Mustang running horse emblem'],
+    ['corvette-crossflags-emblem','Corvette crossed flags emblem'],
+    ['chevrolet-bowtie-emblem','Chevrolet bowtie emblem'], ['lamborghini-bull-emblem','Lamborghini bull emblem']
   ]]
 ];
 const mapIcons = new Map(mapIconGroups.flatMap(([,icons])=>icons));
