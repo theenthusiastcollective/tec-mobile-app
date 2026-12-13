@@ -19,6 +19,8 @@ final class TecMapControls extends FrameLayout {
     private final Button backup;
     private final Button satellite;
     private final Button theme;
+    private final Button e85;
+    private final Button radar;
     private final TextView status;
     private final TextView countdown;
     private final LinearLayout header;
@@ -55,6 +57,11 @@ final class TecMapControls extends FrameLayout {
         tools.addView(satellite);
         theme = control("☀", "Switch to Daylight", "theme");
         tools.addView(theme);
+        e85 = control("E85", "E85 stations", "e85");
+        e85.setTextColor(Color.BLACK);
+        tools.addView(e85);
+        radar = control("Radar", "Weather radar", "radar");
+        tools.addView(radar);
 
         actions = column(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 12, 12);
         actions.getLayoutParams().width = LayoutParams.MATCH_PARENT;
@@ -86,6 +93,10 @@ final class TecMapControls extends FrameLayout {
         setText(theme, daylight ? "☾" : "☀");
         theme.setContentDescription(daylight ? "Switch to Night" : "Switch to Daylight");
         theme.setVisibility(useSatellite ? GONE : VISIBLE);
+        e85.setBackground(panel(controls.optBoolean("e85") ? 0xffffa000 : 0xffffcf00, Color.BLACK));
+        e85.setContentDescription(controls.optBoolean("e85") ? "Hide E85 stations" : "Show E85 stations");
+        radar.setBackground(panel(controls.optBoolean("radar") ? 0xff19533b : 0xeb181c24, 0xff536171));
+        radar.setContentDescription(controls.optBoolean("radar") ? "Hide weather radar" : "Show weather radar");
     }
 
     int headerBottom() {

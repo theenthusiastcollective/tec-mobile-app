@@ -16,7 +16,8 @@
       },
       "env": {
         "TEC_MEMBER_PREVIEW": "1"
-      }
+      },
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
@@ -25,7 +26,8 @@
       },
       "env": {
         "TEC_MEMBER_PREVIEW": "1"
-      }
+      },
+      "channel": "production"
     },
     "live-map": {
       "extends": "preview",
@@ -38,7 +40,8 @@
       "extends": "production",
       "env": {
         "TEC_LIVE_MAP_ANDROID": "1"
-      }
+      },
+      "channel": "tec-android-closed"
     }
   },
   "submit": {

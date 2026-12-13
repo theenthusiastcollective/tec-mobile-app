@@ -21,6 +21,43 @@ const googleMapBridge = window.TecGoogleMap;
 let googleMapAvailable = Boolean(googleMapBridge);
 let googleTilesPending = false;
 let googleSatellite = false;
+let showE85 = false;
+let e85Stations = [];
+let e85Loading = false;
+let e85LoadedAt = 0;
+let showRadar = false;
+let radarTimer;
+const radarInterval = 5 * 60 * 1000;
+
+function radarFrame() {
+  return showRadar ? Math.floor(Date.now() / radarInterval) : 0;
+}
+
+function radarTile(x,y,z,frame) {
+  const half = 20037508.342789244;
+  const step = half * 2 / 2**z;
+  const bbox = [-half+x*step,half-(y+1)*step,-half+(x+1)*step,half-y*step].join(',');
+  return 'https://mapservices.weather.noaa.gov/eventdriven/rest/services/radar/radar_base_reflectivity/MapServer/export'
+    + '?bbox='+bbox+'&bboxSR=3857&imageSR=3857&size=256,256&format=png32&transparent=true&f=image&frame='+frame;
+}
+
+async function loadE85() {
+  if (e85Loading || Date.now()-e85LoadedAt < 3600000) return;
+  e85Loading = true;
+  try {
+    const {stations} = await request('/api/e85-stations');
+    e85Stations = Array.isArray(stations) ? stations.filter(
+      station=>/^e85-[0-9]+$/.test(station.id)&&Number.isFinite(station.lat)&&Number.isFinite(station.lng)
+    ) : [];
+    e85LoadedAt = Date.now();
+  } catch (error) {
+    if(showE85)liveMessage = error.message || 'E85 stations are temporarily unavailable.';
+  } finally {
+    e85Loading = false;
+    syncLiveMap();
+  }
+}
+
 let googleDaylight = false;
 try { googleDaylight=localStorage.getItem('tec-map-daylight')==='true'; } catch {}
 let googleCameraVersion = 0;
@@ -139,12 +176,12 @@ const mapIconGroups = [
     ['bmw-m3','2026 BMW M3'], ['porsche-911','2023 Porsche 911 Turbo S'], ['vw-gti','2016 VW GTI'],
     ['infiniti-g37','2010 Infiniti G37 Coupe'], ['f150','F-150 Regular Cab'],
     ['lifted-ram','Lifted Ram Crew Cab'], ['wrangler','2015 Jeep Wrangler'],
+    ['explorer-st','Ford Explorer ST'], ['trackhawk','Jeep Grand Cherokee Trackhawk'],
     ['ninja-zx10r','Kawasaki Ninja ZX-10R'], ['harley-road-king','Harley-Davidson Road King'],
     ['road-bike','Road racing bicycle'], ['unicycle','Unicycle'], ['golf-cart','Golf cart'],
     ['stagecoach','Stagecoach'], ['top-fuel-dragster','Top Fuel dragster'], ['m1-abrams','M1 Abrams'],
     ['at-at','AT-AT walker'], ['cessna-172','Cessna 172'], ['flying-saucer','Flying saucer'],
     ['tie-fighter','TIE fighter'], ['x-wing','X-wing'],
-    ['explorer-st','Ford Explorer ST'], ['trackhawk','Jeep Grand Cherokee Trackhawk'],
     ['dumpster','Green dumpster'], ['shopping-cart','Shopping cart']
   ]],
   ['Animals', [
@@ -262,7 +299,7 @@ function liveMapPage() {
     </div>
     <div class="live-map" aria-label="Live street map">
       <div class="live-map-native-surface"></div>
-      <div class="live-map-tiles"></div><div class="live-map-pins"></div>
+      <div class="live-map-tiles"></div><div class="live-map-tiles live-radar-tiles" aria-hidden="true"></div><div class="live-map-pins"></div>
       <div class="live-map-tools" aria-label="Map controls">
         <button type="button" class="live-map-member-list" data-live-map="member-list">Who’s Live</button>
         <button type="button" class="live-map-size" data-live-map="toggle-size" aria-label="Expand map">
@@ -274,6 +311,8 @@ function liveMapPage() {
         <button type="button" data-live-map="recenter">Recenter</button>
         <button type="button" class="live-map-satellite" data-live-map="satellite" aria-pressed="false">Satellite</button>
         <button type="button" class="live-map-theme" data-live-map="theme" aria-label="Switch to Daylight">☀</button>
+        <button type="button" class="live-map-e85" data-live-map="e85" aria-pressed="false">E85</button>
+        <button type="button" data-live-map="radar" aria-pressed="false">Radar</button>
       </div>
       <a class="live-map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
     </div>
@@ -346,7 +385,10 @@ function updateGoogleMap() {
       const pins=livePins().map(pin=>({id:pin.id,lat:pin.lat,lng:pin.lng,own:pin.id===member.id,
           icon:mapIcons.has(pin.icon)?pin.icon:null,
           label:pin.id===member.id?'You':Array.from(String(pin.name||'TEC member')).slice(0,32).join('')}));
-      update={action:'update',area,clip:bounds,viewportWidth:innerWidth,pins,
+      if(showE85) for(const station of e85Stations) {
+        pins.push({...station,icon:'e85-station',label:station.name,own:false});
+      }
+      update={action:'update',area,clip:bounds,viewportWidth:innerWidth,pins,radarFrame:radarFrame(),
         satellite:googleSatellite,daylight:googleDaylight,center:mapPoint,zoom:mapZoom,
         cameraVersion:googleCameraVersion,keepZoom:googleKeepZoom,followOwn:followBackupMap,
         selectedId:chosenPin};
@@ -356,7 +398,7 @@ function updateGoogleMap() {
         const status=$('.live-map-expanded-status');
         update.controls={action:share.textContent,enabled:!share.disabled,
           status:status.querySelector('span').textContent,seconds:status.querySelector('strong').textContent,
-          backup:googleTilesPending,skip:!skip.hidden,skipEnabled:!skip.disabled};
+          e85:showE85,radar:showRadar,backup:googleTilesPending,skip:!skip.hidden,skipEnabled:!skip.disabled};
       }
     }
   }
@@ -375,6 +417,8 @@ function drawLiveMap() {
   const viewport=$('.live-map');
   scheduleGoogleMap();
   if(!viewport)return;
+  viewport.querySelector('[data-live-map="e85"]').setAttribute('aria-pressed',String(showE85));
+  viewport.querySelector('[data-live-map="radar"]').setAttribute('aria-pressed',String(showRadar));
   viewport.classList.toggle('google-live-map',googleMapAvailable);
   $('[data-live-map="backup"]').hidden=!googleMapAvailable||!googleTilesPending;
   if(googleMapAvailable){
@@ -388,6 +432,9 @@ function drawLiveMap() {
   mountLiveMap(viewport);
   const tileLayer=viewport.querySelector('.live-map-tiles');
   const pinLayer=viewport.querySelector('.live-map-pins');
+  const radarLayer=viewport.querySelector('.live-radar-tiles');
+  const frame=radarFrame();
+  const radarKeep=new Set();
   const rect=viewport.getBoundingClientRect();
   const own=followBackupMap&&liveState.mode==='live'&&liveState.members?.find(pin=>pin.id===member?.id);
   if(own&&rect.width>0&&rect.height>0){
@@ -415,6 +462,20 @@ function drawLiveMap() {
         tile.src=`https://tile.openstreetmap.org/${mapZoom}/${wrapped}/${ty}.png`;
         tileLayer.append(tile);
       }
+      if(frame){
+        const radarKey=key+','+frame;
+        radarKeep.add(radarKey);
+        let radar=radarLayer.querySelector(`[data-tile="${radarKey}"]`);
+        if(!radar){
+          radar=document.createElement('img');
+          radar.alt='';
+          radar.draggable=false;
+          radar.dataset.tile=radarKey;
+          radar.src=radarTile((tx%tiles+tiles)%tiles,ty,mapZoom,frame);
+          radarLayer.append(radar);
+        }
+        radar.style.transform=`translate(${tx*256-left}px,${ty*256-top}px)`;
+      }
       tile.style.transform=`translate(${tx*256-left}px,${ty*256-top}px)`;
     }
   }
@@ -436,11 +497,11 @@ function drawLiveMap() {
       pinLayer.append(marker);
     }
     const label=pin.id===member?.id?'You':String(pin.name||'TEC member');
-    const icon=mapIcons.has(pin.icon)?pin.icon:'';
+    const icon=pin.icon==='e85-station'||mapIcons.has(pin.icon)?pin.icon:'';
     if(marker.dataset.icon!==icon || marker.getAttribute('aria-label')!==label){
       marker.dataset.icon=icon;
       marker.setAttribute('aria-label',label);
-      marker.innerHTML=mapIconImage(icon)+`<span>${esc(label)}</span>`;
+      marker.innerHTML=(icon==='e85-station'?'<img src="assets/map-icons/e85-station.png" alt="">':mapIconImage(icon))+`<span>${esc(label)}</span>`;
     }
     marker.classList.toggle('live-pin-self',pin.id===member?.id);
     marker.classList.toggle('live-pin-selected',pin.id===chosenPin);
@@ -451,7 +512,7 @@ function drawLiveMap() {
   const detail=$('.live-member-detail');
   const chosen=pins.find(pin=>pin.id===chosenPin);
   detail.hidden=!chosen;
-  detail.textContent=chosen?(chosen.id===member?.id?'You':chosen.name)+' · Live now':'';
+  detail.textContent=chosen?(chosen.id===member?.id?'You':chosen.name)+(chosen.icon==='e85-station'?' · E85 station':' · Live now'):'';
 }
 
 function changeMapZoom(delta) {
@@ -518,6 +579,17 @@ async function handleLiveMapClick(button) {
     googleMapAvailable=false;
     drawLiveMap();
     return;
+  }
+  if(action==='e85'){
+    showE85=!showE85;
+    if(showE85)void loadE85();
+    drawLiveMap();return;
+  }
+  if(action==='radar'){
+    showRadar=!showRadar;
+    clearInterval(radarTimer);
+    if(showRadar)radarTimer=setInterval(drawLiveMap,30000);
+    drawLiveMap();return;
   }
   if(action==='satellite'){googleSatellite=!googleSatellite;drawLiveMap();return;}
   if(action==='theme'){

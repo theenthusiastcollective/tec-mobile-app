@@ -24,6 +24,11 @@ import com.google.android.gms.maps.model.LatLng;
 import com.google.android.gms.maps.model.MapStyleOptions;
 import com.google.android.gms.maps.model.Marker;
 import com.google.android.gms.maps.model.MarkerOptions;
+import com.google.android.gms.maps.model.TileOverlay;
+import com.google.android.gms.maps.model.TileOverlayOptions;
+import com.google.android.gms.maps.model.UrlTileProvider;
+import java.net.MalformedURLException;
+import java.net.URL;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
@@ -47,6 +52,8 @@ final class TecGoogleMap {
             + "{\"featureType\":\"road\",\"elementType\":\"geometry.fill\",\"stylers\":[{\"color\":\"#454f59\"}]},"
             + "{\"featureType\":\"road.highway\",\"elementType\":\"geometry.fill\",\"stylers\":[{\"color\":\"#8b714e\"}]}]";
 
+    private TileOverlay radar;
+    private int radarFrame;
     private final Context context;
     private final FrameLayout host;
     private final WebView web;
@@ -187,8 +194,31 @@ final class TecGoogleMap {
             cameraVersion = requestedCamera;
             follow = lastUpdate.optBoolean("followOwn", true);
         }
+        setRadarFrame(lastUpdate.optInt("radarFrame"));
         LatLng own = updateMarkers(lastUpdate.optJSONArray("pins"), lastUpdate.optString("selectedId", ""));
         if (follow && own != null) keepInView(own, mapControls != null);
+    }
+
+    private void setRadarFrame(int frame) {
+        if (frame == radarFrame) return;
+        radarFrame = frame;
+        if (radar != null) radar.remove();
+        radar = null;
+        if (frame <= 0) return;
+        radar = map.addTileOverlay(new TileOverlayOptions().transparency(0.5f).tileProvider(new UrlTileProvider(256, 256) {
+            @Override public URL getTileUrl(int x, int y, int zoom) {
+                double half = 20037508.342789244;
+                double step = 2 * half / Math.pow(2, zoom);
+                String bbox = (-half + x * step) + "," + (half - (y + 1) * step) + ","
+                        + (-half + (x + 1) * step) + "," + (half - y * step);
+                try {
+                    return new URL("https://mapservices.weather.noaa.gov/eventdriven/rest/services/radar/radar_base_reflectivity/MapServer/export"
+                            + "?bbox=" + bbox + "&bboxSR=3857&imageSR=3857&size=256,256&format=png32&transparent=true&f=image&frame=" + frame);
+                } catch (MalformedURLException exception) {
+                    return null;
+                }
+            }
+        }));
     }
 
     private static LatLng position(JSONObject point) {
