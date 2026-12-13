@@ -234,6 +234,8 @@ final class TecGoogleMap {
             String id = pin.optString("id");
             String name = pin.optString("label");
             String icon = pin.isNull("icon") ? "" : pin.optString("icon");
+            String address = "e85-station".equals(icon) && !pin.isNull("address")
+                    ? pin.optString("address", null) : null;
             boolean own = pin.optBoolean("own");
             float zIndex = id.equals(selectedId) ? 2 : own ? 1 : 0;
             LatLng point = position(pin);
@@ -241,7 +243,7 @@ final class TecGoogleMap {
             seen.add(id);
             Marker marker = markers.get(id);
             if (marker == null) {
-                marker = map.addMarker(new MarkerOptions().position(point).title(name).anchor(.5f, 1f)
+                marker = map.addMarker(new MarkerOptions().position(point).title(name).snippet(address).anchor(.5f, 1f)
                         .zIndex(zIndex).icon(BitmapDescriptorFactory.fromBitmap(memberMarker(name, own, icon))));
                 if (marker != null) {
                     marker.setTag(icon);
@@ -250,6 +252,10 @@ final class TecGoogleMap {
             } else {
                 if (!point.equals(marker.getPosition())) marker.setPosition(point);
                 if (marker.getZIndex() != zIndex) marker.setZIndex(zIndex);
+                if (!java.util.Objects.equals(address, marker.getSnippet())) {
+                    marker.setSnippet(address);
+                    if (marker.isInfoWindowShown()) marker.showInfoWindow();
+                }
                 if (!name.equals(marker.getTitle()) || !icon.equals(marker.getTag())) {
                     marker.setTitle(name);
                     marker.setIcon(BitmapDescriptorFactory.fromBitmap(memberMarker(name, own, icon)));

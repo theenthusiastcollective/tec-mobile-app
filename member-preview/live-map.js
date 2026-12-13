@@ -480,7 +480,8 @@ function drawLiveMap() {
     }
   }
   for(const tile of [...tileLayer.children])if(!keep.has(tile.dataset.tile))tile.remove();
-  const pins=livePins();
+  const pins=[...livePins()];
+  if(showE85) for(const station of e85Stations) pins.push({...station,icon:'e85-station'});
   const visible=new Set();
   for(const pin of pins){
     const [px,py]=mapProjection.forward(pin.lat,pin.lng,mapZoom);
@@ -512,7 +513,10 @@ function drawLiveMap() {
   const detail=$('.live-member-detail');
   const chosen=pins.find(pin=>pin.id===chosenPin);
   detail.hidden=!chosen;
-  detail.textContent=chosen?(chosen.id===member?.id?'You':chosen.name)+(chosen.icon==='e85-station'?' · E85 station':' · Live now'):'';
+  const name=chosen?.id===member?.id?'You':chosen?.name;
+  detail.textContent=chosen?.icon==='e85-station'
+    ? [name, chosen.address || 'E85 station'].join(' · ')
+    : chosen ? name+' · Live now' : '';
 }
 
 function changeMapZoom(delta) {
