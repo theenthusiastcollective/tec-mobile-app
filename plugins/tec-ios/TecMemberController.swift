@@ -217,7 +217,7 @@ private final class MemberAssets: NSObject, WKURLSchemeHandler {
                 return
             }
         }
-        guard path.range(of: #"^/(assets/[a-zA-Z0-9_./%-]+|api/media/[a-zA-Z0-9_-]+)$"#,
+        guard path.range(of: #"^/(assets/[a-zA-Z0-9_./%-]+|api/media/[a-zA-Z0-9_-]+|api/app-assets/(landing|custom)-[0-9a-f]{16})$"#,
                          options: .regularExpression) != nil else {
             task.didFailWithError(URLError(.fileDoesNotExist))
             return
@@ -712,6 +712,7 @@ private final class TecLocationSharing: NSObject, @preconcurrency CLLocationMana
 
 private final class TecMapAnnotation: MKPointAnnotation {
     var icon: String?
+    var opensMaps = false
 }
 
 private final class TecRadarOverlay: MKTileOverlay {
@@ -743,6 +744,7 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate, @p
     }
     private var annotations: [String: TecMapAnnotation] = [:]
     private var markerImages: [String: UIImage] = [:]
+    private var pendingIconImages = Set<String>()
     private var cameraVersion: Int?
     private var followsOwnLocation = true
     private var needsBackup = false
@@ -907,15 +909,17 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate, @p
             visible.insert(id)
             let icon = pin["icon"] as? String
             let label = pin["label"] as? String
+            let opensMaps = pin["opensMaps"] as? Bool == true || icon == "e85-station"
             let annotation = annotations[id] ?? TecMapAnnotation()
-            if annotations[id] != nil, annotation.icon != icon || (icon != nil && annotation.title != label) {
+            if annotations[id] != nil, annotation.icon != icon || annotation.opensMaps != opensMaps || (icon != nil && annotation.title != label) {
                 map.removeAnnotation(annotation)
                 annotations.removeValue(forKey: id)
             }
             annotation.coordinate = point
             annotation.title = label
-            let address = icon == "e85-station" ? pin["address"] as? String : nil
-            if annotation.subtitle != address { annotation.subtitle = address }
+            let detail = opensMaps ? pin[icon == "e85-station" ? "address" : "note"] as? String : nil
+            if annotation.subtitle != detail { annotation.subtitle = detail }
+            annotation.opensMaps = opensMaps
             annotation.icon = icon
             if annotations[id] == nil {
                 annotations[id] = annotation
@@ -942,7 +946,7 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate, @p
             view.annotation = marker
             view.titleVisibility = .visible
             view.canShowCallout = true
-            view.rightCalloutAccessoryView = marker.icon == "e85-station" ? stationMapsButton() : nil
+            view.rightCalloutAccessoryView = marker.opensMaps ? stationMapsButton() : nil
             return view
         }
         let identifier = "vehicle-icon"
@@ -970,7 +974,7 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate, @p
         }
         view.centerOffset = CGPoint(x: 0, y: -size.height / 2)
         view.canShowCallout = true
-        view.rightCalloutAccessoryView = marker.icon == "e85-station" ? stationMapsButton() : nil
+        view.rightCalloutAccessoryView = marker.opensMaps ? stationMapsButton() : nil
         return view
     }
 
@@ -984,7 +988,7 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate, @p
 
     func mapView(_ mapView: MKMapView, annotationView view: MKAnnotationView,
                  calloutAccessoryControlTapped control: UIControl) {
-        guard let marker = view.annotation as? TecMapAnnotation, marker.icon == "e85-station" else { return }
+        guard let marker = view.annotation as? TecMapAnnotation, marker.opensMaps else { return }
         let item = MKMapItem(placemark: MKPlacemark(coordinate: marker.coordinate))
         item.name = marker.title
         item.openInMaps()
@@ -992,6 +996,10 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate, @p
 
     private func markerImage(_ icon: String) -> UIImage? {
         if let image = markerImages[icon] { return image }
+        if icon.range(of: #"^custom-[0-9a-f]{16}$"#, options: .regularExpression) != nil {
+            loadCustomIcon(icon)
+            return nil
+        }
         guard icon.range(of: #"^[a-z0-9-]{1,24}$"#, options: .regularExpression) != nil,
               let url = Bundle.main.url(forResource: icon, withExtension: "png",
                                         subdirectory: "TecMemberAssets/assets/map-icons"),
@@ -1002,6 +1010,30 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate, @p
         }
         markerImages[icon] = image
         return image
+    }
+
+    private func loadCustomIcon(_ icon: String) {
+        guard pendingIconImages.insert(icon).inserted else { return }
+        Task { [weak self] in
+            let request = URLRequest(url: URL(string: clubOrigin + "/api/app-assets/" + icon)!, timeoutInterval: 8)
+            guard let (data, reply) = try? await URLSession.shared.data(for: request),
+                  (reply as? HTTPURLResponse)?.statusCode == 200, reply.mimeType == "image/png",
+                  let source = UIImage(data: data), source.size.width > 0, source.size.height > 0 else {
+                try? await Task.sleep(for: .seconds(30))
+                self?.pendingIconImages.remove(icon)
+                return
+            }
+            guard let self else { return }
+            self.pendingIconImages.remove(icon)
+            let ratio = min(56 / source.size.width, 42 / source.size.height)
+            let size = CGSize(width: max(1, source.size.width * ratio), height: max(1, source.size.height * ratio))
+            self.markerImages[icon] = UIGraphicsImageRenderer(size: size).image { _ in
+                source.draw(in: CGRect(origin: .zero, size: size))
+            }
+            let markers = self.annotations.values.filter { $0.icon == icon }
+            self.map.removeAnnotations(markers)
+            self.map.addAnnotations(markers)
+        }
     }
 
     private func coordinate(_ input: [String: Any]) -> CLLocationCoordinate2D? {

@@ -423,6 +423,7 @@ setInterval(()=>{
 },5000);
 
 function resetSession(message='') {
+  clearCruisePins();
   clearLiveMap(member?.id);
   homeFeatureSlots.clear();
   revision++; modalRequest++; member=null; vehicles=[]; events=[]; photos=[]; memberGarages=[]; rsvps={}; primaryVehicleSave=null;

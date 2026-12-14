@@ -206,9 +206,65 @@ const mapIconGroups = [
   ]]
 ];
 const mapIcons = new Map(mapIconGroups.flatMap(([,icons])=>icons));
+let pickerIconGroups = mapIconGroups;
+let mapPins = [];
+let mapPinOwner;
+let mapContentLoadedAt = 0;
+let mapContentRequest;
+const customMapIcon = /^custom-[0-9a-f]{16}$/;
+
+async function refreshMapIcons() {
+  const {icons} = (await appAppearance()) || {};
+  if (!Array.isArray(icons)) return;
+  const grouped = new Map(mapIconGroups.map(([name])=>[name,[]]));
+  for (const entry of icons) {
+    if (!entry || typeof entry.name!=='string' || !grouped.has(entry.category) ||
+        (!mapIcons.has(entry.id) && !customMapIcon.test(entry.id))) continue;
+    mapIcons.set(entry.id,entry.name);
+    if(entry.visible)grouped.get(entry.category).push([entry.id,entry.name]);
+  }
+  pickerIconGroups=[...grouped].filter(([,entries])=>entries.length);
+}
+
+function clearCruisePins() {
+  mapPinOwner=null;
+  mapPins=[];
+  mapContentLoadedAt=0;
+  mapContentRequest=null;
+}
+
+function refreshCruisePins() {
+  const owner=member?.id;
+  if (!owner) return;
+  if(mapPinOwner!==owner){clearCruisePins();mapPinOwner=owner;}
+  if(mapContentRequest || Date.now()-mapContentLoadedAt<30000) return;
+  const pending = Promise.allSettled([refreshMapIcons(),request('/api/cruise-pins')]).then(([,result])=>{
+    if(mapContentRequest!==pending || member?.id!==owner) return;
+    if(result.status==='fulfilled' && Array.isArray(result.value.pins)) {
+      mapPins=result.value.pins.filter(pin=>/^place-[0-9a-f-]{36}$/.test(pin.id) && Number.isFinite(pin.lat) && Number.isFinite(pin.lng));
+    }
+    mapContentLoadedAt=Date.now();
+    mapContentRequest=null;
+    drawLiveMap();
+  });
+  mapContentRequest=pending;
+}
+
+const mapEasternDay = new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+
+function mappedLandmarks() {
+  if (member?.id!==mapPinOwner) return [];
+  const time=Date.now();
+  const fields=Object.fromEntries(mapEasternDay.formatToParts(time).map(({type,value})=>[type,value]));
+  const date=`${fields.year}-${fields.month}-${fields.day}`;
+  return mapPins.filter(pin=>!(pin.expiresAt<time || pin.expiresAfterEasternDay<date))
+    .map(pin=>({...pin,label:pin.name,own:false,opensMaps:true,icon:mapIcons.has(pin.icon)?pin.icon:null}));
+}
 
 function mapIconImage(icon) {
-  return mapIcons.has(icon) ? `<img src="assets/map-icons/${icon}.png" alt="" width="80" height="36" draggable="false">` : '';
+  if(!mapIcons.has(icon))return '';
+  const src=customMapIcon.test(icon)?'/api/app-assets/'+icon:'assets/map-icons/'+icon+'.png';
+  return `<img src="${src}" alt="" width="80" height="36" draggable="false">`;
 }
 
 async function showMapIconSettings() {
@@ -218,14 +274,14 @@ async function showMapIconSettings() {
     <button type="button" class="small-link map-icon-back" data-action="settings">Back to Settings</button>`;
   sheet(`<div class="form-sheet">${heading}<p role="status">Loading map icons…</p></div>`,true);
   try {
-    const {icon} = await request('/api/map-icon');
+    const [{icon}] = await Promise.all([request('/api/map-icon'),refreshMapIcons()]);
     if (token !== modalRequest || !dialog.open || member?.id !== owner) return;
     const selected = mapIcons.has(icon) ? icon : '';
     const choice = ([key,label])=>`<label class="map-icon-option">
       <input type="radio" name="icon" value="${key}" aria-label="${esc(label)}" ${key===selected?'checked':''}>
       ${mapIconImage(key) || '<span class="map-icon-default" aria-hidden="true"></span>'}
     </label>`;
-    const groups = mapIconGroups.map(([label,icons])=>`<div class="map-icon-group" role="group" aria-label="${esc(label)}">
+    const groups = pickerIconGroups.map(([label,icons])=>`<div class="map-icon-group" role="group" aria-label="${esc(label)}">
       <div class="map-icon-options">${icons.map(choice).join('')}</div>
     </div>`).join('');
     sheet(`<div class="form-sheet">${heading}<form data-form="map-icon">
@@ -296,6 +352,7 @@ function focusLiveMember(id) {
 }
 
 function liveMapPage() {
+  refreshCruisePins();
   return `<section class="page live-map-page${liveMapExpanded?' live-map-expanded':''}" aria-label="Live Map"><h1 class="page-title">Live Map</h1>
     <button class="action full" type="button" data-live-map="share">Go Live</button>
     <p class="live-map-intro">Go live to see nearby TEC members who are also sharing. Location history is never saved.</p>
@@ -392,8 +449,9 @@ function updateGoogleMap() {
         .map(pin=>({id:pin.id,lat:pin.lat,lng:pin.lng,own:pin.id===member.id,
           icon:mapIcons.has(pin.icon)?pin.icon:null,
           label:pin.id===member.id?'You':Array.from(String(pin.name||'TEC member')).slice(0,32).join('')}));
+      pins.push(...mappedLandmarks());
       if(showE85) for(const station of e85Stations) {
-        pins.push({...station,icon:'e85-station',label:station.name,own:false});
+        pins.push({...station,icon:'e85-station',label:station.name,own:false,opensMaps:true});
       }
       const viewportWidth=appleMapBridge ? $('#member-app').getBoundingClientRect().width : innerWidth;
       update={action:'update',area,clip:bounds,viewportWidth,pins,radarFrame:radarFrame(),
@@ -488,7 +546,7 @@ function drawLiveMap() {
   }
   for(const tile of [...tileLayer.children])if(!keep.has(tile.dataset.tile))tile.remove();
   for(const tile of [...radarLayer.children])if(!radarKeep.has(tile.dataset.tile))tile.remove();
-  const pins=[...livePins()];
+  const pins=[...livePins(),...mappedLandmarks()];
   if(showE85) for(const station of e85Stations) pins.push({...station,icon:'e85-station'});
   const visible=new Set();
   for(const pin of pins){
@@ -522,10 +580,12 @@ function drawLiveMap() {
   const chosen=pins.find(pin=>pin.id===chosenPin);
   detail.hidden=!chosen;
   const name=chosen?.id===member?.id?'You':chosen?.name;
-  detail.textContent=chosen?.icon==='e85-station'
+  detail.textContent=chosen?.opensMaps
+    ? [name, chosen.note || (chosen.event?'Cruise pin':'Landmark')].join(' · ')
+    : chosen?.icon==='e85-station'
     ? [name, chosen.address || 'E85 station'].join(' · ')
     : chosen ? name+' · Live now' : '';
-  if(chosen?.icon==='e85-station'){
+  if(chosen?.opensMaps || chosen?.icon==='e85-station'){
     const maps=document.createElement('a');
     const mapUrl=appleMapBridge ? 'https://maps.apple.com/?ll=' : 'https://www.google.com/maps/search/?api=1&query=';
     maps.href=mapUrl+encodeURIComponent(`${chosen.lat},${chosen.lng}`);
@@ -715,3 +775,5 @@ document.addEventListener('visibilitychange',()=>{
   else{scheduleGoogleMap();void readLiveState();}
 });
 setInterval(()=>{void readLiveState();},1000);
+
+setInterval(()=>{if(view==='liveMap' && !document.hidden)refreshCruisePins();},30000);
