@@ -195,10 +195,38 @@ async function refreshAnnouncements({open = false} = {}) {
 // The recipient must be the organizer's verified TEC member ID.
 const tecContactMemberId = 'm_09f3cdcda8904ac580328fe56806290d';
 
+const accentColors = [
+  ['red','TEC Red'], ['blue','Blue'], ['green','Green'],
+  ['yellow','Yellow'], ['orange','Orange']
+];
+const accentStorageKey = 'tec-accent-color';
+let accentColor = 'red';
+try {
+  const saved = memberStorage.getItem(accentStorageKey);
+  if (accentColors.some(([id]) => id === saved)) accentColor = saved;
+} catch {}
+document.documentElement.dataset.tecAccent = accentColor;
+
+function selectAccentColor(color) {
+  if (!accentColors.some(([id]) => id === color)) return;
+  accentColor = color;
+  document.documentElement.dataset.tecAccent = color;
+  try { memberStorage.setItem(accentStorageKey, color); } catch {}
+  for (const button of dialog.querySelectorAll('[data-accent-color]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.accentColor === color));
+  }
+}
+
 function showSettings() {
   const owner = member.id;
   modalRequest++;
   sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Settings</h2>
+    <fieldset class="accent-settings">
+      <legend>Accent Color</legend>
+      <div class="accent-options">${accentColors.map(([id,label])=>
+        `<button type="button" data-accent-color="${id}" aria-pressed="${id===accentColor}"><span aria-hidden="true"></span>${label}</button>`
+      ).join('')}</div>
+    </fieldset>
     <div class="settings-actions">
       <button type="button" data-action="map-icons">Map Icons</button>
       ${window.TecAndroidPush ? '<button type="button" data-action="push-enable" disabled>Push Notifications</button>' : ''}
@@ -1245,6 +1273,7 @@ document.addEventListener('click',async event=>{
     return;
   }
   const d=button.dataset;
+  if (d.accentColor && dialog.contains(button)) { selectAccentColor(d.accentColor); return; }
   if(d.action==='close-sheet'){modalRequest++;dialog.close();return;}
   if(d.action==='registration-code'){showRegistrationCode('');return;}
   if(d.action==='have-code' && recoveryEmail()){showRecoveryCode();return;}
