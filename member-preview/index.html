@@ -26,6 +26,16 @@
       <feGaussianBlur in="lit" stdDeviation="1.2" result="glow"/>
       <feBlend in="lit" in2="glow" mode="screen"/>
      </filter>
+     <!-- The artwork contains the labels. Use its bright pixels as a mask for the accent. -->
+     <filter id="dashboard-nav-accent" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="
+        0 0 0 0 0
+        0 0 0 0 0
+        0 0 0 0 0
+        2 0 0 0 -0.55" result="label"/>
+      <feFlood id="dashboard-nav-accent-color" result="accent"/>
+      <feComposite in="accent" in2="label" operator="in"/>
+     </filter>
      <filter id="dashboard-nav-shop-white" color-interpolation-filters="sRGB">
       <feColorMatrix type="matrix" values="
         1.8 0 0 0 -.49
