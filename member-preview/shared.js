@@ -118,30 +118,46 @@ function appAppearance() {
   return appAppearanceRequest;
 }
 
+let landingAppearancePending = false;
 async function applyLandingAppearance() {
   const screen = $('#tec-splash');
-  if (!screen || screen.hidden) return;
-  const landing = (await appAppearance())?.landing;
-  if (!landing || screen.hidden) return;
-  if (Array.isArray(landing.tagline) && landing.tagline.length===3) {
-    screen.querySelectorAll('.launch-slogan > *').forEach((node,i)=>{node.textContent=landing.tagline[i];});
+  const image = screen?.querySelector('.launch-art img');
+  if (!image || screen.hidden || landingAppearancePending) return;
+
+  landingAppearancePending = true;
+  let timer;
+  const deadline = new Promise(resolve=>{timer=setTimeout(()=>resolve(null),4000);});
+  try {
+    const landing = (await Promise.race([appAppearance(), deadline]))?.landing;
+    if (!landing && !image.hidden) return;
+
+    const defaultImage = 'assets/tec-splash-corvette.webp';
+    const customImage = /^\/api\/app-assets\/landing-[0-9a-f]{16}$/.test(landing?.image || '');
+    let source = defaultImage;
+    if (customImage) {
+      const candidate = new Image();
+      candidate.src = landing.image;
+      const ready = await Promise.race([candidate.decode().then(()=>true,()=>false), deadline]);
+      if (ready) source = landing.image;
+      else if (!image.hidden) return;
+    }
+
+    if (Array.isArray(landing?.tagline) && landing.tagline.length === 3) {
+      screen.querySelectorAll('.launch-slogan > *').forEach((node,i)=>{node.textContent=landing.tagline[i];});
+    }
+    if (landing && (!customImage || source !== defaultImage)) {
+      const x = Math.min(100,Math.max(0,Number(landing.x)||0));
+      const y = Math.min(100,Math.max(0,Number(landing.y)||0));
+      const scale = Math.min(2.5,Math.max(1,Number(landing.zoom)/100||1));
+      image.style.objectPosition = image.style.transformOrigin = `${x}% ${y}%`;
+      image.style.transform = `scale(${scale})`;
+    }
+    image.src = source;
+    image.hidden = false;
+  } finally {
+    clearTimeout(timer);
+    landingAppearancePending = false;
   }
-  const image = screen.querySelector('.launch-art img');
-  const x=Math.min(100,Math.max(0,Number(landing.x)||0));
-  const y=Math.min(100,Math.max(0,Number(landing.y)||0));
-  const scale=Math.min(2.5,Math.max(1,Number(landing.zoom)/100||1));
-  if (!/^\/api\/app-assets\/landing-[0-9a-f]{16}$/.test(landing.image||'')) {
-    image.style.objectPosition = image.style.transformOrigin = `${x}% ${y}%`;
-    image.style.transform = `scale(${scale})`;
-    image.src='assets/tec-splash-corvette.webp';
-    return;
-  }
-  const candidate = new Image();
-  candidate.src=landing.image;
-  try { await candidate.decode(); } catch { return; }
-  image.style.objectPosition = image.style.transformOrigin = `${x}% ${y}%`;
-  image.style.transform = `scale(${scale})`;
-  image.src=candidate.src;
 }
 void applyLandingAppearance();
 document.addEventListener('visibilitychange',()=>{
