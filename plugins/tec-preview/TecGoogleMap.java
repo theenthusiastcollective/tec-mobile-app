@@ -31,6 +31,7 @@ import com.google.android.gms.maps.model.MarkerOptions;
 import com.google.android.gms.maps.model.TileOverlay;
 import com.google.android.gms.maps.model.TileOverlayOptions;
 import com.google.android.gms.maps.model.UrlTileProvider;
+import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.io.IOException;
@@ -40,6 +41,8 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -63,6 +66,8 @@ final class TecGoogleMap {
     private final WebView web;
     private final Map<String, Marker> markers = new HashMap<>();
     private final Map<String, Bitmap> markerImages = new HashMap<>();
+    private final Set<String> pendingIconImages = new HashSet<>();
+    private final ExecutorService iconLoader = Executors.newFixedThreadPool(2);
     private final Rect mapBounds = new Rect();
     private final Rect visibleBounds = new Rect();
     private FrameLayout overlay;
@@ -163,7 +168,7 @@ final class TecGoogleMap {
             map.setMinZoomPreference(5);
             map.setMaxZoomPreference(18);
             map.setOnInfoWindowClickListener(marker -> {
-                if ("e85-station".equals(marker.getTag())) openStationInMaps(marker.getPosition());
+                if (marker.getSnippet() != null) openStationInMaps(marker.getPosition());
             });
             map.setOnCameraMoveStartedListener(reason -> {
                 if (reason == GoogleMap.OnCameraMoveStartedListener.REASON_GESTURE) follow = false;
@@ -257,10 +262,11 @@ final class TecGoogleMap {
             String id = pin.optString("id");
             String name = pin.optString("label");
             String icon = pin.isNull("icon") ? "" : pin.optString("icon");
-            String address = "e85-station".equals(icon) && !pin.isNull("address")
-                    ? pin.optString("address", null) : null;
-            if ("e85-station".equals(icon)) {
-                address = address == null ? "Tap to open in Maps" : address + "\nTap to open in Maps";
+            String address = null;
+            if (pin.optBoolean("opensMaps") || "e85-station".equals(icon)) {
+                String key = "e85-station".equals(icon) ? "address" : "note";
+                String detail = pin.isNull(key) ? "" : pin.optString(key);
+                address = detail.isEmpty() ? "Tap to open in Maps" : detail + "\nTap to open in Maps";
             }
             boolean own = pin.optBoolean("own");
             float zIndex = id.equals(selectedId) ? 2 : own ? 1 : 0;
@@ -344,6 +350,10 @@ final class TecGoogleMap {
     private Bitmap markerArtwork(String icon) {
         Bitmap cached = markerImages.get(icon);
         if (cached != null) return cached;
+        if (icon.matches("custom-[0-9a-f]{16}")) {
+            loadCustomIcon(icon);
+            return null;
+        }
         if (!icon.matches("[a-z0-9-]{1,24}")) return null;
         try (InputStream stream = context.getAssets().open("member-preview/assets/map-icons/" + icon + ".png")) {
             Bitmap artwork = BitmapFactory.decodeStream(stream);
@@ -356,6 +366,50 @@ final class TecGoogleMap {
         } catch (IOException ignored) {
             return null;
         }
+    }
+
+    private void loadCustomIcon(String icon) {
+        if (iconLoader.isShutdown() || !pendingIconImages.add(icon)) return;
+        iconLoader.execute(() -> {
+            Bitmap decoded = null;
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection) new URL("https://teccarclub.com/api/app-assets/" + icon).openConnection();
+                connection.setInstanceFollowRedirects(false);
+                connection.setConnectTimeout(5000);
+                connection.setReadTimeout(5000);
+                if (connection.getResponseCode() == 200 && "image/png".equals(connection.getContentType())) {
+                    try (InputStream stream = connection.getInputStream()) {
+                        Bitmap source = BitmapFactory.decodeStream(stream);
+                        if (source != null) {
+                            float ratio = Math.min((float) dp(56) / source.getWidth(), (float) dp(42) / source.getHeight());
+                            decoded = Bitmap.createScaledBitmap(source,
+                                    Math.max(1, Math.round(source.getWidth() * ratio)),
+                                    Math.max(1, Math.round(source.getHeight() * ratio)), true);
+                        }
+                    }
+                }
+            } catch (IOException ignored) {
+                // The default map label remains visible until artwork arrives.
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+            Bitmap image = decoded;
+            web.post(() -> {
+                if (image == null) {
+                    web.postDelayed(() -> pendingIconImages.remove(icon), 30000);
+                    return;
+                }
+                pendingIconImages.remove(icon);
+                if (iconLoader.isShutdown()) return;
+                markerImages.put(icon,image);
+                for (Marker marker : markers.values()) {
+                    if (icon.equals(marker.getTag())) {
+                        marker.setIcon(BitmapDescriptorFactory.fromBitmap(memberMarker(marker.getTitle(), false, icon)));
+                    }
+                }
+            });
+        });
     }
 
     private Bitmap memberLabel(String label, boolean own) {
@@ -408,6 +462,6 @@ final class TecGoogleMap {
         if (view != null) { overlay.removeCallbacks(loadTimeout); view.onPause(); }
     }
     void onStop() { started = false; if (view != null) view.onStop(); }
-    void onDestroy() { hide(); if (view != null) view.onDestroy(); }
+    void onDestroy() { hide(); iconLoader.shutdownNow(); if (view != null) view.onDestroy(); }
     void onLowMemory() { if (view != null) view.onLowMemory(); }
 }

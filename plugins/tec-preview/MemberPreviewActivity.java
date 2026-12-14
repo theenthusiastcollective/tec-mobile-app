@@ -258,7 +258,8 @@ public final class MemberPreviewActivity extends ComponentActivity {
                         && "https".equals(uri.getScheme()) && "tile.openstreetmap.org".equals(uri.getAuthority())
                         && path != null && path.matches("/[0-9]{1,2}/[0-9]+/[0-9]+\\.png")) return null;
                 if (local(uri) && "GET".equals(request.getMethod()) && path != null
-                        && (path.equals("/api/perks") || path.matches("/api/media/[A-Za-z0-9_-]+"))) {
+                        && (path.equals("/api/perks") || path.equals("/api/app-appearance")
+                            || path.matches("/api/(media/[A-Za-z0-9_-]+|app-assets/(landing|custom)-[0-9a-f]{16})"))) {
                     return publishedResource(path);
                 }
                 return resource(uri);
@@ -464,7 +465,7 @@ public final class MemberPreviewActivity extends ComponentActivity {
             connection.setUseCaches(false);
             connection.setConnectTimeout(8000);
             connection.setReadTimeout(12000);
-            boolean feed = path.equals("/api/perks");
+            boolean feed = path.equals("/api/perks") || path.equals("/api/app-appearance");
             connection.setRequestProperty("Accept", feed ? "application/json" : "image/*");
             String type = connection.getContentType();
             if (type != null) type = type.split(";", 2)[0].trim().toLowerCase(Locale.ROOT);

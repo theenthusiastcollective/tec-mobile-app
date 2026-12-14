@@ -414,6 +414,7 @@ setInterval(()=>{
 },5000);
 
 function resetSession(message='') {
+  clearCruisePins();
   clearLiveMap(member?.id);
   homeFeatureSlots.clear();
   revision++; modalRequest++; member=null; vehicles=[]; events=[]; photos=[]; memberGarages=[]; rsvps={}; primaryVehicleSave=null;
@@ -554,6 +555,7 @@ function returnToLaunchScreen() {
   if (!splashLaunch || shell.hidden) return false;
   shell.hidden=true;
   splash.hidden=false;
+  void applyLandingAppearance();
   return true;
 }
 async function refresh() {

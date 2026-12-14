@@ -105,3 +105,45 @@ function sheet(content, centered = false) {
   dialog.scrollTop = 0;
   if (centered) dialog.querySelector('.close')?.focus({preventScroll:true});
 }
+
+let appAppearanceRequest;
+function appAppearance() {
+  if (!appAppearanceRequest) {
+    const send = window.TecIOS?.request || fetch;
+    appAppearanceRequest = send('/api/app-appearance', {cache:'no-store'})
+      .then(response=>response.ok ? response.json() : null)
+      .catch(()=>null)
+      .finally(()=>{appAppearanceRequest=null;});
+  }
+  return appAppearanceRequest;
+}
+
+async function applyLandingAppearance() {
+  const screen = $('#tec-splash');
+  if (!screen || screen.hidden) return;
+  const landing = (await appAppearance())?.landing;
+  if (!landing || screen.hidden) return;
+  if (Array.isArray(landing.tagline) && landing.tagline.length===3) {
+    screen.querySelectorAll('.launch-slogan > *').forEach((node,i)=>{node.textContent=landing.tagline[i];});
+  }
+  const image = screen.querySelector('.launch-art img');
+  const x=Math.min(100,Math.max(0,Number(landing.x)||0));
+  const y=Math.min(100,Math.max(0,Number(landing.y)||0));
+  const scale=Math.min(2.5,Math.max(1,Number(landing.zoom)/100||1));
+  if (!/^\/api\/app-assets\/landing-[0-9a-f]{16}$/.test(landing.image||'')) {
+    image.style.objectPosition = image.style.transformOrigin = `${x}% ${y}%`;
+    image.style.transform = `scale(${scale})`;
+    image.src='assets/tec-splash-corvette.webp';
+    return;
+  }
+  const candidate = new Image();
+  candidate.src=landing.image;
+  try { await candidate.decode(); } catch { return; }
+  image.style.objectPosition = image.style.transformOrigin = `${x}% ${y}%`;
+  image.style.transform = `scale(${scale})`;
+  image.src=candidate.src;
+}
+void applyLandingAppearance();
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden)void applyLandingAppearance();
+});
