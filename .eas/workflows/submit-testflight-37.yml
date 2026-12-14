@@ -1,0 +1,9 @@
+name: Submit iOS build 37 to TestFlight
+on:
+  workflow_dispatch:
+jobs:
+  submit_ios:
+    type: submit
+    params:
+      build_id: fd7e049a-ad56-43f7-86ca-6f974e9cfe70
+      profile: ios-testflight
