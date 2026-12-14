@@ -1,6 +1,6 @@
 name: Submit iOS build 37 to TestFlight
 on:
-  workflow_dispatch:
+  workflow_dispatch: {}
 jobs:
   submit_ios:
     type: submit
