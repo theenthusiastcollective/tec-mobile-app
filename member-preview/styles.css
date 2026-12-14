@@ -723,14 +723,19 @@ img.member-list-thumbnail {
 :is(.google-live-map,.apple-live-map) .live-map-tools{flex-wrap:wrap}
 
 /* Accent choices affect decorative chrome, independently of map and status colors. */
-:root{--carbon-tint:#6d131344}
-:root[data-tec-accent="blue"]{--brand-red:#205ab2;--red-mid:#183e78;--red-deep:#0a1d3c;--red-highlight:#6ea9ff;--carbon-tint:#153a8059}
-:root[data-tec-accent="green"]{--brand-red:#247044;--red-mid:#1c4c32;--red-deep:#0c2719;--red-highlight:#77d29a;--carbon-tint:#15553759}
-:root[data-tec-accent="yellow"]{--brand-red:#89671a;--red-mid:#604a15;--red-deep:#32260b;--red-highlight:#e3c15e;--carbon-tint:#6b511a59}
-:root[data-tec-accent="orange"]{--brand-red:#a54a18;--red-mid:#71330f;--red-deep:#391807;--red-highlight:#ffad70;--carbon-tint:#7d381159}
+:root[data-tec-accent="blue"]{--brand-red:#205ab2;--red-mid:#183e78;--red-deep:#0a1d3c;--red-highlight:#6ea9ff;--carbon-color:#153a80}
+:root[data-tec-accent="green"]{--brand-red:#247044;--red-mid:#1c4c32;--red-deep:#0c2719;--red-highlight:#77d29a;--carbon-color:#155537}
+:root[data-tec-accent="yellow"]{--brand-red:#89671a;--red-mid:#604a15;--red-deep:#32260b;--red-highlight:#e3c15e;--carbon-color:#6b511a}
+:root[data-tec-accent="orange"]{--brand-red:#a54a18;--red-mid:#71330f;--red-deep:#391807;--red-highlight:#ffad70;--carbon-color:#7d3811}
 
 .app-scroll{
-  background-image:linear-gradient(var(--carbon-tint),transparent 110%),url('assets/tec-carbon-background.jpg');
+  background-image:linear-gradient(#6d131344,transparent 110%),url('assets/tec-carbon-background.jpg');
+}
+:root[data-tec-accent]:not([data-tec-accent="red"]) .app-scroll{
+  /* Keep the weave's luminance and take the hue and saturation from the selected color. */
+  background-color:var(--carbon-color);
+  background-image:url('assets/tec-carbon-background.jpg');
+  background-blend-mode:luminosity;
 }
 :root[data-tec-accent]:not([data-tec-accent="red"]){
   --metal-red:linear-gradient(105deg,var(--red-deep),var(--red-mid) 19%,var(--brand-red) 35%,var(--red-highlight) 43%,var(--brand-red) 49%,var(--red-deep) 73%,var(--red-highlight) 87%,var(--red-deep));
