@@ -103,7 +103,7 @@ module.exports = function withTecPreview(config) {
     const shell = await fs.readFile(path.join(assets, 'index.html'), 'utf8');
     await fs.writeFile(path.join(assets, 'member.html'), shell.replace(
     '<script defer src="app.js?v=12"></script>',
-    '<script defer src="direct-messages.js"></script><script defer src="live-map.js"></script><script defer src="member.js"></script>'
+    '<script defer src="direct-messages.js"></script><script defer src="live-map.js"></script><script defer src="garage-sale.js"></script><script defer src="gallery-comments.js"></script><script defer src="member.js"></script>'
   ));
     return mod;
   }]);

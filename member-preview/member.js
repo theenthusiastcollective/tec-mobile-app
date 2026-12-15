@@ -34,7 +34,19 @@ myGarageShortcut.className = 'my-garage-shortcut';
 myGarageShortcut.dataset.nav = 'garage';
 myGarageShortcut.setAttribute('aria-label','My Garage');
 myGarageShortcut.innerHTML = icon('garage');
-shell.querySelector('.app-header').prepend(myGarageShortcut);
+const commerceShortcuts=document.createElement('div');
+commerceShortcuts.className='commerce-shortcuts';
+commerceShortcuts.append(myGarageShortcut);
+for (const [destination,label,glyph] of [['shop','Merch','merch'],['perks','Perks','memberPerks']]) {
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='my-garage-shortcut';
+  button.dataset.nav=destination;
+  button.setAttribute('aria-label',label);
+  button.innerHTML=icon(glyph)+'<span>'+label+'</span>';
+  commerceShortcuts.append(button);
+}
+shell.querySelector('.app-header').prepend(commerceShortcuts);
 
 if (window.TecAndroidPush) window.TecAndroidPush.onmessage = ({data}) => {
   let answer;
@@ -686,7 +698,7 @@ function galleryResults() {
   const visible = visibleGalleryPhotos();
   if (!visible.length) return `<p class="empty-state">${galleryEventId ? 'No photos for this event yet.' : 'No photos yet.'}</p>`;
   return `<div class="gallery-grid">${visible.map((p,i) =>
-    `<button class="gallery-button gallery-photo" data-photo="${i}"><img src="${esc(p.url)}" alt="TEC member photo ${i+1}" loading="lazy">${galleryPhotoDetails(p)}</button>`
+    `<article class="gallery-photo"><button class="gallery-button gallery-photo" data-photo="${i}"><img src="${esc(p.url)}" alt="TEC member photo ${i+1}" loading="lazy">${p.caption?`<span class="gallery-caption">${esc(p.caption)}</span>`:''}</button>${galleryCommentControls(p)}</article>`
   ).join('')}</div>`;
 }
 async function loadGalleryEvent(eventId) {
@@ -743,7 +755,7 @@ function selectShopTab(next) {
   if (view!==next) go(next);
   $(`#shop-tab-${next}`)?.focus({preventScroll:true});
 }
-const views={home,events:eventPage,garage:garagePage,members:membersPage,photos:galleryPage,shop:shopPage,perks:shopPage,liveMap:liveMapPage};
+const views={home,events:eventPage,garage:garagePage,members:membersPage,photos:galleryPage,shop:shopPage,perks:shopPage,garageSale:garageSalePage,liveMap:liveMapPage};
 function homeFeature(slot, className, title, card) {
   const isOpen = slot.firstElementChild?.open;
   return `<details class="home-feature ${className}"${isOpen ? ' open' : ''}>
@@ -864,8 +876,10 @@ async function revealChallengeAnswer(button) {
 function render() {
   if (!member) return;
   nav();
-  if (view === 'garage') myGarageShortcut.setAttribute('aria-current','page');
-  else myGarageShortcut.removeAttribute('aria-current');
+  for (const button of commerceShortcuts.querySelectorAll('button')) {
+    if (button.dataset.nav===view) button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  }
   const status=dataError?`<p class="empty-state" role="alert">${esc(dataError)} <button class="action" data-action="refresh">Retry</button></p>`:'';
   $('#app-main').innerHTML=status+(loading&&!events.length&&!vehicles.length?'<p class="empty-state" role="status">Loading your membership…</p>':views[view]());
   syncLiveMap();
@@ -875,6 +889,7 @@ function render() {
     void loadSpotlight();
   }
   if(view==='perks')loadPerks();
+  if(view==='garageSale')void loadSaleListings();
 }
 function go(next) {
   if(!Object.hasOwn(views,next))return;
@@ -1301,6 +1316,7 @@ document.addEventListener('click',async event=>{
   else if(d.memberGarage) showMemberGarage(d.memberGarage);
   else if(d.edit)vehicleForm(vehicles.find(v=>v.id===d.edit));
   else if(d.vehiclePhoto)imageView('Vehicle photo',clubImage(d.vehiclePhoto),true);
+  else if(d.photoComments){const photo=visibleGalleryPhotos().find(photo=>photo.id===d.photoComments);if(photo)openGalleryComments(photo,button.hasAttribute('data-compose-comment'));}
   else if(d.photo!==undefined){const p=visibleGalleryPhotos()[Number(d.photo)];if(p)imageView('Club photo',p.url,true,p);}
   else if(d.challengeRevision)await revealChallengeAnswer(button);
   else if(d.perk)showPerk(d.perk);

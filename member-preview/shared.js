@@ -1,5 +1,8 @@
 const $=selector=>document.querySelector(selector);
 const icons={members:'<circle cx="9" cy="7" r="3"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 4a3 3 0 0 1 0 6m2 4a5 5 0 0 1 4 5v2"/>',home:'<path d="m3 10 9-7 9 7M5 9v12h5v-7h4v7h5V9"/>',events:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18M7 15h2m3 0h2m-7 3h2"/>',garage:'<path d="m3 10 9-6 9 6v11H3V10Zm3 11v-9h12v9M7 15h10m-10 3h10"/>',photos:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 6-5 4 3 4-5 4 5"/>',pin:'<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/>'};
+icons.merch='<path d="m8 4-5 3 2 5 3-1v9h8v-9l3 1 2-5-5-3a4 4 0 0 1-8 0Z"/>';
+icons.memberPerks='<path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4V7Z"/><path d="m12 9 .9 1.9 2.1.3-1.5 1.5.4 2.1-1.9-1-1.9 1 .4-2.1-1.5-1.5 2.1-.3Z"/>';
+icons.garageSale='<path d="M3 4h9l9 9-8 8-10-10V4Z"/><circle cx="8" cy="8" r="1.2"/>';
 icons.cruise='<path d="m7 21 3-18m7 18L14 3m-2 15v-3m0-4V8"/>';
 icons.perks='<path d="M3 4h9l9 9-8 8-10-10z"/><circle cx="8" cy="8" r="1.2"/>';
 const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name]||''}</svg>`;
@@ -7,14 +10,14 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;
 function nav(){
   const tabbar=$('.tabbar');
   const labels=isMemberApp
-    ? {home:'Home',events:'Events',liveMap:'Live',members:'Members',photos:'Gallery',shop:'Shop'}
+    ? {home:'Home',events:'Events',liveMap:'Live',members:'Members',photos:'Gallery',garageSale:'Garage Sale'}
     : {home:'Home',events:'Events',cruise:'Cruise',perks:'Perks',garage:'Garage',photos:'Photos'};
-  const current=view==='perks' && isMemberApp ? 'shop' : view;
+  const current=view;
   tabbar.classList.toggle('dashboard-nav',isMemberApp);
   tabbar.dataset.current=current;
   if (!tabbar.firstElementChild) {
     tabbar.innerHTML=Object.entries(labels).map(([id,label])=>
-      `<button type="button" class="tab" data-nav="${id}">${isMemberApp?'':icon(id)}<span>${label}</span></button>`
+      `<button type="button" class="tab" data-nav="${id}">${isMemberApp&&id!=='garageSale'?'':icon(id)}<span>${label}</span></button>`
     ).join('');
   }
   for (const tab of tabbar.children) {
@@ -63,6 +66,8 @@ function perksContent() {
 function perksPage() {
   return `<section class="page"><h1 class="page-title">Member Perks</h1>${perksContent()}</section>`;
 }
+const perkCategory = perk => typeof perk.category==='string' && perk.category.trim()
+  ? `<p class="perk-category">${esc(perk.category)}</p>` : '';
 async function loadPerks() {
   const list = $('#perk-list');
   if (!list) return;
@@ -75,7 +80,7 @@ async function loadPerks() {
     if (request !== perksRequest || list !== $('#perk-list')) return;
     publishedPerks = data.perks.filter(p => p && p.active && typeof p.business === 'string' && typeof p.title === 'string');
     list.innerHTML = publishedPerks.length ? publishedPerks.map(p =>
-      `<article class="event-venue-details"><strong>${esc(p.business)}</strong><div style="margin-top:8px"><button type="button" class="action" style="font-size:11px;padding:6px 12px" data-perk="${esc(p.id)}" aria-label="View offer from ${esc(p.business)}" aria-haspopup="dialog">View Offer</button></div></article>`
+      `<article class="event-venue-details"><strong>${esc(p.business)}</strong>${perkCategory(p)}<div style="margin-top:8px"><button type="button" class="action" style="font-size:11px;padding:6px 12px" data-perk="${esc(p.id)}" aria-label="View offer from ${esc(p.business)}" aria-haspopup="dialog">View Offer</button></div></article>`
     ).join('') : 'No published offers at the moment.';
   } catch {
     if (request === perksRequest && list === $('#perk-list')) {
@@ -93,7 +98,7 @@ function showPerk(id) {
     const url = new URL(p.website);
     if (url.protocol === 'https:' && !url.username && !url.password) website = `<a class="action secondary" href="${esc(url.href)}">Visit website</a>`;
   } catch {}
-  sheet(`<div class="media-dialog-tools">${closeButton()}</div><div class="sheet-body perk-details"><p class="eyebrow">${esc(p.business)}</p><h2 id="sheet-title">${esc(p.title)}</h2>${photo}<p class="perk-terms">${esc(p.description)}</p>${website}</div>`, true);
+  sheet(`<div class="media-dialog-tools">${closeButton()}</div><div class="sheet-body perk-details"><p class="eyebrow">${esc(p.business)}</p>${perkCategory(p)}<h2 id="sheet-title">${esc(p.title)}</h2>${photo}<p class="perk-terms">${esc(p.description)}</p>${website}</div>`, true);
 }
 function closeButton(){return '<button class="close" data-action="close-sheet">Close</button>'}
 function sheet(content, centered = false) {

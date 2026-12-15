@@ -1,0 +1,166 @@
+'use strict';
+
+let saleScope = 'available';
+let saleListings = [];
+let saleCursor = null;
+const salePrice = cents => cents === 0 ? 'Free' : new Intl.NumberFormat('en-US',{
+  style:'currency',currency:'USD',minimumFractionDigits:cents % 100 ? 2 : 0
+}).format(cents/100);
+
+function garageSalePage() {
+  return `<section class="page garage-sale-page">
+    <div class="sale-heading"><h1 class="page-title">Garage Sale</h1><button class="action" type="button" data-sale-action="add">Add Listing</button></div>
+    <div class="segmented" role="group" aria-label="Listings">
+      <button type="button" data-sale-action="browse" aria-pressed="${saleScope==='available'}">Browse</button>
+      <button type="button" data-sale-action="mine" aria-pressed="${saleScope==='mine'}">My Listings</button>
+    </div>
+    <div data-sale-list><p class="empty-state" role="status">Loading listings…</p></div>
+  </section>`;
+}
+
+function saleCard(listing) {
+  const image=clubImage(listing.photos[0]);
+  return `<article class="vehicle-card sale-card">
+    ${image?`<div class="vehicle-cover"><img src="${esc(image)}" alt="" loading="lazy"></div>`:''}
+    <div class="vehicle-copy"><div class="sale-heading"><h2>${esc(listing.title)}</h2><strong>${salePrice(listing.priceCents)}</strong></div>
+      <div class="vehicle-footer"><span>${listing.status==='sold'?'Sold':esc(listing.sellerName)}</span>
+      <button type="button" class="action secondary" data-sale-listing="${esc(listing.id)}" aria-label="View ${esc(listing.title)}">View</button></div>
+    </div></article>`;
+}
+
+async function loadSaleListings(append=false) {
+  const list=$('[data-sale-list]');
+  if (!list || list.saleLoading) return;
+  const owner=member.id;
+  if (!append) {saleListings=[];saleCursor=null;}
+  list.saleLoading=true;
+  const params=new URLSearchParams(saleScope==='mine'?{mine:'1'}:{});
+  if (append&&saleCursor) params.set('before',saleCursor);
+  try {
+    const next=await request('/api/garage-sale?'+params);
+    if (!list.isConnected||member?.id!==owner) return;
+    saleListings=append?[...saleListings,...next.listings]:next.listings;
+    saleCursor=next.nextBefore;
+    list.innerHTML=saleListings.length?saleListings.map(saleCard).join('')+
+      (saleCursor?'<button type="button" class="action secondary full" data-sale-action="more">Load More</button>':''):
+      `<p class="empty-state">${saleScope==='mine'?'You haven’t posted any listings yet.':'No listings yet.'}</p>`;
+  } catch(error) {
+    if (list.isConnected) list.insertAdjacentHTML('beforeend',`<p role="alert">${esc(error.message)}
+      <button type="button" class="action secondary" data-sale-action="${append?'more':'retry'}">Retry</button></p>`);
+  } finally {
+    list.saleLoading=false;
+  }
+}
+
+function saleListingDetails(listing) {
+  const photos=listing.photos.map(clubImage).filter(Boolean);
+  sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">${esc(listing.title)}</h2>
+    ${photos.length?`<div class="garage-photo-rail" role="region" aria-label="Listing photos" tabindex="0">${photos.map((src,index)=>`
+      <button type="button" class="garage-photo-slide" data-sale-photo="${esc(src)}" data-sale-id="${esc(listing.id)}" aria-label="Open photo ${index+1}"><img src="${esc(src)}" alt=""></button>`).join('')}</div>`:''}
+    <p><strong>${salePrice(listing.priceCents)}</strong> · ${esc(listing.sellerName)}${listing.status==='sold'?' · Sold':''}</p>
+    <p class="sale-description">${esc(listing.description)}</p>
+    <div class="vehicle-detail-actions">
+      ${!listing.mine&&listing.status==='available'?`<button type="button" class="action" data-sale-message="${esc(listing.sellerId)}">Message Seller</button>`:''}
+      ${listing.mine&&listing.status==='available'?`<button type="button" class="action" data-sale-status="sold" data-sale-id="${esc(listing.id)}">Mark Sold</button>`:''}
+      ${listing.canRemove?`<button type="button" class="action secondary" data-sale-status="removed" data-sale-id="${esc(listing.id)}">Remove Listing</button>`:''}
+    </div></div>`,true);
+}
+
+function saleListingForm() {
+  sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Add Listing</h2>
+    <form data-sale-form>
+      <label>Title<input name="title" maxlength="80" required></label>
+      <label>Price ($)<input name="price" inputmode="decimal" maxlength="10" required></label>
+      <label>Description<textarea name="description" maxlength="1200" rows="4" required></textarea></label>
+      <label>Photos (up to 4)<input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+      <p data-sale-progress role="status"></p>${errorLine}
+      <button class="action full" type="submit">Post Listing</button>
+    </form></div>`,true);
+}
+
+document.addEventListener('click',async event=>{
+  const button=event.target.closest('button');
+  if (!member||!button) return;
+  const {saleAction,saleListing,saleMessage,saleStatus,saleId,salePhoto}=button.dataset;
+  if (saleAction==='add') saleListingForm();
+  else if (saleAction==='mine'||saleAction==='browse') {
+    saleScope=saleAction==='mine'?'mine':'available';
+    render();
+  } else if (saleAction==='more'||saleAction==='retry') {
+    await loadSaleListings(saleAction==='more');
+  } else if (saleListing) {
+    const listing=saleListings.find(item=>item.id===saleListing);
+    if (listing) saleListingDetails(listing);
+  } else if (saleMessage) {
+    openDirectThread(saleMessage);
+  } else if (salePhoto) {
+    const source=clubImage(salePhoto);
+    if(source) sheet(`<div class="media-dialog-tools"><button class="close" type="button" data-sale-listing="${esc(saleId)}">Back</button></div>
+      <div class="lightbox"><h2 id="sheet-title" hidden>Listing Photo</h2><img src="${esc(source)}" alt="Listing photo"></div>`,true);
+  } else if (saleStatus && !button.disabled) {
+    if (!window.confirm(saleStatus==='sold'?'Mark this listing sold?':'Remove this listing?')) return;
+    button.disabled=true;
+    try {
+      await request('/api/garage-sale/'+encodeURIComponent(saleId),'PATCH',{status:saleStatus});
+      if (button.isConnected) dialog.close();
+      if (view==='garageSale') render();
+      toast(saleStatus==='sold'?'Listing marked sold.':'Listing removed.');
+    } catch(error) {
+      toast(error.message);
+    } finally {
+      button.disabled=false;
+    }
+  }
+});
+
+document.addEventListener('change',event=>{
+  if (!event.target.matches('[data-sale-form] input[name="photos"]')) return;
+  event.target.form.saleUpload=null;
+});
+
+document.addEventListener('submit',async event=>{
+  const form=event.target.closest('[data-sale-form]');
+  if (!form||!member) return;
+  event.preventDefault();
+  if (form.saleSaving) return;
+  const submit=form.querySelector('[type="submit"]');
+  const status=form.querySelector('[data-sale-progress]');
+  const errorLine=form.querySelector('.form-error');
+  const fields=form.elements;
+  const title=fields.title.value.trim(),description=fields.description.value.trim();
+  const price=fields.price.value.trim();
+  const photos=[...fields.photos.files];
+  errorLine.textContent='';
+  if (!title||!description||!/^\d{1,6}(?:\.\d{1,2})?$/.test(price)||photos.length>4) {
+    errorLine.textContent='Enter a title, description, and valid price. Choose up to four photos.';
+    return;
+  }
+  form.saleSaving=true;
+  submit.disabled=true;
+  fields.photos.disabled=true;
+  const owner=member.id;
+  form.saleId ||= Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
+  const uploads=form.saleUpload ||= [];
+  try {
+    for (let index=uploads.length;index<photos.length;index++) {
+      if (member?.id!==owner||!form.isConnected) return;
+      status.textContent=`Uploading photo ${index+1} of ${photos.length}…`;
+      uploads.push((await upload(photos[index],'sale')).id);
+    }
+    if (member?.id!==owner||!form.isConnected) return;
+    status.textContent='Posting listing…';
+    await request('/api/garage-sale/'+form.saleId,'PUT',{title,description,priceCents:Math.round(Number(price)*100),photoIds:uploads});
+    if (member?.id!==owner) return;
+    if (form.isConnected) dialog.close();
+    saleScope='mine';
+    if (view==='garageSale') render();
+    toast('Listing posted.');
+  } catch(error) {
+    errorLine.textContent=error.message;
+  } finally {
+    status.textContent='';
+    form.saleSaving=false;
+    submit.disabled=false;
+    fields.photos.disabled=false;
+  }
+});
