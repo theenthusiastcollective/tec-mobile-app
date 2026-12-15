@@ -20,8 +20,6 @@ let pushOperation = Promise.resolve();
 const lastPushSync = new Map();
 const pushReplies = new Map();
 const bell = $('[data-action="updates"]');
-const myGarageShortcut = document.createElement('button');
-myGarageShortcut.type = 'button';
 const liveMapSession = document.createElement('div');
 liveMapSession.id='live-map-session';
 liveMapSession.hidden=true;
@@ -30,23 +28,6 @@ liveMapSession.innerHTML=`<div class="live-session-status">
   <button type="button" class="action" data-live-map="skip" hidden>Go Live Now</button></div>
   <button type="button" class="action secondary" data-live-map="stop">Stop Sharing</button>`;
 $('.app-footer').prepend(liveMapSession);
-myGarageShortcut.className = 'my-garage-shortcut';
-myGarageShortcut.dataset.nav = 'garage';
-myGarageShortcut.setAttribute('aria-label','My Garage');
-myGarageShortcut.innerHTML = icon('garage');
-const commerceShortcuts=document.createElement('div');
-commerceShortcuts.className='commerce-shortcuts';
-commerceShortcuts.append(myGarageShortcut);
-for (const [destination,label,glyph] of [['shop','Merch','merch'],['perks','Perks','memberPerks']]) {
-  const button=document.createElement('button');
-  button.type='button';
-  button.className='my-garage-shortcut';
-  button.dataset.nav=destination;
-  button.setAttribute('aria-label',label);
-  button.innerHTML=icon(glyph)+'<span>'+label+'</span>';
-  commerceShortcuts.append(button);
-}
-shell.querySelector('.app-header').prepend(commerceShortcuts);
 
 if (window.TecAndroidPush) window.TecAndroidPush.onmessage = ({data}) => {
   let answer;
@@ -732,30 +713,23 @@ function galleryPage() {
     <div id="gallery-results">${galleryResults()}</div>
   </section>`;
 }
-const shopTabs = {shop:'TEC Merch', perks:'Member Perks'};
 function shopPage() {
+  const categories=[['perks','Member Perks','memberPerks'],['garageSale','Garage Sale','garageSale'],['merch','TEC Merch','merch']];
   return `<section class="page shop-page"><h1 class="page-title">Shop</h1>
-    <div class="shop-tabs" role="tablist" aria-label="Shop categories">
-      ${Object.entries(shopTabs).map(([id,label])=>
-        `<button type="button" role="tab" id="shop-tab-${id}" data-shop-page="${id}"
-          aria-selected="${view===id}" aria-controls="shop-panel-${id}" tabindex="${view===id?0:-1}">${label}</button>`).join('')}
+    <div class="shop-category-list">
+      ${categories.map(([id,label,glyph])=>`<button type="button" class="action secondary shop-category-button" data-nav="${id}">${icon(glyph)}<span>${label}</span></button>`).join('')}
     </div>
-    <section class="shop-panel" id="shop-panel-shop" role="tabpanel" aria-labelledby="shop-tab-shop" tabindex="0" ${view==='shop'?'':'hidden'}>
+  </section>`;
+}
+function merchPage() {
+  return `<section class="page shop-page"><h1 class="page-title">TEC Merch</h1>
       <a class="shop-merch-card" href="https://theenthusiastcollective.printify.me/" aria-label="Shop TEC merch on Printify">
         <img src="assets/tec-merch-shirts.webp" width="1536" height="1152" alt="Black TEC logo and Break the Warranty T-shirts">
         <span class="shop-merch-button">Shop</span>
       </a>
-    </section>
-    <section class="shop-panel" id="shop-panel-perks" role="tabpanel" aria-labelledby="shop-tab-perks" tabindex="0" ${view==='perks'?'':'hidden'}>
-      ${view==='perks'?perksContent():''}
-    </section>
   </section>`;
 }
-function selectShopTab(next) {
-  if (view!==next) go(next);
-  $(`#shop-tab-${next}`)?.focus({preventScroll:true});
-}
-const views={home,events:eventPage,garage:garagePage,members:membersPage,photos:galleryPage,shop:shopPage,perks:shopPage,garageSale:garageSalePage,liveMap:liveMapPage};
+const views={home,events:eventPage,garage:garagePage,members:membersPage,photos:galleryPage,shop:shopPage,perks:perksPage,merch:merchPage,garageSale:garageSalePage,liveMap:liveMapPage};
 function homeFeature(slot, className, title, card) {
   const isOpen = slot.firstElementChild?.open;
   return `<details class="home-feature ${className}"${isOpen ? ' open' : ''}>
@@ -791,7 +765,7 @@ async function refreshHomeFeature(id, path, key, update) {
 
 function loadNewsFlash() {
   return refreshHomeFeature('news-flash','/api/news-flash','newsFlash',(slot, newsFlash) => {
-    slot.innerHTML = newsFlash ? homeFeature(slot, 'news-flash', 'NEWS FLASH', `
+    slot.innerHTML = newsFlash ? homeFeature(slot, 'news-flash', esc(newsFlash.sectionTitle || 'NEWS FLASH'), `
       <article class="event-ticket event-ticket-compact news-flash-card">
         <div class="ticket-body">
           ${newsFlash.headline ? `<h3>${esc(newsFlash.headline)}</h3>` : ''}
@@ -876,10 +850,6 @@ async function revealChallengeAnswer(button) {
 function render() {
   if (!member) return;
   nav();
-  for (const button of commerceShortcuts.querySelectorAll('button')) {
-    if (button.dataset.nav===view) button.setAttribute('aria-current','page');
-    else button.removeAttribute('aria-current');
-  }
   const status=dataError?`<p class="empty-state" role="alert">${esc(dataError)} <button class="action" data-action="refresh">Retry</button></p>`:'';
   $('#app-main').innerHTML=status+(loading&&!events.length&&!vehicles.length?'<p class="empty-state" role="status">Loading your membership…</p>':views[view]());
   syncLiveMap();
@@ -1263,15 +1233,6 @@ document.addEventListener('submit',async event=>{
     if (progress) submit.textContent=originalLabel;
   }
 });
-document.addEventListener('keydown',event=>{
-  const tab = event.target.closest('[data-shop-page]');
-  if (!tab) return;
-  const adjacent = tab.dataset.shopPage==='shop' ? 'perks' : 'shop';
-  const destination = {ArrowLeft:adjacent,ArrowRight:adjacent,Home:'shop',End:'perks'}[event.key];
-  if (!destination) return;
-  event.preventDefault();
-  selectShopTab(destination);
-});
 document.addEventListener('click',async event=>{
   const button=event.target.closest('button,a');
   if(!button){
@@ -1306,8 +1267,7 @@ document.addEventListener('click',async event=>{
   }
   if(!member)return;
   if(handleDirectChatClick(button))return;
-  if(d.shopPage)selectShopTab(d.shopPage);
-  else if(d.nav)go(d.nav);
+  if(d.nav)go(d.nav);
   else if(d.filter){filter=d.filter;render();}
   else if(d.event)await showEvent(d.event);
   else if(d.flyer){const e=events.find(e=>e.id===d.flyer);if(e)imageView(e.title,e.thumbnail);}
@@ -1332,8 +1292,9 @@ document.addEventListener('click',async event=>{
       <p data-upload-status role="status" aria-live="polite"></p>
       ${errorLine}<button class="action full">Upload photos</button>
     </form></div>`, true);
-  else if(d.action==='about')sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">${esc(member.name)}</h2><button class="action secondary full" data-action="settings">Settings</button>
+  else if(d.action==='about')sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">${esc(member.name)}</h2><button type="button" class="action secondary full" data-action="my-garage">My Garage</button><button class="action secondary full" data-action="settings">Settings</button>
     <form data-form="logout">${errorLine}<button class="action secondary full">Sign out</button></form><p><a href="https://teccarclub.com/privacy.html">Privacy Policy</a></p></div>`);
+  else if(d.action==='my-garage'){modalRequest++;dialog.close();go('garage');}
   else if(d.action==='settings')showSettings();
   else if(d.action==='delete-account')showDeleteAccount();
   else if(d.action==='report-content')showReport(d.reportType,d.reportTarget);
