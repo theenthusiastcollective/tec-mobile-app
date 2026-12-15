@@ -206,7 +206,7 @@ private final class MemberAssets: NSObject, WKURLSchemeHandler {
         }
         let path = url.path
         if let root, path == "/index.html" || path.hasPrefix("/assets/") ||
-            ["/styles.css", "/shared.js", "/direct-messages.js", "/live-map.js", "/member.js"].contains(path) {
+            ["/styles.css", "/shared.js", "/direct-messages.js", "/live-map.js", "/member.js", "/garage-sale.js", "/gallery-comments.js"].contains(path) {
             let file = root.appendingPathComponent(String(path.dropFirst())).standardizedFileURL
             if file.path.hasPrefix(root.standardizedFileURL.path + "/"),
                let data = try? Data(contentsOf: file) {

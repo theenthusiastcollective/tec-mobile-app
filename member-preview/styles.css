@@ -824,3 +824,25 @@ html[data-tec-platform="ios"],html[data-tec-platform="ios"] body{
 [data-accent-color="green"]{--swatch:#77d29a}
 [data-accent-color="yellow"]{--swatch:#e3c15e}
 [data-accent-color="orange"]{--swatch:#ffad70}
+
+/* Garage Sale uses the same cards, typography and accent controls as the garage. */
+.commerce-shortcuts{position:absolute;top:env(safe-area-inset-top);left:6px;z-index:2;display:flex;gap:2px;align-items:center}
+.app-header .commerce-shortcuts .my-garage-shortcut{position:static;display:flex;flex-direction:column;justify-content:center;gap:1px;width:42px;min-height:38px;padding:0 2px;line-height:1}
+.app-header .commerce-shortcuts .my-garage-shortcut span{font-size:9px;color:inherit}
+[data-tec-platform="ios"] .commerce-shortcuts{position:static;grid-column:1;grid-row:1;justify-self:start}
+[data-tec-platform="ios"] .app-header .commerce-shortcuts button svg{width:18px;height:18px}
+.tabbar.dashboard-nav .tab[data-nav="garageSale"]{position:relative;z-index:1;display:grid;place-content:center;justify-items:center;gap:2px;margin:3px 3px 3px 0;background:linear-gradient(180deg,#272a2d,#101112 65%,#18191a);border:1px solid #3c3e40;border-radius:6px;color:#f0efec}
+.tabbar.dashboard-nav .tab[data-nav="garageSale"][aria-current="page"]{color:var(--red-highlight);border-color:var(--red-mid)}
+.tabbar.dashboard-nav .tab[data-nav="garageSale"] svg{width:clamp(16px,5vw,24px);height:clamp(16px,5vw,24px)}
+.tabbar.dashboard-nav .tab[data-nav="garageSale"] span{position:static;width:auto;height:auto;overflow:visible;clip-path:none;font-family:var(--heading);font-size:clamp(7px,1.85vw,11px);line-height:1.1;text-align:center}
+.sale-heading{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.sale-heading .action,.sale-heading strong{flex-shrink:0}
+.sale-card .vehicle-copy h2{overflow-wrap:anywhere}
+.sale-description{white-space:pre-wrap;overflow-wrap:anywhere}
+.perk-category{margin:3px 0 0;color:var(--muted);font-size:.875em;font-weight:400}
+
+.gallery-comment-footer{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;padding:2px 5px 5px}
+.gallery-comment-links{display:flex;align-items:center;gap:3px;color:var(--muted)}
+.gallery-comment-links button{appearance:none;background:none;color:inherit;border:0;text-decoration:underline;font-size:.7rem;min-height:34px;padding:0}
+.gallery-comment-credit{color:var(--muted);font-size:.68rem;text-align:right;margin-left:auto;overflow-wrap:anywhere}
+.gallery-thread .chat-message p{white-space:pre-wrap;overflow-wrap:anywhere}
