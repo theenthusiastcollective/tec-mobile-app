@@ -10,14 +10,14 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;
 function nav(){
   const tabbar=$('.tabbar');
   const labels=isMemberApp
-    ? {home:'Home',events:'Events',liveMap:'Live',members:'Members',photos:'Gallery',garageSale:'Garage Sale'}
+    ? {home:'Home',events:'Events',liveMap:'Live',members:'Members',photos:'Gallery',shop:'Shop'}
     : {home:'Home',events:'Events',cruise:'Cruise',perks:'Perks',garage:'Garage',photos:'Photos'};
-  const current=view;
+  const current=isMemberApp&&['perks','garageSale','merch'].includes(view)?'shop':view;
   tabbar.classList.toggle('dashboard-nav',isMemberApp);
   tabbar.dataset.current=current;
   if (!tabbar.firstElementChild) {
     tabbar.innerHTML=Object.entries(labels).map(([id,label])=>
-      `<button type="button" class="tab" data-nav="${id}">${isMemberApp&&id!=='garageSale'?'':icon(id)}<span>${label}</span></button>`
+      `<button type="button" class="tab" data-nav="${id}">${isMemberApp?'':icon(id)}<span>${label}</span></button>`
     ).join('');
   }
   for (const tab of tabbar.children) {
