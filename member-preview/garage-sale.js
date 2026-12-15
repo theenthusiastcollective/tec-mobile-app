@@ -9,7 +9,7 @@ const salePrice = cents => cents === 0 ? 'Free' : new Intl.NumberFormat('en-US',
 
 function garageSalePage() {
   return `<section class="page garage-sale-page">
-    <div class="sale-heading"><h1 class="page-title">Garage Sale</h1><button class="action" type="button" data-sale-action="add">Add Listing</button></div>
+    <div class="sale-page-heading"><h1 class="page-title">Garage Sale</h1><button class="action secondary" type="button" data-sale-action="add">Add Listing</button></div>
     <div class="segmented" role="group" aria-label="Listings">
       <button type="button" data-sale-action="browse" aria-pressed="${saleScope==='available'}">Browse</button>
       <button type="button" data-sale-action="mine" aria-pressed="${saleScope==='mine'}">My Listings</button>
