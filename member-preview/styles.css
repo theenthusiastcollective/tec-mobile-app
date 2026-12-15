@@ -799,15 +799,6 @@ img.member-list-thumbnail {
 [data-accent-color="orange"]{--swatch:#ffad70}
 
 /* Garage Sale uses the same cards, typography and accent controls as the garage. */
-.commerce-shortcuts{position:absolute;top:env(safe-area-inset-top);left:6px;z-index:2;display:flex;gap:2px;align-items:center}
-.app-header .commerce-shortcuts .my-garage-shortcut{position:static;display:flex;flex-direction:column;justify-content:center;gap:1px;width:42px;min-height:38px;padding:0 2px;line-height:1}
-.app-header .commerce-shortcuts .my-garage-shortcut span{font-size:9px;color:inherit}
-[data-tec-platform="ios"] .commerce-shortcuts{position:static;grid-column:1;grid-row:1;justify-self:start}
-[data-tec-platform="ios"] .app-header .commerce-shortcuts button svg{width:18px;height:18px}
-.tabbar.dashboard-nav .tab[data-nav="garageSale"]{position:relative;z-index:1;display:grid;place-content:center;justify-items:center;gap:2px;margin:3px 3px 3px 0;background:linear-gradient(180deg,#272a2d,#101112 65%,#18191a);border:1px solid #3c3e40;border-radius:6px;color:#f0efec}
-.tabbar.dashboard-nav .tab[data-nav="garageSale"][aria-current="page"]{color:var(--red-highlight);border-color:var(--red-mid)}
-.tabbar.dashboard-nav .tab[data-nav="garageSale"] svg{width:clamp(16px,5vw,24px);height:clamp(16px,5vw,24px)}
-.tabbar.dashboard-nav .tab[data-nav="garageSale"] span{position:static;width:auto;height:auto;overflow:visible;clip-path:none;font-family:var(--heading);font-size:clamp(7px,1.85vw,11px);line-height:1.1;text-align:center}
 .sale-heading{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
 .sale-heading .action,.sale-heading strong{flex-shrink:0}
 .sale-card .vehicle-copy h2{overflow-wrap:anywhere}
@@ -819,3 +810,11 @@ img.member-list-thumbnail {
 .gallery-comment-links button{appearance:none;background:none;color:inherit;border:0;text-decoration:underline;font-size:.7rem;min-height:34px;padding:0}
 .gallery-comment-credit{color:var(--muted);font-size:.68rem;text-align:right;margin-left:auto;overflow-wrap:anywhere}
 .gallery-thread .chat-message p{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Commerce hub: three full-width dark controls. */
+.shop-category-list{display:grid;gap:10px;margin:16px 0}
+.action.shop-category-button{width:100%;min-height:54px;justify-content:flex-start;gap:14px;padding:12px 18px;font-family:var(--heading);font-size:clamp(.8rem,3.5vw,1rem);text-transform:none;letter-spacing:0}
+.shop-category-button svg{width:24px;height:24px;color:var(--red-highlight)}
+.sale-page-heading{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.sale-page-heading .page-title{white-space:nowrap}
+.sale-page-heading .action{align-self:stretch;text-transform:none}
