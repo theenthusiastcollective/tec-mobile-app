@@ -11,7 +11,7 @@
  <aside class="design-intro"><p class="edition">THE MEMBER APP · DESIGN STUDY 01</p><h1>Your collective.<br><em>In your pocket.</em></h1><p class="intro-copy">South Florida’s automotive enthusiast social network.</p><div class="intro-photo"><img src="assets/tec-splash-10.webp" alt="A black Mercedes at a TEC car meet"><span>ALL MAKES. ALL MODELS.<br><strong>ONE SHARED PASSION.</strong></span></div><p class="intro-note">An interactive look at the direction.<br>Explore the tabs. Open an event. Make it yours.</p><div class="intro-motto"><span>MEET.</span> <span>CRUISE.</span> <span>CONNECT.</span></div></aside>
  <div class="app-frame">
   <div class="app-scroll" id="app-scroll" tabindex="0" aria-label="App content">
-  <header class="app-header"><button class="brand-button" data-nav="home" aria-label="The Enthusiast Collective home"><img src="assets/tec-logo.jpg" alt="The Enthusiast Collective — Meet. Cruise. Connect."></button><div class="header-actions"><button class="icon-button" data-action="updates" aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button><button class="avatar" data-action="about" aria-label="About this design preview"><span class="account-mark" aria-hidden="true">T</span></button></div></header>
+  <header class="app-header"><button class="brand-button" data-nav="home" aria-label="The Enthusiast Collective home"><img src="assets/tec-logo.jpg" alt="The Enthusiast Collective — Meet. Cruise. Connect."></button><div class="header-actions"><button class="icon-button" data-action="updates" aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button><button type="button" class="avatar settings-gear" data-action="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.08a1.65 1.65 0 0 0-1-1.5 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.76 15a1.65 1.65 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.08a1.65 1.65 0 0 0 1.5-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.76a1.65 1.65 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.08a1.65 1.65 0 0 0 1 1.5 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.24 9a1.65 1.65 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.08a1.65 1.65 0 0 0-1.52 1Z"/></svg></button></div></header>
   <main id="app-main" tabindex="-1"></main>
   </div>
   <footer class="app-footer">
@@ -26,15 +26,15 @@
       <feGaussianBlur in="lit" stdDeviation="1.2" result="glow"/>
       <feBlend in="lit" in2="glow" mode="screen"/>
      </filter>
-     <!-- The artwork contains the labels. Use its bright pixels as a mask for the accent. -->
+     <!-- Use bright icon and label pixels as the theme-color mask. -->
      <filter id="dashboard-nav-accent" color-interpolation-filters="sRGB">
       <feColorMatrix type="matrix" values="
         0 0 0 0 0
         0 0 0 0 0
         0 0 0 0 0
-        2 0 0 0 -0.55" result="label"/>
+        4.5 0 0 0 -2.8" result="label"/>
       <feFlood id="dashboard-nav-accent-color" result="accent"/>
-      <feComposite in="accent" in2="label" operator="in"/>
+      <feComposite in="accent" in2="label" operator="in" result="lit"/><feGaussianBlur in="lit" stdDeviation="1.15" result="glow"/><feMerge><feMergeNode in="glow"/><feMergeNode in="lit"/></feMerge>
      </filter>
      <filter id="dashboard-nav-shop-white" color-interpolation-filters="sRGB">
       <feColorMatrix type="matrix" values="
