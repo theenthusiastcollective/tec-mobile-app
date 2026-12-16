@@ -1438,7 +1438,7 @@ function privateMaintenanceCard(record){
     ${record.notes?`<details class="private-record-notes"><summary>Notes</summary><p>${esc(record.notes)}</p></details>`:''}
     ${(record.materialsCents!=null||record.laborCents!=null)?`<div class="private-cost-summary"><span>Materials: ${privateMoney(record.materialsCents)}</span><span>Labor: ${privateMoney(record.laborCents)}</span></div>`:''}
     ${record.performedBy?`<p>Work performed by: ${esc(record.performedBy)}</p>`:''}
-    <button type="button" class="action secondary private-record-delete" data-private-delete-record="${esc(record.id)}">Delete</button></article>`;
+    <button type="button" class="action secondary private-record-delete" data-private-delete-record="${esc(record.id)}" aria-label="Delete maintenance record" title="Delete maintenance record"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button></article>`;
 }
 async function openPrivateMaintenance(vehicleId){
   const vehicle=vehicles.find(v=>v.id===vehicleId);
