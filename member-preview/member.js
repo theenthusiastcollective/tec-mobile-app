@@ -625,7 +625,7 @@ async function refresh() {
   }
 }
 function garagePage() {
-  return `<section class="page"><div class="private-garage-heading"><h1 class="page-title">MY GARAGE</h1><button class="action secondary" type="button" data-private-contacts-open>Shop Contacts</button></div>${vehicles.map(v=>`<article class="vehicle-card">${garagePhotoRail(v)}
+  return `<section class="page"><div class="private-garage-heading"><h1 class="page-title">MY GARAGE</h1><button class="action secondary shop-category-button" type="button" data-private-contacts-open>${icon('members')}<span>Shop Contacts</span></button></div>${vehicles.map(v=>`<article class="vehicle-card">${garagePhotoRail(v)}
     <div class="vehicle-copy"><h2>${esc(v.title)}</h2><p>${esc(v.mods)}</p>
       <div class="private-vehicle-actions"><button class="action secondary" data-vehicle="${esc(v.id)}">View/Edit</button><button type="button" class="action secondary" data-private-maintenance="${esc(v.id)}">Maintenance</button></div>
       ${vehicles.length>1 ? `<label class="primary-vehicle-choice"><input type="checkbox" data-primary-vehicle="${esc(v.id)}"
@@ -1410,7 +1410,7 @@ function privateContactCard(contact) {
     ${contact.contactName?`<p>${esc(contact.contactName)}</p>`:''}
     ${contact.phone?`<p>${esc(contact.phone)}</p>`:''}
     ${contact.address?`<p>${esc(contact.address)}</p>`:''}</div>
-    <div class="private-card-actions"><button type="button" class="action secondary" data-private-edit-contact="${esc(contact.id)}">Edit</button>
+    <div class="private-card-actions"><button type="button" class="action secondary" data-private-edit-contact="${esc(contact.id)}" aria-label="Edit ${esc(contact.shopName)}" title="Edit contact"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15l-1 5z"/></svg></button>
     <button type="button" class="action secondary private-share-contact" data-private-share-contact="${esc(contact.id)}" aria-label="Share ${esc(contact.shopName)}">${privateForwardIcon}</button></div></article>`;
 }
 async function openPrivateContacts(){
@@ -1449,36 +1449,36 @@ async function openPrivateShare(contact){
   }catch(error){if(privateActive(panel,panel.owner))panel.querySelector('.form-error').textContent=error.message;}
 }
 function privateMaintenanceCard(record){
-  return `<article class="private-maintenance-card"><div class="private-maintenance-head"><strong>${esc(record.service)}</strong><span>${esc(record.date)}</span><span>${Number(record.mileage).toLocaleString('en-US')} mi</span></div>
+  return `<article class="private-maintenance-card"><div class="private-maintenance-head"><strong>${esc(record.service)}</strong><button type="button" class="action secondary private-record-delete" data-private-delete-record="${esc(record.id)}" aria-label="Delete maintenance record" title="Delete maintenance record"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button><div class="private-record-meta"><span>${esc(record.date)}</span><span>${Number(record.mileage).toLocaleString('en-US')} mi</span></div></div>
     ${record.description?`<p>${esc(record.description)}</p>`:''}
     ${record.notes?`<details class="private-record-notes"><summary>Notes</summary><p>${esc(record.notes)}</p></details>`:''}
     ${(record.materialsCents!=null||record.laborCents!=null)?`<div class="private-cost-summary"><span>Materials: ${privateMoney(record.materialsCents)}</span><span>Labor: ${privateMoney(record.laborCents)}</span></div>`:''}
-    ${record.performedBy?`<p>Work performed by: ${esc(record.performedBy)}</p>`:''}
-    <button type="button" class="action secondary private-record-delete" data-private-delete-record="${esc(record.id)}" aria-label="Delete maintenance record" title="Delete maintenance record"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button></article>`;
+    ${record.performedBy?`<p>Work performed by: ${esc(record.performedBy)}</p>`:''}</article>`;
 }
 async function openPrivateMaintenance(vehicleId){
   const vehicle=vehicles.find(v=>v.id===vehicleId);
   if(!vehicle||!member)return;
-  const panel=privateSheet('Maintenance',`<p class="private-vehicle-title">${esc(vehicle.title)}</p>
-    <div data-private-maintenance-content><p class="empty-state">Loading records…</p></div>`);
+  const panel=privateSheet('Maintenance',`<p class="private-vehicle-title">${esc(vehicle.title)}</p><button type="button" class="action secondary shop-category-button" data-private-maintenance="${esc(vehicleId)}">${icon('events')}<span>Maintenance History</span></button><button type="button" class="action secondary full private-add-record" data-private-add-record disabled>Add Record</button><div data-private-maintenance-content><p class="empty-state">Loading records…</p></div>`);
   if(!panel)return;
   panel.vehicleId=vehicleId;
-  const path='/api/vehicles/'+encodeURIComponent(vehicleId)+'/maintenance';
   try{
-    const [{records},{contacts}]=await Promise.all([request(path),request(privateContactPath)]);
+    const [{records},{contacts}]=await Promise.all([request('/api/vehicles/'+encodeURIComponent(vehicleId)+'/maintenance'),request(privateContactPath)]);
     if(!privateActive(panel,panel.owner))return;
     panel.contacts=contacts;
-    panel.querySelector('[data-private-maintenance-content]').innerHTML=`<form data-private-form="maintenance">
+    panel.querySelector('[data-private-add-record]').disabled=false;
+    panel.querySelector('[data-private-maintenance-content]').innerHTML=records.length?records.map(privateMaintenanceCard).join(''):'<p class="empty-state">No maintenance records yet.</p>';
+  }catch(error){if(privateActive(panel,panel.owner))panel.querySelector('[data-private-maintenance-content]').innerHTML=`<p role="alert">${esc(error.message)}</p><button type="button" class="action secondary full" data-private-maintenance="${esc(vehicleId)}">Retry</button>`;}
+}
+function openPrivateMaintenanceForm(vehicleId,contacts){
+  const panel=privateSheet('Add Maintenance Record',`<form data-private-form="maintenance">
       <label>Date<input name="date" type="date" value="${privateDate()}" required></label>
       <label>Mileage<input name="mileage" inputmode="numeric" pattern="[0-9]{1,7}" maxlength="7" required></label>
       <label>Service<select name="service" required><option value="" disabled selected>Choose Service</option>${privateServices.map(service=>`<option value="${esc(service)}">${esc(service)}</option>`).join('')}</select></label>
       <details class="private-notes"><summary>Notes</summary><label class="private-notes-label"><textarea name="notes" aria-label="Service notes" rows="3" maxlength="500"></textarea></label></details>
       <div class="private-cost-fields"><label>Materials Cost ($)<input name="materials" inputmode="decimal" placeholder="0.00" maxlength="10"></label><label>Labor Cost ($)<input name="labor" inputmode="decimal" placeholder="0.00" maxlength="10"></label></div>
       <label>Work Performed By<select name="shopId"><option value="self">Self</option>${contacts.map(contact=>`<option value="${esc(contact.id)}">${esc(contact.shopName)}</option>`).join('')}</select></label>
-      ${errorLine}<button type="submit" class="action secondary full">Add Record</button></form>
-      <h3 class="private-records-title">Maintenance Records</h3>${records.length?records.map(privateMaintenanceCard).join(''):'<p class="empty-state">No maintenance records yet.</p>'}`;
-    panel.querySelector('[name="service"]').value='';
-  }catch(error){if(privateActive(panel,panel.owner))panel.querySelector('[data-private-maintenance-content]').innerHTML=`<p role="alert">${esc(error.message)}</p><button type="button" class="action secondary full" data-private-maintenance="${esc(vehicleId)}">Retry</button>`;}
+      ${errorLine}<button type="submit" class="action secondary full">Add Record</button></form><button type="button" class="action secondary full" data-private-maintenance="${esc(vehicleId)}">Back to Maintenance History</button>`);
+  if(panel){panel.vehicleId=vehicleId;panel.querySelector('[name="service"]').value='';}
 }
 function privateCents(value){
   const raw=value.trim();
@@ -1503,7 +1503,8 @@ document.addEventListener('click',async event=>{
   if(d.privateMaintenance){void openPrivateMaintenance(d.privateMaintenance);return;}
   const panel=privatePanel();
   if(!privateActive(panel,panel?.owner))return;
-  if(Object.hasOwn(d,'privateAddContact')){openPrivateContactForm();return;}
+  if(Object.hasOwn(d,'privateAddRecord')){openPrivateMaintenanceForm(panel.vehicleId,panel.contacts||[]);return;}
+   if(Object.hasOwn(d,'privateAddContact')){openPrivateContactForm();return;}
   if(d.privateEditContact||d.privateShareContact){
     const contact=panel.contacts?.find(c=>c.id===(d.privateEditContact||d.privateShareContact));
     if(contact){if(d.privateEditContact)openPrivateContactForm(contact);else void openPrivateShare(contact);}
