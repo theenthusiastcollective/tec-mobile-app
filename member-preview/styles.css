@@ -797,7 +797,7 @@ html[data-tec-platform="ios"],html[data-tec-platform="ios"] body{
   color:var(--red-highlight);
 }
 [data-tec-accent]:not([data-tec-accent="red"]) .dashboard-nav[data-current="shop"]{
-  --dashboard-active-label:inset(57% 4.5% 25% 85.5%);
+  --dashboard-active-label:inset(24% 4.5% 25% 85.5%);
 }
 [data-tec-accent]:not([data-tec-accent="red"]) :is(.dashboard-nav.tabbar,.dashboard-nav.tabbar[data-current="liveMap"])::after,
 [data-tec-accent]:not([data-tec-accent="red"]) .dashboard-live-active{
@@ -862,3 +862,83 @@ html[data-tec-platform="ios"],html[data-tec-platform="ios"] body{
 .sale-filter{display:flex;align-items:center;gap:12px;margin:14px 0;color:var(--text);font-size:.875rem;font-weight:700}
 .sale-filter select{min-width:0;flex:1;min-height:44px;padding:8px 12px;border:1px solid #ffffff20;border-radius:8px;background:#151a22;color:var(--text);font:inherit}
 .form-sheet [data-sale-form] select[name=category]{display:block;width:100%;margin-top:5px;min-height:44px;padding:10px;background:var(--panel);color:var(--text);border:1px solid #454a53;border-radius:6px;font:inherit}
+
+/* TEC theme: a single, restrained outline and matching gradient across app surfaces. */
+:root{--theme-outline:var(--red-mid);--theme-outline:color-mix(in srgb,var(--red-highlight) 48%,#181b22);--theme-wash:var(--red-deep);--theme-wash:color-mix(in srgb,var(--brand-red) 25%,#171a21);--line:var(--theme-outline)}
+/* Only affect existing borders; do not create borders on borderless layout elements.
+   Preserve meaningful live-map/notification status colors and individual swatch colors. */
+html[data-tec-accent] :is(#member-app,#sheet) :where(*:not(.live-map *,.live-map-tools *,.live-map-tools,.live-map-credit,.live-member-pin,.live-pin-selected,.map-icon-default,.chat-bubble:has(.chat-unread:not([hidden])),.chat-unread,.chat-unread *,.accent-options button,.accent-options button *)){border-color:var(--theme-outline)}
+html[data-tec-accent] :is(#member-app,#sheet) :where(button[aria-pressed=true]:not(.live-map *,.live-map-tools *,.accent-options button),button[aria-selected=true],.my-garage-shortcut[aria-current=page],.map-icon-option input:checked){border-color:var(--red-highlight)}
+html[data-tec-accent] :is(#member-app,#sheet) :where(button,input,textarea,select,a):focus-visible{outline-color:var(--red-highlight)}
+html[data-tec-accent] dialog[open]{border-color:var(--theme-outline)}
+html[data-tec-accent] :is(.build-tile,.vehicle-card,.event-ticket,.member-list-row,.home-feature > summary,.shop-merch-card,.personal-vehicle,.garage-photo-slide,.event-venue-details,.settings-actions,.moderation-actions,.chat-thread,.dm-conversation,.sale-card,.maintenance-card,.maintenance-record){border-color:var(--theme-outline)}
+.build-caption{background:linear-gradient(125deg,var(--theme-wash),#171921 73%);border-top-color:var(--theme-outline)}
+.build-caption small{color:var(--muted)}
+.vehicle-copy{background:radial-gradient(ellipse at 0 0,var(--theme-wash),transparent 65%),#14181e}
+.member-list-row{background:linear-gradient(125deg,var(--theme-wash),#14181e 73%)}
+.event-ticket{background:radial-gradient(ellipse at 100% 0,var(--theme-wash),transparent 55%),#11151a}
+.ticket-stub{background:linear-gradient(165deg,var(--theme-wash),#0d1116 75%)}
+.shop-merch-card{background:linear-gradient(var(--theme-wash),#101115)}
+.app-header:after{box-shadow:0 1px var(--red-deep),0 3px 12px var(--theme-wash)}
+html[data-tec-accent] :is(.gallery-grid .gallery-button,.gallery-photo-details img,.lightbox img){border:1px solid var(--theme-outline);border-radius:7px;overflow:hidden}
+.gallery-grid .gallery-button{width:100%}
+.gallery-grid .gallery-button img{border:0}
+html[data-tec-accent] .header-actions .settings-gear{border:1px solid var(--theme-outline);background:linear-gradient(170deg,var(--brand-red),var(--red-mid) 55%,var(--red-deep));box-shadow:inset 0 1px #ffffff2e,0 2px 6px #0009;color:#fff;border-radius:7px}
+.header-actions .settings-gear svg{width:23px;height:23px;stroke-width:1.8}
+/* Keep the native version injection target but reserve space for it only in Settings. */
+#tec-app-version{display:none!important}
+.settings-version{margin:16px 0 0;text-align:center;color:var(--muted);font-size:.75rem;line-height:1.35}
+.settings-version:empty{display:none}
+.settings-actions form{margin:0}
+.settings-actions .settings-privacy{display:flex;min-height:44px;align-items:center;justify-content:center;padding:6px 8px;border:1px solid var(--theme-outline);border-radius:6px;background:linear-gradient(#272a32,#17191f);color:#d9dbe1;font-size:.875rem;font-weight:700;text-decoration:none}
+.app-footer .app-motto{padding:4px 8px 2px}
+.accent-settings{border-color:var(--theme-outline)}
+.accent-options{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.accent-options button,.accent-options button[aria-pressed="true"]{position:relative;min-width:0;min-height:0;aspect-ratio:1;width:100%;padding:0;border:1px solid var(--swatch-light);border-radius:7px;background:linear-gradient(170deg,var(--swatch-base),var(--swatch-mid) 55%,var(--swatch-deep));box-shadow:inset 0 1px #ffffff30,0 2px 6px #0009}
+.accent-options button[aria-pressed="true"]::after{content:'✓';font-size:clamp(14px,5vw,20px);color:#fff;text-shadow:0 1px 3px #000;font-weight:700}
+.accent-options [data-accent-color="red"]{--swatch-light:#ed3939;--swatch-base:#c30101;--swatch-mid:#8f0101;--swatch-deep:#4e0000}
+.accent-options [data-accent-color="blue"]{--swatch-light:#6ea9ff;--swatch-base:#205ab2;--swatch-mid:#183e78;--swatch-deep:#0a1d3c}
+.accent-options [data-accent-color="green"]{--swatch-light:#77d29a;--swatch-base:#247044;--swatch-mid:#1c4c32;--swatch-deep:#0c2719}
+.accent-options [data-accent-color="yellow"]{--swatch-light:#e3c15e;--swatch-base:#89671a;--swatch-mid:#604a15;--swatch-deep:#32260b}
+.accent-options [data-accent-color="orange"]{--swatch-light:#ffad70;--swatch-base:#a54a18;--swatch-mid:#71330f;--swatch-deep:#391807}
+.accent-options [data-accent-color="purple"]{--swatch-light:#c29aff;--swatch-base:#753cb0;--swatch-mid:#522785;--swatch-deep:#271344}
+/* The approved navigation artwork is unchanged. Illuminate its icon AND label. */
+.dashboard-nav[data-current="home"]{--dashboard-active-label:inset(24% 85.5% 26% 5.5%)}
+.dashboard-nav[data-current="events"]{--dashboard-active-label:inset(24% 68.2% 26% 20.2%)}
+.dashboard-nav[data-current="liveMap"]{--dashboard-active-label:inset(24% 54.5% 29% 37.3%)}
+.dashboard-nav[data-current="members"]{--dashboard-active-label:inset(24% 35.1% 26% 50.9%)}
+.dashboard-nav[data-current="photos"]{--dashboard-active-label:inset(24% 19.4% 26% 68%)}
+html[data-tec-accent] .dashboard-nav[data-current="shop"]{--dashboard-active-label:inset(24% 4.5% 25% 85.5%)}
+html[data-tec-accent] :is(.dashboard-nav.tabbar,.dashboard-nav.tabbar[data-current="liveMap"])::after,html[data-tec-accent] .dashboard-live-active{filter:url(#dashboard-nav-accent)}
+
+/* Private My Garage directory and service log, matching the existing dark action buttons. */
+.private-garage-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.private-garage-heading .page-title{min-width:0;margin:0;white-space:nowrap}
+.private-garage-heading .action{flex:none;text-transform:none;letter-spacing:0;padding:8px 10px;font-size:.75rem}
+.private-vehicle-actions{display:flex;gap:8px;margin:12px 0 0}
+.private-vehicle-actions .action{flex:1;min-width:0;padding:8px 6px;font-size:.75rem;letter-spacing:0;text-transform:none;white-space:nowrap}
+.private-contact-card,.private-maintenance-card{display:block;margin:12px 0;padding:12px;border:1px solid var(--theme-outline);border-radius:10px;background:linear-gradient(125deg,var(--theme-wash),#14181e 73%);box-shadow:0 3px 6px #0008}
+.private-contact-info h3{font-size:clamp(.85rem,3.6vw,1rem);line-height:1.4;margin:0 0 7px;white-space:normal;overflow-wrap:anywhere}
+.private-contact-info p,.private-maintenance-card p{font-size:.875rem;line-height:1.45;margin:3px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.private-card-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:9px}
+.private-card-actions .action,.private-record-delete{min-height:34px;padding:6px 11px;font-size:.75rem;letter-spacing:0;text-transform:none}
+.private-share-contact svg{width:20px;height:20px}
+.private-garage-panel label{display:block}
+.private-garage-panel select{display:block;width:100%;min-height:44px;padding:9px;margin:5px 0 0;background:var(--panel);color:var(--text);border:1px solid var(--theme-outline);border-radius:6px;font:inherit}
+.private-garage-panel .action{text-transform:none;letter-spacing:0}
+.private-share-preview{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid var(--theme-outline);border-radius:8px;background:#14181e}
+.private-vehicle-title{font-weight:700;overflow-wrap:anywhere;color:var(--muted)}
+.private-cost-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.private-cost-fields label{min-width:0;font-size:.75rem}
+.private-cost-fields input{width:100%;min-width:0}
+.private-notes,.private-record-notes{border:1px solid var(--theme-outline);border-radius:7px;padding:8px;margin:8px 0;background:#14181e}
+.private-notes summary,.private-record-notes summary{cursor:pointer;font-size:.875rem;font-weight:600}
+.private-notes .private-notes-label{margin:7px 0 0}
+.private-notes textarea{margin:0}
+.private-records-title{font-size:.85rem;margin:20px 0 5px}
+.private-maintenance-head{display:flex;flex-wrap:wrap;gap:5px 10px;align-items:baseline}
+.private-maintenance-head strong{flex:1 1 100%;font-size:.875rem;overflow-wrap:anywhere}
+.private-maintenance-head span,.private-cost-summary span{font-size:.75rem;color:var(--muted)}
+.private-cost-summary{display:flex;flex-wrap:wrap;gap:6px 12px;margin:7px 0}
+.private-record-delete{display:flex;margin:8px 0 0 auto}
+@media(max-width:340px){.private-garage-heading{flex-wrap:wrap}.private-garage-heading .action{width:100%}}
