@@ -36,6 +36,7 @@ function saleCard(listing) {
 async function loadSaleListings(append=false) {
   const list=$('[data-sale-list]');
   if (!list || list.saleLoading) return;
+  const filter=$('[data-sale-filter]');if(filter)filter.value=saleFilter;
   const owner=member.id;
   if (!append) {saleListings=[];saleCursor=null;}
   list.saleLoading=true;
@@ -89,6 +90,7 @@ function saleListingForm(listing=null) {
       <button class="action secondary full" type="submit">${listing?'Save Changes':'Post Listing'}</button>
     </form></div>`,true);
   const form=$('[data-sale-form]');
+  form.elements.category.value=listing?.category||'';
   form.saleEditing=listing?.id||null;
   form.salePhotos=listing?listing.photos.map((src,index)=>({src:clubImage(src),id:listing.photoIds?.[index]||src.split('/').at(-1)})):[];
   form.salePhotoUrls=[];
