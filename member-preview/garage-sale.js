@@ -1,6 +1,9 @@
 'use strict';
 
 let saleScope = 'available';
+let saleFilter = 'All Ads';
+const saleCategories=['Accessories','Auto Parts','Memorabilia','Tools','Vehicles','Wheels and Tires'];
+const saleOptions=(options,selected)=>options.map(label=>`<option value="${esc(label)}"${selected===label?' selected':''}>${esc(label)}</option>`).join('');
 let saleListings = [];
 let saleCursor = null;
 const saleMaxPhotos = 10;
@@ -15,6 +18,7 @@ function garageSalePage() {
       <button type="button" class="action secondary" data-sale-action="browse" aria-pressed="${saleScope==='available'}">Browse</button>
       <button type="button" class="action secondary" data-sale-action="mine" aria-pressed="${saleScope==='mine'}">My Listings</button>
     </div>
+    <label class="sale-filter">Filter Ads<select data-sale-filter>${saleOptions(['All Ads',...saleCategories],saleFilter)}</select></label>
     <div data-sale-list><p class="empty-state" role="status">Loading listings…</p></div>
   </section>`;
 }
@@ -36,6 +40,7 @@ async function loadSaleListings(append=false) {
   if (!append) {saleListings=[];saleCursor=null;}
   list.saleLoading=true;
   const params=new URLSearchParams(saleScope==='mine'?{mine:'1'}:{});
+  if(saleFilter!=='All Ads')params.set('category',saleFilter);
   if (append&&saleCursor) params.set('before',saleCursor);
   try {
     const next=await request('/api/garage-sale?'+params);
@@ -44,7 +49,7 @@ async function loadSaleListings(append=false) {
     saleCursor=next.nextBefore;
     list.innerHTML=saleListings.length?saleListings.map(saleCard).join('')+
       (saleCursor?'<button type="button" class="action secondary full" data-sale-action="more">Load More</button>':''):
-      `<p class="empty-state">${saleScope==='mine'?'You haven’t posted any listings yet.':'No listings yet.'}</p>`;
+      `<p class="empty-state">${saleFilter!=='All Ads'?'No listings in this category.':saleScope==='mine'?'You haven’t posted any listings yet.':'No listings yet.'}</p>`;
   } catch(error) {
     if (list.isConnected) list.insertAdjacentHTML('beforeend',`<p role="alert">${esc(error.message)}
       <button type="button" class="action secondary" data-sale-action="${append?'more':'retry'}">Retry</button></p>`);
@@ -72,6 +77,7 @@ function saleListingForm(listing=null) {
   if(listing&&!listing.mine)return;
   sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">${listing?'Edit Listing':'Add Listing'}</h2>
     <form data-sale-form>
+      <label>Category<select name="category" required><option value="" disabled${!listing?.category?' selected':''}>Choose Category</option>${saleOptions(saleCategories,listing?.category)}</select></label>
       <label>Title<input name="title" maxlength="80" value="${esc(listing?.title||'')}" required></label>
       <label>Price ($)<input name="price" inputmode="decimal" maxlength="10" value="${listing?(listing.priceCents/100).toFixed(2):''}" required></label>
       <label>Description<textarea name="description" maxlength="1200" rows="4" required>${esc(listing?.description||'')}</textarea></label>
@@ -142,6 +148,7 @@ document.addEventListener('click',async event=>{
 });
 
 document.addEventListener('change',event=>{
+  if(event.target.matches('[data-sale-filter]')){const choice=event.target.value;if(choice==='All Ads'||saleCategories.includes(choice)){saleFilter=choice;render();}return;}
   if (!event.target.matches('[data-sale-form] input[name="photos"]')) return;
   const form=event.target.form;
   if(form.saleSaving)return;
@@ -164,11 +171,11 @@ document.addEventListener('submit',async event=>{
   const errorLine=form.querySelector('.form-error');
   const fields=form.elements;
   const title=fields.title.value.trim(),description=fields.description.value.trim();
-  const price=fields.price.value.trim();
+  const price=fields.price.value.trim(),category=fields.category.value;
   const photos=[...form.salePhotos];
   errorLine.textContent='';
-  if (!title||!description||!/^\d{1,6}(?:\.\d{1,2})?$/.test(price)||photos.length>saleMaxPhotos) {
-    errorLine.textContent='Enter a title, description, and valid price. Choose up to 10 photos.';
+  if (!saleCategories.includes(category)||!title||!description||!/^\d{1,6}(?:\.\d{1,2})?$/.test(price)||photos.length>saleMaxPhotos) {
+    errorLine.textContent='Choose a category and enter a title, description, and valid price. Choose up to 10 photos.';
     return;
   }
   form.saleSaving=true;
@@ -187,10 +194,11 @@ document.addEventListener('submit',async event=>{
     }
     if (member?.id!==owner||!form.isConnected) return;
     status.textContent=form.saleEditing?'Saving changes…':'Posting listing…';
-    await request('/api/garage-sale/'+form.saleId,form.saleEditing?'PATCH':'PUT',{...(form.saleEditing?{action:'edit'}:{}),title,description,priceCents:Math.round(Number(price)*100),photoIds:photos.map(photo=>photo.id)});
+    await request('/api/garage-sale/'+form.saleId,form.saleEditing?'PATCH':'PUT',{...(form.saleEditing?{action:'edit'}:{}),title,description,category,priceCents:Math.round(Number(price)*100),photoIds:photos.map(photo=>photo.id)});
     if (member?.id!==owner) return;
     if (form.isConnected) dialog.close();
     saleScope='mine';
+    saleFilter='All Ads';
     if (view==='garageSale') render();
     toast(form.saleEditing?'Listing updated.':'Listing posted.');
   } catch(error) {
