@@ -123,45 +123,82 @@ function appAppearance() {
   return appAppearanceRequest;
 }
 
-let landingAppearancePending = false;
-async function applyLandingAppearance() {
-  const screen = $('#tec-splash');
-  const image = screen?.querySelector('.launch-art img');
-  if (!image || screen.hidden || landingAppearancePending) return;
+const landingDefaultImage='assets/tec-splash-corvette.webp';
+const landingCacheKey='tec-landing-appearance-v1';
+const landingCustomPath=/^\/api\/app-assets\/landing-[0-9a-f]{16}$/;
+let landingAppearancePending=false;
+let landingCacheRestored=false;
+let landingFreshApplied=false;
 
-  landingAppearancePending = true;
+function landingSource(landing) {
+  return landingCustomPath.test(landing?.image||'')?landing.image:landingDefaultImage;
+}
+function readLandingCache() {
+  try { return JSON.parse(localStorage.getItem(landingCacheKey)||'null'); } catch { return null; }
+}
+function writeLandingCache(landing) {
+  try { localStorage.setItem(landingCacheKey,JSON.stringify(landing)); } catch {}
+}
+function landingCrop(image,landing) {
+  const clamp=(n,min,max,fallback)=>Number.isFinite(Number(n))?Math.min(max,Math.max(min,Number(n))):fallback;
+  const x=clamp(landing?.x,0,100,50),y=clamp(landing?.y,0,100,57);
+  const scale=clamp(landing?.zoom,100,250,100)/100;
+  image.style.objectPosition=image.style.transformOrigin=`${x}% ${y}%`;
+  image.style.transform=`scale(${scale})`;
+}
+function landingTagline(screen,landing) {
+  if(Array.isArray(landing?.tagline)&&landing.tagline.length===3) {
+    screen.querySelectorAll('.launch-slogan > *').forEach((node,i)=>{node.textContent=landing.tagline[i];});
+  }
+}
+async function decodedLanding(screen,landing,stillCurrent) {
+  const source=landingSource(landing);
+  const current=screen.querySelector('.launch-art img');
+  if(!current||!stillCurrent())return false;
+  // Reuse the currently displayed image if it is already decoded.
+  if(current.getAttribute('src')===source&&current.complete&&current.naturalWidth){
+    landingCrop(current,landing);landingTagline(screen,landing);return true;
+  }
+  const candidate=new Image();
+  candidate.alt='';candidate.decoding='async';candidate.fetchPriority='high';
+  candidate.src=source;
   let timer;
-  const deadline = new Promise(resolve=>{timer=setTimeout(()=>resolve(null),4000);});
   try {
-    const landing = (await Promise.race([appAppearance(), deadline]))?.landing;
-    if (!landing && !image.hidden) return;
-
-    const defaultImage = 'assets/tec-splash-corvette.webp';
-    const customImage = /^\/api\/app-assets\/landing-[0-9a-f]{16}$/.test(landing?.image || '');
-    let source = defaultImage;
-    if (customImage) {
-      const candidate = new Image();
-      candidate.src = landing.image;
-      const ready = await Promise.race([candidate.decode().then(()=>true,()=>false), deadline]);
-      if (ready) source = landing.image;
-      else if (!image.hidden) return;
+    const ready=await Promise.race([candidate.decode().then(()=>true,()=>false),
+      new Promise(resolve=>{timer=setTimeout(()=>resolve(false),8000);})]);
+    if(!ready||!stillCurrent())return false;
+    const previous=screen.querySelector('.launch-art img');
+    if(!previous)return false;
+    landingCrop(candidate,landing);
+    previous.replaceWith(candidate);
+    landingTagline(screen,landing);
+    return true;
+  } finally {clearTimeout(timer);}
+}
+async function applyLandingAppearance() {
+  const screen=$('#tec-splash');
+  const image=screen?.querySelector('.launch-art img');
+  if(!image)return;
+  // Never wait for an API response before showing bundled artwork.
+  if(!image.getAttribute('src'))image.src=landingDefaultImage;
+  image.hidden=false;
+  if(screen.hidden||landingAppearancePending)return;
+  landingAppearancePending=true;
+  let timer;
+  try {
+    // Try the last successful published settings immediately, in parallel with refresh.
+    if(!landingCacheRestored){
+      landingCacheRestored=true;
+      const cached=readLandingCache();
+      if(cached&&typeof cached==='object')void decodedLanding(screen,cached,()=>!landingFreshApplied).catch(()=>{});
     }
-
-    if (Array.isArray(landing?.tagline) && landing.tagline.length === 3) {
-      screen.querySelectorAll('.launch-slogan > *').forEach((node,i)=>{node.textContent=landing.tagline[i];});
-    }
-    if (landing && (!customImage || source !== defaultImage)) {
-      const x = Math.min(100,Math.max(0,Number(landing.x)||0));
-      const y = Math.min(100,Math.max(0,Number(landing.y)||0));
-      const scale = Math.min(2.5,Math.max(1,Number(landing.zoom)/100||1));
-      image.style.objectPosition = image.style.transformOrigin = `${x}% ${y}%`;
-      image.style.transform = `scale(${scale})`;
-    }
-    image.src = source;
-    image.hidden = false;
+    const response=await Promise.race([appAppearance(),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),8000);})]);
+    const landing=response?.landing;
+    if(!landing)return;
+    if(await decodedLanding(screen,landing,()=>true)){landingFreshApplied=true;writeLandingCache(landing);}
   } finally {
     clearTimeout(timer);
-    landingAppearancePending = false;
+    landingAppearancePending=false;
   }
 }
 void applyLandingAppearance();
