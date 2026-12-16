@@ -197,7 +197,7 @@ const tecContactMemberId = 'm_09f3cdcda8904ac580328fe56806290d';
 
 const accentColors = [
   ['red','TEC Red'], ['blue','Blue'], ['green','Green'],
-  ['yellow','Yellow'], ['orange','Orange']
+  ['yellow','Yellow'], ['orange','Orange'], ['purple','Purple']
 ];
 const accentStorageKey = 'tec-accent-color';
 let accentColor = 'red';
