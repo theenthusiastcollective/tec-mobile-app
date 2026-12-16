@@ -830,3 +830,8 @@ img.member-list-thumbnail {
 .sale-segmented button.action.secondary{min-height:43px;text-transform:none;letter-spacing:0;border:1px solid #343b48;background:linear-gradient(150deg,#303640,#181c24 60%,#10141b);color:#f0efec}
 .sale-segmented button.action.secondary[aria-pressed="true"]{border-color:var(--red-highlight);color:var(--red-highlight)}
 .sale-page-heading .action,.sale-card .action,.sale-photo-picker .action,.vehicle-detail-actions .action[data-sale-message],.vehicle-detail-actions .action[data-sale-status]{text-transform:none;letter-spacing:0}
+
+/* Filter listings without adding category text to listing cards. */
+.sale-filter{display:flex;align-items:center;gap:12px;margin:14px 0;color:var(--text);font-size:.875rem;font-weight:700}
+.sale-filter select{min-width:0;flex:1;min-height:44px;padding:8px 12px;border:1px solid #ffffff20;border-radius:8px;background:#151a22;color:var(--text);font:inherit}
+.form-sheet [data-sale-form] select[name=category]{display:block;width:100%;margin-top:5px;min-height:44px;padding:10px;background:var(--panel);color:var(--text);border:1px solid #454a53;border-radius:6px;font:inherit}
