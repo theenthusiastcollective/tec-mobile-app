@@ -222,9 +222,9 @@ function showSettings() {
   modalRequest++;
   sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Settings</h2>
     <fieldset class="accent-settings">
-      <legend>Accent Color</legend>
+      <legend>Theme Color</legend>
       <div class="accent-options">${accentColors.map(([id,label])=>
-        `<button type="button" data-accent-color="${id}" aria-pressed="${id===accentColor}"><span aria-hidden="true"></span>${label}</button>`
+        `<button type="button" data-accent-color="${id}" aria-label="${esc(label)}" title="${esc(label)}" aria-pressed="${id===accentColor}"></button>`
       ).join('')}</div>
     </fieldset>
     <div class="settings-actions">
@@ -233,8 +233,11 @@ function showSettings() {
       <button type="button" data-action="recover">Reset Password</button>
       <button type="button" data-action="delete-account">Delete Account</button>
       <button type="button" data-action="contact-tec">Contact The Enthusiast Collective</button>
+      <form data-form="logout">${errorLine}<button type="submit" class="action secondary full">Sign out</button></form>
+      <a class="settings-privacy" href="https://teccarclub.com/privacy.html">Privacy Policy</a>
     </div>
-    <p class="form-error" data-settings-status role="status"></p></div>`,true);
+    <p class="form-error" data-settings-status role="status"></p>
+    <p class="settings-version">${esc($('#tec-app-version')?.textContent?.trim()||'')}</p></div>`,true);
   const button = dialog.querySelector('[data-action="push-enable"]');
   if (button) void refreshSettingsPush(button,owner);
 }
@@ -548,8 +551,7 @@ function setMember(profile) {
   member=profile.member;
   void prepareLiveMap(member.id);
   vehicles=profile.vehicles.map(row=>asVehicle(row,member.name,true));
-  $('.account-mark').textContent=firstName().slice(0,1).toUpperCase();
-  $('.avatar').setAttribute('aria-label','Member account');
+  $('.avatar').setAttribute('aria-label','Settings');
   splash.hidden=true; shell.hidden=false;
 }
 async function startMember({splashLogin, requireSession = false} = {}) {
@@ -623,9 +625,9 @@ async function refresh() {
   }
 }
 function garagePage() {
-  return `<section class="page"><h1 class="page-title">MY GARAGE</h1>${vehicles.map(v=>`<article class="vehicle-card">${garagePhotoRail(v)}
+  return `<section class="page"><div class="private-garage-heading"><h1 class="page-title">MY GARAGE</h1><button class="action secondary" type="button" data-private-contacts-open>Shop Contacts</button></div>${vehicles.map(v=>`<article class="vehicle-card">${garagePhotoRail(v)}
     <div class="vehicle-copy"><h2>${esc(v.title)}</h2><p>${esc(v.mods)}</p>
-      <button class="action secondary" data-vehicle="${esc(v.id)}">View/Edit</button>
+      <div class="private-vehicle-actions"><button class="action secondary" data-vehicle="${esc(v.id)}">View/Edit</button><button type="button" class="action secondary" data-private-maintenance="${esc(v.id)}">Maintenance</button></div>
       ${vehicles.length>1 ? `<label class="primary-vehicle-choice"><input type="checkbox" data-primary-vehicle="${esc(v.id)}"
         aria-label="Make ${esc(v.title)} the primary vehicle" ${v.primary?'checked':''} ${primaryVehicleSave?'disabled':''}> Make Primary Vehicle</label>` : ''}
     </div></article>`).join('')}
@@ -685,7 +687,7 @@ function galleryResults() {
   const visible = visibleGalleryPhotos();
   if (!visible.length) return `<p class="empty-state">${galleryEventId ? 'No photos for this event yet.' : 'No photos yet.'}</p>`;
   return `<div class="gallery-grid">${visible.map((p,i) =>
-    `<article class="gallery-photo"><button class="gallery-button gallery-photo" data-photo="${i}"><img src="${esc(p.url)}" alt="TEC member photo ${i+1}" loading="lazy">${p.caption?`<span class="gallery-caption">${esc(p.caption)}</span>`:''}</button></article>`
+    `<article class="gallery-photo"><button class="gallery-button gallery-photo" data-photo="${i}"><img src="${esc(p.url)}" alt="TEC member photo ${i+1}" loading="lazy"></button></article>`
   ).join('')}</div>`;
 }
 async function loadGalleryEvent(eventId) {
@@ -1299,9 +1301,7 @@ document.addEventListener('click',async event=>{
       <p data-upload-status role="status" aria-live="polite"></p>
       ${errorLine}<button class="action full">Upload photos</button>
     </form></div>`, true);
-  else if(d.action==='about')sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">${esc(member.name)}</h2><button class="action secondary full" data-action="settings">Settings</button>
-    <form data-form="logout">${errorLine}<button class="action secondary full">Sign out</button></form><p><a href="https://teccarclub.com/privacy.html">Privacy Policy</a></p></div>`);
-  else if(d.action==='settings')showSettings();
+  else if(d.action==='settings'||d.action==='about')showSettings();
   else if(d.action==='delete-account')showDeleteAccount();
   else if(d.action==='report-content')showReport(d.reportType,d.reportTarget);
   else if(d.action==='garage-block')await toggleGarageBlock(button,d.peerId);
@@ -1389,3 +1389,158 @@ if (!splashLaunch) {
     if (!member && launchOptions.has('register')) showRegistration();
   }).catch(error=>resetSession(error.message));
 }
+
+
+'use strict';
+const privateServices=['Oil Change','Spark Plugs','Brakes','Tires','Balance/Rotation','Alignment','Performance Upgrade'];
+const privateMoney=cents=>cents==null?'—':new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100);
+const privateDate=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+const privatePanel=()=>dialog.querySelector('[data-private-panel]');
+const privateActive=(panel,owner)=>!!panel&&panel.isConnected&&dialog.open&&member?.id===owner;
+const privateSheet=(title,contents)=>{
+  if(!member)return null;
+  modalRequest++;
+  sheet(`<div class="form-sheet private-garage-panel" data-private-panel>${closeButton()}<h2 id="sheet-title">${esc(title)}</h2>${contents}</div>`,true);
+  const panel=privatePanel();panel.owner=member.id;return panel;
+};
+const privateContactPath='/api/shop-contacts';
+const privateForwardIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 7 7-7 7M21 12h-9a7 7 0 0 0-7 7v1"/></svg>';
+function privateContactCard(contact) {
+  return `<article class="private-contact-card"><div class="private-contact-info"><h3>${esc(contact.shopName)}</h3>
+    ${contact.contactName?`<p>${esc(contact.contactName)}</p>`:''}
+    ${contact.phone?`<p>${esc(contact.phone)}</p>`:''}
+    ${contact.address?`<p>${esc(contact.address)}</p>`:''}</div>
+    <div class="private-card-actions"><button type="button" class="action secondary" data-private-edit-contact="${esc(contact.id)}">Edit</button>
+    <button type="button" class="action secondary private-share-contact" data-private-share-contact="${esc(contact.id)}" aria-label="Share ${esc(contact.shopName)}">${privateForwardIcon}</button></div></article>`;
+}
+async function openPrivateContacts(){
+  const panel=privateSheet('Shop Contacts',`<button type="button" class="action secondary full" data-private-add-contact>Add Shop Contact</button><div data-private-contacts><p class="empty-state">Loading shop contacts…</p></div>`);
+  if(!panel)return;
+  try{
+    const {contacts}=await request(privateContactPath);
+    if(!privateActive(panel,panel.owner))return;
+    panel.contacts=contacts;
+    panel.querySelector('[data-private-contacts]').innerHTML=contacts.length?contacts.map(privateContactCard).join(''):'<p class="empty-state">No shop contacts yet.</p>';
+  }catch(error){if(privateActive(panel,panel.owner))panel.querySelector('[data-private-contacts]').innerHTML=`<p role="alert">${esc(error.message)}</p><button class="action secondary full" type="button" data-private-contacts-open>Retry</button>`;}
+}
+function openPrivateContactForm(contact=null){
+  const panel=privateSheet(contact?'Edit Shop Contact':'Add Shop Contact',`<form data-private-form="contact">
+    <label>Shop Name<input name="shopName" maxlength="120" required value="${esc(contact?.shopName||'')}"></label>
+    <label>Contact Name<input name="contactName" maxlength="100" value="${esc(contact?.contactName||'')}"></label>
+    <label>Phone Number<input name="phone" type="tel" maxlength="40" value="${esc(contact?.phone||'')}"></label>
+    <label>Address<textarea name="address" maxlength="240" rows="2">${esc(contact?.address||'')}</textarea></label>
+    ${errorLine}<button type="submit" class="action secondary full">${contact?'Save Changes':'Add Shop Contact'}</button>
+    ${contact?`<button type="button" class="action secondary full" data-private-delete-contact="${esc(contact.id)}">Delete Contact</button>`:''}
+    <button type="button" class="action secondary full" data-private-contacts-open>Back to Shop Contacts</button></form>`);
+  if(panel)panel.contact=contact;
+}
+async function openPrivateShare(contact){
+  const text=[contact.shopName,contact.contactName&&`Contact: ${contact.contactName}`,contact.phone&&`Phone: ${contact.phone}`,contact.address&&`Address: ${contact.address}`].filter(Boolean).join('\n');
+  const panel=privateSheet('New Private Message',`<label>Choose Recipient<select data-private-share-recipient disabled><option value="">Loading members…</option></select></label><p class="private-share-preview">${esc(text)}</p><p class="form-error" role="status"></p>`);
+  if(!panel)return;
+  panel.shareText=text;
+  try{
+    const {recipients}=await request('/api/direct-messages?recipients=1');
+    if(!privateActive(panel,panel.owner))return;
+    const select=panel.querySelector('[data-private-share-recipient]');
+    select.innerHTML=`<option value="" selected disabled>${recipients.length?'Select a member':'No members available'}</option>`+recipients.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
+    select.value='';select.disabled=!recipients.length;
+    panel.recipients=recipients;
+  }catch(error){if(privateActive(panel,panel.owner))panel.querySelector('.form-error').textContent=error.message;}
+}
+function privateMaintenanceCard(record){
+  return `<article class="private-maintenance-card"><div class="private-maintenance-head"><strong>${esc(record.service)}</strong><span>${esc(record.date)}</span><span>${Number(record.mileage).toLocaleString('en-US')} mi</span></div>
+    ${record.description?`<p>${esc(record.description)}</p>`:''}
+    ${record.notes?`<details class="private-record-notes"><summary>Notes</summary><p>${esc(record.notes)}</p></details>`:''}
+    ${(record.materialsCents!=null||record.laborCents!=null)?`<div class="private-cost-summary"><span>Materials: ${privateMoney(record.materialsCents)}</span><span>Labor: ${privateMoney(record.laborCents)}</span></div>`:''}
+    ${record.performedBy?`<p>Work performed by: ${esc(record.performedBy)}</p>`:''}
+    <button type="button" class="action secondary private-record-delete" data-private-delete-record="${esc(record.id)}">Delete</button></article>`;
+}
+async function openPrivateMaintenance(vehicleId){
+  const vehicle=vehicles.find(v=>v.id===vehicleId);
+  if(!vehicle||!member)return;
+  const panel=privateSheet('Maintenance',`<p class="private-vehicle-title">${esc(vehicle.title)}</p>
+    <div data-private-maintenance-content><p class="empty-state">Loading records…</p></div>`);
+  if(!panel)return;
+  panel.vehicleId=vehicleId;
+  const path='/api/vehicles/'+encodeURIComponent(vehicleId)+'/maintenance';
+  try{
+    const [{records},{contacts}]=await Promise.all([request(path),request(privateContactPath)]);
+    if(!privateActive(panel,panel.owner))return;
+    panel.contacts=contacts;
+    panel.querySelector('[data-private-maintenance-content]').innerHTML=`<form data-private-form="maintenance">
+      <label>Date<input name="date" type="date" value="${privateDate()}" required></label>
+      <label>Mileage<input name="mileage" inputmode="numeric" pattern="[0-9]{1,7}" maxlength="7" required></label>
+      <label>Service<select name="service" required><option value="" disabled selected>Choose Service</option>${privateServices.map(service=>`<option value="${esc(service)}">${esc(service)}</option>`).join('')}</select></label>
+      <details class="private-notes"><summary>Notes</summary><label class="private-notes-label"><textarea name="notes" aria-label="Service notes" rows="3" maxlength="500"></textarea></label></details>
+      <div class="private-cost-fields"><label>Materials Cost ($)<input name="materials" inputmode="decimal" placeholder="0.00" maxlength="10"></label><label>Labor Cost ($)<input name="labor" inputmode="decimal" placeholder="0.00" maxlength="10"></label></div>
+      <label>Work Performed By<select name="shopId"><option value="self">Self</option>${contacts.map(contact=>`<option value="${esc(contact.id)}">${esc(contact.shopName)}</option>`).join('')}</select></label>
+      ${errorLine}<button type="submit" class="action secondary full">Add Record</button></form>
+      <h3 class="private-records-title">Maintenance Records</h3>${records.length?records.map(privateMaintenanceCard).join(''):'<p class="empty-state">No maintenance records yet.</p>'}`;
+    panel.querySelector('[name="service"]').value='';
+  }catch(error){if(privateActive(panel,panel.owner))panel.querySelector('[data-private-maintenance-content]').innerHTML=`<p role="alert">${esc(error.message)}</p><button type="button" class="action secondary full" data-private-maintenance="${esc(vehicleId)}">Retry</button>`;}
+}
+function privateCents(value){
+  const raw=value.trim();
+  if(!raw)return null;
+  if(!/^\d{1,7}(?:\.\d{1,2})?$/.test(raw))throw new Error('Enter valid costs with up to two decimal places.');
+  return Math.round(Number(raw)*100);
+}
+document.addEventListener('change',event=>{
+  const panel=privatePanel(),select=event.target;
+  if(!privateActive(panel,panel?.owner))return;
+  if(select.matches('[data-private-share-recipient]')){
+    if(!panel.recipients?.some(recipient=>recipient.id===select.value))return;
+    const peer=select.value;
+    openDirectThread(peer,new Map([[peer,{text:panel.shareText}]]));
+  }
+});
+document.addEventListener('click',async event=>{
+  const button=event.target.closest('button');
+  if(!button||!member)return;
+  const d=button.dataset;
+  if(Object.hasOwn(d,'privateContactsOpen')){void openPrivateContacts();return;}
+  if(d.privateMaintenance){void openPrivateMaintenance(d.privateMaintenance);return;}
+  const panel=privatePanel();
+  if(!privateActive(panel,panel?.owner))return;
+  if(Object.hasOwn(d,'privateAddContact')){openPrivateContactForm();return;}
+  if(d.privateEditContact||d.privateShareContact){
+    const contact=panel.contacts?.find(c=>c.id===(d.privateEditContact||d.privateShareContact));
+    if(contact){if(d.privateEditContact)openPrivateContactForm(contact);else void openPrivateShare(contact);}
+    return;
+  }
+  if(d.privateDeleteContact||d.privateDeleteRecord){
+    if(!window.confirm(d.privateDeleteContact?'Delete this shop contact?':'Delete this maintenance record?'))return;
+    button.disabled=true;
+    try{
+      const path=d.privateDeleteContact?privateContactPath+'/'+encodeURIComponent(d.privateDeleteContact):'/api/vehicles/'+encodeURIComponent(panel.vehicleId)+'/maintenance/'+encodeURIComponent(d.privateDeleteRecord);
+      await request(path,'DELETE',{});
+      if(privateActive(panel,panel.owner)){if(d.privateDeleteContact)void openPrivateContacts();else void openPrivateMaintenance(panel.vehicleId);}
+    }catch(error){if(privateActive(panel,panel.owner))toast(error.message);}
+    finally{button.disabled=false;}
+  }
+});
+document.addEventListener('submit',async event=>{
+  const form=event.target;
+  const kind=form.dataset.privateForm;
+  if(!kind)return;
+  event.preventDefault();
+  const panel=privatePanel();
+  if(!privateActive(panel,panel?.owner)||!panel.contains(form)||form.dataset.saving)return;
+  const fields=form.elements,button=form.querySelector('[type=submit]'),error=form.querySelector('.form-error');
+  form.dataset.saving='1';button.disabled=true;error.textContent='';
+  try{
+    if(kind==='contact'){
+      const contact=panel.contact,data={shopName:fields.shopName.value,contactName:fields.contactName.value,phone:fields.phone.value,address:fields.address.value};
+      await request(privateContactPath+(contact?'/'+encodeURIComponent(contact.id):''),contact?'PUT':'POST',data);
+      if(privateActive(panel,panel.owner)){toast('Shop contact saved.');void openPrivateContacts();}
+    }else if(kind==='maintenance'){
+      const rawMileage=fields.mileage.value;
+      if(!/^\d{1,7}$/.test(rawMileage)||!privateServices.includes(fields.service.value))throw new Error('Choose a service and enter mileage of up to seven digits.');
+      const data={date:fields.date.value,mileage:Number(rawMileage),service:fields.service.value,notes:fields.notes.value,materialsCents:privateCents(fields.materials.value),laborCents:privateCents(fields.labor.value),shopId:fields.shopId.value};
+      await request('/api/vehicles/'+encodeURIComponent(panel.vehicleId)+'/maintenance','POST',data);
+      if(privateActive(panel,panel.owner)){toast('Maintenance record saved.');void openPrivateMaintenance(panel.vehicleId);}
+    }
+  }catch(err){if(privateActive(panel,panel.owner))error.textContent=err.message;}
+  finally{delete form.dataset.saving;button.disabled=false;}
+});
