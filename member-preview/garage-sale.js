@@ -3,7 +3,7 @@
 let saleScope = 'available';
 let saleListings = [];
 let saleCursor = null;
-const saleMaxPhotos = 4;
+const saleMaxPhotos = 10;
 const salePrice = cents => cents === 0 ? 'Free' : new Intl.NumberFormat('en-US',{
   style:'currency',currency:'USD',minimumFractionDigits:cents % 100 ? 2 : 0
 }).format(cents/100);
@@ -22,10 +22,10 @@ function garageSalePage() {
 function saleCard(listing) {
   const photos=listing.photos.map(clubImage).filter(Boolean).slice(0,saleMaxPhotos);
   return `<article class="vehicle-card sale-card">
-    ${photos.length?`<div class="sale-thumbnail-row" aria-label="Listing photos">${photos.map((src,index)=>`<button type="button" class="sale-thumbnail" data-sale-photo="${esc(src)}" data-sale-id="${esc(listing.id)}" aria-label="Open ${esc(listing.title)} photo ${index+1}"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join('')}</div>`:''}
+    ${photos.length?`<div class="sale-thumbnail-row" role="region" tabindex="0" aria-label="Listing photos, scroll to see more">${photos.map((src,index)=>`<button type="button" class="sale-thumbnail" data-sale-photo="${esc(src)}" data-sale-id="${esc(listing.id)}" aria-label="Open ${esc(listing.title)} photo ${index+1}"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join('')}</div>`:''}
     <div class="vehicle-copy"><div class="sale-heading"><h2>${esc(listing.title)}</h2><strong>${salePrice(listing.priceCents)}</strong></div>
       <div class="vehicle-footer"><span>${listing.status==='sold'?'Sold':esc(listing.sellerName)}</span>
-      <button type="button" class="action secondary" data-sale-listing="${esc(listing.id)}" aria-label="View ${esc(listing.title)}">View</button></div>
+      <div class="sale-card-actions">${listing.mine&&saleScope==='mine'?`<button type="button" class="action secondary" data-sale-edit="${esc(listing.id)}">Edit</button>`:'' }<button type="button" class="action secondary" data-sale-listing="${esc(listing.id)}" aria-label="View ${esc(listing.title)}">View</button></div></div>
     </div></article>`;
 }
 
@@ -62,38 +62,43 @@ function saleListingDetails(listing) {
     <p class="sale-description">${esc(listing.description)}</p>
     <div class="vehicle-detail-actions">
       ${!listing.mine&&listing.status==='available'?`<button type="button" class="action secondary" data-sale-message="${esc(listing.sellerId)}">Message Seller</button>`:''}
+      ${listing.mine?`<button type="button" class="action secondary" data-sale-edit="${esc(listing.id)}">Edit Listing</button>`:''}
       ${listing.mine&&listing.status==='available'?`<button type="button" class="action secondary" data-sale-status="sold" data-sale-id="${esc(listing.id)}">Mark Sold</button>`:''}
       ${listing.canRemove?`<button type="button" class="action secondary" data-sale-status="removed" data-sale-id="${esc(listing.id)}">Remove Listing</button>`:''}
     </div></div>`,true);
 }
 
-function saleListingForm() {
-  sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Add Listing</h2>
+function saleListingForm(listing=null) {
+  if(listing&&!listing.mine)return;
+  sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">${listing?'Edit Listing':'Add Listing'}</h2>
     <form data-sale-form>
-      <label>Title<input name="title" maxlength="80" required></label>
-      <label>Price ($)<input name="price" inputmode="decimal" maxlength="10" required></label>
-      <label>Description<textarea name="description" maxlength="1200" rows="4" required></textarea></label>
+      <label>Title<input name="title" maxlength="80" value="${esc(listing?.title||'')}" required></label>
+      <label>Price ($)<input name="price" inputmode="decimal" maxlength="10" value="${listing?(listing.priceCents/100).toFixed(2):''}" required></label>
+      <label>Description<textarea name="description" maxlength="1200" rows="4" required>${esc(listing?.description||'')}</textarea></label>
       <div class="sale-photo-picker"><label>Photos (up to ${saleMaxPhotos})<input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden></label>
       <button type="button" class="action secondary" data-sale-action="choose-photos">Add Photos</button>
       <div class="sale-thumbnail-row sale-upload-thumbnails" data-sale-thumbnails></div>
       <p data-sale-photo-count role="status">0 of ${saleMaxPhotos} photos selected</p></div>
       <p data-sale-progress role="status"></p>${errorLine}
-      <button class="action secondary full" type="submit">Post Listing</button>
+      <button class="action secondary full" type="submit">${listing?'Save Changes':'Post Listing'}</button>
     </form></div>`,true);
   const form=$('[data-sale-form]');
-  form.salePhotos=[];
+  form.saleEditing=listing?.id||null;
+  form.salePhotos=listing?listing.photos.map((src,index)=>({src:clubImage(src),id:listing.photoIds?.[index]||src.split('/').at(-1)})):[];
   form.salePhotoUrls=[];
   const cleanup=()=>{form.salePhotoUrls.forEach(url=>URL.revokeObjectURL(url));form.salePhotoUrls=[];};
   const observer=new MutationObserver(()=>{if(!form.isConnected){cleanup();observer.disconnect();dialog.removeEventListener('close',onClose);}});
   const onClose=()=>{cleanup();observer.disconnect();};
   dialog.addEventListener('close',onClose,{once:true});
   observer.observe(dialog,{childList:true,subtree:true});
+  renderSalePhotoPicker(form);
 }
 
 function renderSalePhotoPicker(form) {
   form.salePhotoUrls.forEach(url=>URL.revokeObjectURL(url));
-  form.salePhotoUrls=form.salePhotos.map(file=>URL.createObjectURL(file));
-  form.querySelector('[data-sale-thumbnails]').innerHTML=form.salePhotoUrls.map((src,index)=>`<div class="sale-upload-thumbnail"><img src="${esc(src)}" alt="Selected photo ${index+1}"><button type="button" class="action secondary" data-remove-sale-photo="${index}" aria-label="Remove photo ${index+1}">×</button></div>`).join('');
+  form.salePhotoUrls=[];
+  const sources=form.salePhotos.map(entry=>{if(entry.src)return entry.src;const url=URL.createObjectURL(entry.file);form.salePhotoUrls.push(url);return url;});
+  form.querySelector('[data-sale-thumbnails]').innerHTML=sources.map((src,index)=>`<div class="sale-upload-thumbnail"><img src="${esc(src)}" alt="Selected photo ${index+1}"><button type="button" class="action secondary" data-remove-sale-photo="${index}" aria-label="Remove photo ${index+1}">×</button></div>`).join('');
   form.querySelector('[data-sale-photo-count]').textContent=`${form.salePhotos.length} of ${saleMaxPhotos} photos selected`;
   form.querySelector('[data-sale-action="choose-photos"]').disabled=form.saleSaving||form.salePhotos.length>=saleMaxPhotos;
 }
@@ -101,10 +106,11 @@ function renderSalePhotoPicker(form) {
 document.addEventListener('click',async event=>{
   const button=event.target.closest('button');
   if (!member||!button) return;
-  const {saleAction,saleListing,saleMessage,saleStatus,saleId,salePhoto}=button.dataset;
+  const {saleAction,saleListing,saleMessage,saleStatus,saleId,salePhoto,saleEdit}=button.dataset;
   if (saleAction==='add') saleListingForm();
+  else if(saleEdit) {const listing=saleListings.find(item=>item.id===saleEdit&&item.mine);if(listing)saleListingForm(listing);}
   else if(saleAction==='choose-photos') { const form=button.closest('[data-sale-form]'); if(form&&!form.saleSaving)form.elements.photos.click(); }
-  else if(button.hasAttribute('data-remove-sale-photo')) { const form=button.closest('[data-sale-form]'); if(form&&!form.saleSaving){form.salePhotos.splice(Number(button.dataset.removeSalePhoto),1);form.saleUpload=null;renderSalePhotoPicker(form);} }
+  else if(button.hasAttribute('data-remove-sale-photo')) { const form=button.closest('[data-sale-form]'); if(form&&!form.saleSaving){form.salePhotos.splice(Number(button.dataset.removeSalePhoto),1);renderSalePhotoPicker(form);} }
   else if (saleAction==='mine'||saleAction==='browse') {
     saleScope=saleAction==='mine'?'mine':'available';
     render();
@@ -143,8 +149,7 @@ document.addEventListener('change',event=>{
   event.target.value='';
   const remaining=saleMaxPhotos-form.salePhotos.length;
   if(incoming.length>remaining){form.querySelector('.form-error').textContent=`Choose up to ${saleMaxPhotos} photos total.`;return;}
-  form.salePhotos.push(...incoming);
-  form.saleUpload=null;
+  form.salePhotos.push(...incoming.map(file=>({file})));
   form.querySelector('.form-error').textContent='';
   renderSalePhotoPicker(form);
 });
@@ -163,7 +168,7 @@ document.addEventListener('submit',async event=>{
   const photos=[...form.salePhotos];
   errorLine.textContent='';
   if (!title||!description||!/^\d{1,6}(?:\.\d{1,2})?$/.test(price)||photos.length>saleMaxPhotos) {
-    errorLine.textContent='Enter a title, description, and valid price. Choose up to four photos.';
+    errorLine.textContent='Enter a title, description, and valid price. Choose up to 10 photos.';
     return;
   }
   form.saleSaving=true;
@@ -172,22 +177,22 @@ document.addEventListener('submit',async event=>{
   form.querySelector('[data-sale-action="choose-photos"]').disabled=true;
   form.querySelectorAll('[data-remove-sale-photo]').forEach(button=>button.disabled=true);
   const owner=member.id;
-  form.saleId ||= Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
-  const uploads=form.saleUpload ||= [];
+  form.saleId ||= form.saleEditing || Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
   try {
-    for (let index=uploads.length;index<photos.length;index++) {
+    for (let index=0;index<photos.length;index++) {
       if (member?.id!==owner||!form.isConnected) return;
+      if(photos[index].id)continue;
       status.textContent=`Uploading photo ${index+1} of ${photos.length}…`;
-      uploads.push((await upload(photos[index],'sale')).id);
+      photos[index].id=(await upload(photos[index].file,'sale')).id;
     }
     if (member?.id!==owner||!form.isConnected) return;
-    status.textContent='Posting listing…';
-    await request('/api/garage-sale/'+form.saleId,'PUT',{title,description,priceCents:Math.round(Number(price)*100),photoIds:uploads});
+    status.textContent=form.saleEditing?'Saving changes…':'Posting listing…';
+    await request('/api/garage-sale/'+form.saleId,form.saleEditing?'PATCH':'PUT',{...(form.saleEditing?{action:'edit'}:{}),title,description,priceCents:Math.round(Number(price)*100),photoIds:photos.map(photo=>photo.id)});
     if (member?.id!==owner) return;
     if (form.isConnected) dialog.close();
     saleScope='mine';
     if (view==='garageSale') render();
-    toast('Listing posted.');
+    toast(form.saleEditing?'Listing updated.':'Listing posted.');
   } catch(error) {
     errorLine.textContent=error.message;
   } finally {
