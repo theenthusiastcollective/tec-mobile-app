@@ -2,7 +2,7 @@
 
 let saleScope = 'available';
 let saleFilter = 'All Ads';
-const saleCategories=['Accessories','Auto Parts','Memorabilia','Tools','Vehicles','Wheels and Tires'];
+let saleCategories=[],saleFilters=[];
 const saleOptions=(options,selected)=>options.map(label=>`<option value="${esc(label)}"${selected===label?' selected':''}>${esc(label)}</option>`).join('');
 let saleListings = [];
 let saleCursor = null;
@@ -18,7 +18,7 @@ function garageSalePage() {
       <button type="button" class="action secondary" data-sale-action="browse" aria-pressed="${saleScope==='available'}">Browse</button>
       <button type="button" class="action secondary" data-sale-action="mine" aria-pressed="${saleScope==='mine'}">My Listings</button>
     </div>
-    <label class="sale-filter">Filter Ads<select data-sale-filter>${saleOptions(['All Ads',...saleCategories],saleFilter)}</select></label>
+    <label class="sale-filter">Filter Ads<select data-sale-filter>${saleOptions(['All Ads',...saleFilters],saleFilter)}</select></label>
     <div data-sale-list><p class="empty-state" role="status">Loading listings…</p></div>
   </section>`;
 }
@@ -40,10 +40,11 @@ async function loadSaleListings(append=false) {
   const owner=member.id;
   if (!append) {saleListings=[];saleCursor=null;}
   list.saleLoading=true;
-  const params=new URLSearchParams(saleScope==='mine'?{mine:'1'}:{});
-  if(saleFilter!=='All Ads')params.set('category',saleFilter);
-  if (append&&saleCursor) params.set('before',saleCursor);
   try {
+    if(!append){const config=await request('/api/dropdown-options');if(!list.isConnected||member?.id!==owner)return;saleCategories=config.garageSale;saleFilters=config.saleFilters;if(!saleFilters.includes(saleFilter))saleFilter='All Ads';if(filter)filter.innerHTML=saleOptions(['All Ads',...saleFilters],saleFilter);}
+    const params=new URLSearchParams(saleScope==='mine'?{mine:'1'}:{});
+    if(saleFilter!=='All Ads')params.set('category',saleFilter);
+    if(append&&saleCursor)params.set('before',saleCursor);
     const next=await request('/api/garage-sale?'+params);
     if (!list.isConnected||member?.id!==owner) return;
     saleListings=append?[...saleListings,...next.listings]:next.listings;
@@ -74,11 +75,14 @@ function saleListingDetails(listing) {
     </div></div>`,true);
 }
 
-function saleListingForm(listing=null) {
+async function saleListingForm(listing=null) {
   if(listing&&!listing.mine)return;
+  const owner=member?.id;
+  try{const config=await request('/api/dropdown-options');if(member?.id!==owner||view!=='garageSale')return;saleCategories=config.garageSale;}catch(error){toast(error.message);return;}
+  const allowed=[...new Set([...saleCategories,...(listing?.category?[listing.category]:[])])];
   sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">${listing?'Edit Listing':'Add Listing'}</h2>
     <form data-sale-form>
-      <label>Category<select name="category" required><option value="" disabled${!listing?.category?' selected':''}>Choose Category</option>${saleOptions(saleCategories,listing?.category)}</select></label>
+      <label>Category<select name="category" required><option value="" disabled${!listing?.category?' selected':''}>Choose Category</option>${saleOptions(allowed,listing?.category)}</select></label>
       <label>Title<input name="title" maxlength="80" value="${esc(listing?.title||'')}" required></label>
       <label>Price ($)<input name="price" inputmode="decimal" maxlength="10" value="${listing?(listing.priceCents/100).toFixed(2):''}" required></label>
       <label>Description<textarea name="description" maxlength="1200" rows="4" required>${esc(listing?.description||'')}</textarea></label>
@@ -92,6 +96,7 @@ function saleListingForm(listing=null) {
   const form=$('[data-sale-form]');
   form.elements.category.value=listing?.category||'';
   form.saleEditing=listing?.id||null;
+  form.saleAllowedCategories=allowed;
   form.salePhotos=listing?listing.photos.map((src,index)=>({src:clubImage(src),id:listing.photoIds?.[index]||src.split('/').at(-1)})):[];
   form.salePhotoUrls=[];
   const cleanup=()=>{form.salePhotoUrls.forEach(url=>URL.revokeObjectURL(url));form.salePhotoUrls=[];};
@@ -150,7 +155,7 @@ document.addEventListener('click',async event=>{
 });
 
 document.addEventListener('change',event=>{
-  if(event.target.matches('[data-sale-filter]')){const choice=event.target.value;if(choice==='All Ads'||saleCategories.includes(choice)){saleFilter=choice;render();}return;}
+  if(event.target.matches('[data-sale-filter]')){const choice=event.target.value;if(choice==='All Ads'||saleFilters.includes(choice)){saleFilter=choice;render();}return;}
   if (!event.target.matches('[data-sale-form] input[name="photos"]')) return;
   const form=event.target.form;
   if(form.saleSaving)return;
@@ -176,7 +181,7 @@ document.addEventListener('submit',async event=>{
   const price=fields.price.value.trim(),category=fields.category.value;
   const photos=[...form.salePhotos];
   errorLine.textContent='';
-  if (!saleCategories.includes(category)||!title||!description||!/^\d{1,6}(?:\.\d{1,2})?$/.test(price)||photos.length>saleMaxPhotos) {
+  if (!form.saleAllowedCategories.includes(category)||!title||!description||!/^\d{1,6}(?:\.\d{1,2})?$/.test(price)||photos.length>saleMaxPhotos) {
     errorLine.textContent='Choose a category and enter a title, description, and valid price. Choose up to 10 photos.';
     return;
   }

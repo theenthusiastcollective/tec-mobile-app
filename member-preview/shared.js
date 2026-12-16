@@ -188,9 +188,7 @@ async function applyLandingAppearance() {
   const screen=$('#tec-splash');
   const image=screen?.querySelector('.launch-art img');
   if(!image)return;
-  // Never wait for an API response before showing bundled artwork.
-  if(!image.getAttribute('src'))image.src=landingDefaultImage;
-  image.hidden=false;
+  // Only reveal a decoded published or previously published graphic; never flash bundled artwork.
   if(screen.hidden||landingAppearancePending)return;
   landingAppearancePending=true;
   let timer;
@@ -199,7 +197,7 @@ async function applyLandingAppearance() {
     if(!landingCacheRestored){
       landingCacheRestored=true;
       const cached=readLandingCache();
-      if(cached&&typeof cached==='object')void decodedLanding(screen,cached,()=>!landingFreshApplied).catch(()=>{});
+      if(cached&&typeof cached==='object'&&landingCustomPath.test(cached.image||''))void decodedLanding(screen,cached,()=>!landingFreshApplied).catch(()=>{});
     }
     const response=await Promise.race([appAppearance(),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),8000);})]);
     const landing=response?.landing;
