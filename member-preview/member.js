@@ -18,6 +18,13 @@ let pushOperation = Promise.resolve();
 const lastPushSync = new Map();
 const pushReplies = new Map();
 const bell = $('[data-action="updates"]');
+const myGarageShortcut=document.createElement('button');
+myGarageShortcut.type='button';
+myGarageShortcut.className='my-garage-shortcut';
+myGarageShortcut.dataset.nav='garage';
+myGarageShortcut.setAttribute('aria-label','My Garage');
+myGarageShortcut.innerHTML=icon('garage');
+shell.querySelector('.app-header').prepend(myGarageShortcut);
 const liveMapSession = document.createElement('div');
 liveMapSession.id='live-map-session';
 liveMapSession.hidden=true;
@@ -670,16 +677,15 @@ function galleryEventOptions(defaultLabel) {
 function visibleGalleryPhotos() {
   return galleryEventId ? eventPhotos : photos;
 }
-function galleryPhotoDetails({caption, name}) {
-  return `${caption ? `<span class="gallery-caption">${esc(caption)}</span>` : ''}
-    ${name ? `<span class="gallery-credit">Uploaded by ${esc(name)}</span>` : ''}`;
+function galleryPhotoDetails({caption}) {
+  return caption ? `<span class="gallery-caption">${esc(caption)}</span>` : '';
 }
 function galleryResults() {
   if (galleryEventId && galleryStatus) return galleryStatus;
   const visible = visibleGalleryPhotos();
   if (!visible.length) return `<p class="empty-state">${galleryEventId ? 'No photos for this event yet.' : 'No photos yet.'}</p>`;
   return `<div class="gallery-grid">${visible.map((p,i) =>
-    `<article class="gallery-photo"><button class="gallery-button gallery-photo" data-photo="${i}"><img src="${esc(p.url)}" alt="TEC member photo ${i+1}" loading="lazy">${p.caption?`<span class="gallery-caption">${esc(p.caption)}</span>`:''}</button>${galleryCommentControls(p)}</article>`
+    `<article class="gallery-photo"><button class="gallery-button gallery-photo" data-photo="${i}"><img src="${esc(p.url)}" alt="TEC member photo ${i+1}" loading="lazy">${p.caption?`<span class="gallery-caption">${esc(p.caption)}</span>`:''}</button></article>`
   ).join('')}</div>`;
 }
 async function loadGalleryEvent(eventId) {
@@ -850,6 +856,8 @@ async function revealChallengeAnswer(button) {
 function render() {
   if (!member) return;
   nav();
+  if(view==='garage')myGarageShortcut.setAttribute('aria-current','page');
+  else myGarageShortcut.removeAttribute('aria-current');
   const status=dataError?`<p class="empty-state" role="alert">${esc(dataError)} <button class="action" data-action="refresh">Retry</button></p>`:'';
   $('#app-main').innerHTML=status+(loading&&!events.length&&!vehicles.length?'<p class="empty-state" role="status">Loading your membership…</p>':views[view]());
   syncLiveMap();
@@ -1263,7 +1271,6 @@ document.addEventListener('click',async event=>{
   else if(d.memberGarage) showMemberGarage(d.memberGarage);
   else if(d.edit)vehicleForm(vehicles.find(v=>v.id===d.edit));
   else if(d.vehiclePhoto)imageView('Vehicle photo',clubImage(d.vehiclePhoto),true);
-  else if(d.photoComments){const photo=visibleGalleryPhotos().find(photo=>photo.id===d.photoComments);if(photo)openGalleryComments(photo,button.hasAttribute('data-compose-comment'));}
   else if(d.photo!==undefined){const p=visibleGalleryPhotos()[Number(d.photo)];if(p)imageView('Club photo',p.url,true,p);}
   else if(d.challengeRevision)await revealChallengeAnswer(button);
   else if(d.perk)showPerk(d.perk);
@@ -1279,9 +1286,8 @@ document.addEventListener('click',async event=>{
       <p data-upload-status role="status" aria-live="polite"></p>
       ${errorLine}<button class="action full">Upload photos</button>
     </form></div>`, true);
-  else if(d.action==='about')sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">${esc(member.name)}</h2><button type="button" class="action secondary full" data-action="my-garage">My Garage</button><button class="action secondary full" data-action="settings">Settings</button>
+  else if(d.action==='about')sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">${esc(member.name)}</h2><button class="action secondary full" data-action="settings">Settings</button>
     <form data-form="logout">${errorLine}<button class="action secondary full">Sign out</button></form><p><a href="https://teccarclub.com/privacy.html">Privacy Policy</a></p></div>`);
-  else if(d.action==='my-garage'){modalRequest++;dialog.close();go('garage');}
   else if(d.action==='settings')showSettings();
   else if(d.action==='delete-account')showDeleteAccount();
   else if(d.action==='report-content')showReport(d.reportType,d.reportTarget);
