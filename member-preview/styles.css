@@ -824,11 +824,13 @@ html[data-tec-platform="ios"],html[data-tec-platform="ios"] body{
 [data-accent-color="green"]{--swatch:#77d29a}
 [data-accent-color="yellow"]{--swatch:#e3c15e}
 [data-accent-color="orange"]{--swatch:#ffad70}
+[data-accent-color="purple"]{--swatch:#c29aff}
+:root[data-tec-accent="purple"]{--brand-red:#753cb0;--red-mid:#522785;--red-deep:#271344;--red-highlight:#c29aff;--carbon-color:#4b2370}
 
 /* Garage Sale uses the same cards, typography and accent controls as the garage. */
-.sale-heading{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.sale-heading{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 .sale-heading .action,.sale-heading strong{flex-shrink:0}
-.sale-card .vehicle-copy h2{overflow-wrap:anywhere}
+.sale-card .vehicle-copy h2{width:100%;overflow-wrap:anywhere;white-space:normal;overflow:visible;text-overflow:clip;margin:0}.sale-heading strong{font-weight:700}.sale-card-actions{display:flex;gap:6px;flex-shrink:0}
 .sale-description{white-space:pre-wrap;overflow-wrap:anywhere}
 .perk-category{margin:3px 0 0;color:var(--muted);font-size:.875em;font-weight:400}
 
@@ -842,8 +844,8 @@ html[data-tec-platform="ios"],html[data-tec-platform="ios"] body{
 .sale-page-heading .action{align-self:stretch;text-transform:none}
 
 /* Compact photo row within the existing Garage Sale card. */
-.sale-thumbnail-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:8px 10px;align-items:center}
-.sale-thumbnail,.sale-upload-thumbnail{position:relative;display:block;min-width:0;width:100%;aspect-ratio:1;max-width:78px;overflow:hidden;border:1px solid #ffffff1c;border-radius:7px;padding:0;background:#10141b}
+.sale-thumbnail-row{display:flex;gap:6px;padding:8px 10px;align-items:center;max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;scroll-snap-type:x proximity}.sale-thumbnail-row::-webkit-scrollbar{display:none}
+.sale-thumbnail,.sale-upload-thumbnail{position:relative;display:block;min-width:0;flex:0 0 calc((100% - 18px)/4);aspect-ratio:1;max-width:78px;scroll-snap-align:start;overflow:hidden;border:1px solid #ffffff1c;border-radius:7px;padding:0;background:#10141b}
 .sale-thumbnail img,.sale-upload-thumbnail img{width:100%;height:100%;object-fit:cover;display:block}
 .sale-thumbnail:focus-visible{outline-offset:-3px}
 .sale-upload-thumbnails{padding:8px 0 0}
