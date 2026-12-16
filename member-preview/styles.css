@@ -942,3 +942,41 @@ html[data-tec-accent] :is(.dashboard-nav.tabbar,.dashboard-nav.tabbar[data-curre
 .private-cost-summary{display:flex;flex-wrap:wrap;gap:6px 12px;margin:7px 0}
 .private-record-delete{display:flex;margin:8px 0 0 auto}
 @media(max-width:340px){.private-garage-heading{flex-wrap:wrap}.private-garage-heading .action{width:100%}}
+
+/* Unified dark controls and compact member cards. */
+html[data-tec-accent] :is(#member-app,#sheet) .action:not(.icon-button,.live-map *,.live-map-tools *,.accent-options *){
+  background:linear-gradient(150deg,#303640,#181c24 60%,#10141b);
+  border:1px solid var(--theme-outline);border-radius:7px;
+  box-shadow:inset 0 1px #ffffff18,0 3px 7px #0008;
+}
+html[data-tec-accent] :is(#member-app,#sheet) .action[aria-pressed=true]{border-color:var(--red-highlight);color:var(--red-highlight)}
+html[data-tec-accent] .header-actions .settings-gear{background:transparent;border:0;box-shadow:none;color:var(--red-highlight);margin-left:4px}
+html[data-tec-accent] .header-actions .settings-gear svg{width:22px;height:22px}
+.private-garage-heading{display:grid;gap:10px;margin-bottom:12px}
+.private-garage-heading .action.shop-category-button{width:100%;min-height:48px;padding:10px 15px;font-size:clamp(.8rem,3.5vw,1rem)}
+.private-garage-panel .shop-category-button{min-height:48px;margin:0 0 8px}
+.private-garage-panel .private-add-record{margin:0 0 8px;min-height:42px}
+.private-garage-panel #sheet-title{font-size:clamp(.85rem,4vw,1.05rem);white-space:nowrap}
+.private-contact-card,.private-maintenance-card{padding:10px;margin:9px 0}
+.private-contact-info h3{font-size:clamp(.7rem,3.1vw,.86rem);line-height:1.3;margin:0 0 4px}
+.private-card-actions{gap:6px;margin-top:5px}
+.private-card-actions .action,.private-maintenance-head .private-record-delete{display:grid;place-items:center;width:34px;height:34px;min-width:34px;min-height:34px;padding:0;margin:0}
+.private-card-actions svg,.private-record-delete svg,.ticket-footer .event-view-icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.private-maintenance-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px}
+.private-maintenance-head strong{font-size:clamp(.75rem,3.5vw,.88rem);grid-column:1;white-space:nowrap}
+.private-maintenance-head .private-record-delete{grid-column:2;grid-row:1;justify-self:end}
+.private-maintenance-head .private-record-meta{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap}
+.private-record-notes{margin:5px 0;padding:6px 8px}
+.private-cost-summary{margin:4px 0}
+.ticket-date{gap:4px}.ticket-date>span,.ticket-date small{font-size:10px}
+.event-ticket-compact .ticket-date b{font-size:18px}
+.event-ticket-compact .ticket-stub{gap:10px;padding:8px 6px}
+.event-ticket-compact .ticket-flyer{height:82px}
+.event-ticket-compact .ticket-body{padding:9px 10px}
+.event-ticket.event-ticket-compact .ticket-body:has(>.ticket-type:not(:empty)){padding-top:21px}
+.event-ticket-compact .ticket-time,.event-ticket-compact .ticket-venue{margin:5px 0 3px}
+.event-ticket-compact .ticket-footer{margin-top:6px;gap:6px}
+.event-ticket-compact .ticket-footer .action.event-view-icon{width:36px;height:36px;min-width:36px;min-height:36px;padding:0;display:grid;place-items:center}
+html[data-tec-accent] :is(.gallery-grid .gallery-button,.gallery-photo-details img,.lightbox img,.sale-thumbnail,.sale-upload-thumbnail,.garage-photo-slide,.member-list-thumbnail,.ticket-flyer,.build-tile,.vehicle-card,.event-ticket,.member-list-row,.home-feature>summary,.shop-merch-card,.personal-vehicle,.sale-card,.maintenance-card,.maintenance-record,.private-contact-card,.private-maintenance-card,.perk-card){box-shadow:0 3px 7px #0009,0 6px 12px #0004}
+.gallery-grid{padding-bottom:8px}
+.sale-thumbnail-row{padding-bottom:13px}
