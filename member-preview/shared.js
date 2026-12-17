@@ -1,3 +1,8 @@
+const memberStorage = window.TecIOS?.storage || {
+  getItem: key => localStorage.getItem(key),
+  setItem: (key, value) => localStorage.setItem(key, value),
+  removeItem: key => localStorage.removeItem(key)
+};
 const $=selector=>document.querySelector(selector);
 const icons={members:'<circle cx="9" cy="7" r="3"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 4a3 3 0 0 1 0 6m2 4a5 5 0 0 1 4 5v2"/>',home:'<path d="m3 10 9-7 9 7M5 9v12h5v-7h4v7h5V9"/>',events:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18M7 15h2m3 0h2m-7 3h2"/>',garage:'<path d="m3 10 9-6 9 6v11H3V10Zm3 11v-9h12v9M7 15h10m-10 3h10"/>',photos:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 6-5 4 3 4-5 4 5"/>',pin:'<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/>'};
 icons.merch='<path d="m8 4-5 3 2 5 3-1v9h8v-9l3 1 2-5-5-3a4 4 0 0 1-8 0Z"/>';
@@ -124,20 +129,23 @@ function appAppearance() {
 }
 
 const landingDefaultImage='assets/tec-splash-corvette.webp';
-const landingCacheKey='tec-landing-appearance-v1';
+const landingCacheKey='tec-landing-appearance-v2';
 const landingCustomPath=/^\/api\/app-assets\/landing-[0-9a-f]{16}$/;
 let landingAppearancePending=false;
 let landingCacheRestored=false;
 let landingFreshApplied=false;
 
+// Ship the published image for first paint. Keep later organizer uploads dynamic.
+const bundledLanding = document.querySelector('.launch-art img')?.getAttribute('src');
 function landingSource(landing) {
+  if (landingCustomPath.test(landing?.image||'') && 'assets/'+landing.image.split('/').pop()+'.jpg'===bundledLanding) return bundledLanding;
   return landingCustomPath.test(landing?.image||'')?landing.image:landingDefaultImage;
 }
 function readLandingCache() {
-  try { return JSON.parse(localStorage.getItem(landingCacheKey)||'null'); } catch { return null; }
+  try { return JSON.parse(memberStorage.getItem(landingCacheKey)||'null'); } catch { return null; }
 }
 function writeLandingCache(landing) {
-  try { localStorage.setItem(landingCacheKey,JSON.stringify(landing)); } catch {}
+  try { memberStorage.setItem(landingCacheKey,JSON.stringify(landing)); } catch {}
 }
 function landingCrop(image,landing) {
   const clamp=(n,min,max,fallback)=>Number.isFinite(Number(n))?Math.min(max,Math.max(min,Number(n))):fallback;
@@ -179,7 +187,7 @@ async function applyLandingAppearance() {
   const screen=$('#tec-splash');
   const image=screen?.querySelector('.launch-art img');
   if(!image)return;
-  // Only reveal a decoded published or previously published graphic; never flash bundled artwork.
+  // The packaged image stays visible until any replacement has decoded.
   if(screen.hidden||landingAppearancePending)return;
   landingAppearancePending=true;
   let timer;
