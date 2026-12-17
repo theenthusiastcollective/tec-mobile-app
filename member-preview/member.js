@@ -219,17 +219,36 @@ const accentColors = [
 ];
 const accentStorageKey = 'tec-accent-color';
 let accentColor = 'red';
-try {
-  const saved = memberStorage.getItem(accentStorageKey);
-  if (accentColors.some(([id]) => id === saved)) accentColor = saved;
-} catch {}
-document.documentElement.dataset.tecAccent = accentColor;
+let garageShortcut = 'contacts';
+
+function applyAccent(color) {
+  accentColor = accentColors.some(([id]) => id === color) ? color : 'red';
+  document.documentElement.dataset.tecAccent = accentColor;
+}
+
+function restoreAccent(memberId) {
+  let saved;
+  try {
+    const key = accentStorageKey + ':' + memberId;
+    saved = memberStorage.getItem(key);
+    // Move the old device-wide preference to the first account using this update.
+    if (!saved) {
+      saved = memberStorage.getItem(accentStorageKey);
+      if (saved) {
+        memberStorage.setItem(key, saved);
+        memberStorage.removeItem(accentStorageKey);
+      }
+    }
+  } catch {}
+  applyAccent(saved);
+}
+applyAccent('red');
 
 function selectAccentColor(color) {
-  if (!accentColors.some(([id]) => id === color)) return;
-  accentColor = color;
-  document.documentElement.dataset.tecAccent = color;
-  try { memberStorage.setItem(accentStorageKey, color); } catch {}
+  if (!member || !accentColors.some(([id]) => id === color)) return;
+  applyAccent(color);
+  try { memberStorage.setItem(accentStorageKey + ':' + member.id, color); }
+  catch { toast('Theme changed, but this device could not save it.'); }
   for (const button of dialog.querySelectorAll('[data-accent-color]')) {
     button.setAttribute('aria-pressed', String(button.dataset.accentColor === color));
   }
@@ -557,6 +576,10 @@ function setMember(profile) {
     clearLiveMap(member.id);
     homeFeatureSlots.clear();
   }
+  if (member?.id !== profile.member.id) {
+    restoreAccent(profile.member.id);
+    garageShortcut = 'contacts';
+  }
   member=profile.member;
   void prepareLiveMap(member.id);
   vehicles=profile.vehicles.map(row=>asVehicle(row,member.name,true));
@@ -625,7 +648,10 @@ async function refresh() {
   }
 }
 function garagePage() {
-  return `<section class="page"><div class="private-garage-heading"><h1 class="page-title">MY GARAGE</h1><div class="private-garage-shortcuts"><button class="action secondary" type="button" data-private-contacts-open>Shop Contacts</button><button class="action secondary" type="button" data-private-maintenance-open>Maintenance</button></div></div>${vehicles.map(v=>`<article class="vehicle-card">${garagePhotoRail(v)}
+  return `<section class="page"><div class="private-garage-heading"><h1 class="page-title">MY GARAGE</h1><div class="segmented private-garage-shortcuts" role="group" aria-label="Garage tools">
+      <button type="button" data-private-contacts-open aria-pressed="${garageShortcut==='contacts'}">Shop Contacts</button>
+      <button type="button" data-private-maintenance-open aria-pressed="${garageShortcut==='maintenance'}">Maintenance</button>
+    </div></div>${vehicles.map(v=>`<article class="vehicle-card">${garagePhotoRail(v)}
     <div class="vehicle-copy"><h2>${esc(v.title)}</h2><p>${esc(v.mods)}</p>
       <div class="private-vehicle-actions"><button class="action secondary" data-vehicle="${esc(v.id)}">View/Edit</button></div>
       ${vehicles.length>1 ? `<label class="primary-vehicle-choice"><input type="checkbox" data-primary-vehicle="${esc(v.id)}"
@@ -1484,6 +1510,11 @@ document.addEventListener('click',async event=>{
   const button=event.target.closest('button');
   if(!button||!member)return;
   const d=button.dataset;
+  const shortcuts=button.closest('.private-garage-shortcuts');
+  if(shortcuts){
+    garageShortcut=Object.hasOwn(d,'privateContactsOpen')?'contacts':'maintenance';
+    for(const item of shortcuts.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===button));
+  }
   if(Object.hasOwn(d,'privateContactsOpen')){void openPrivateContacts();return;}
   if(Object.hasOwn(d,'privateMaintenanceOpen')||d.privateMaintenance){void openPrivateMaintenance(d.privateMaintenance);return;}
   const panel=privatePanel();

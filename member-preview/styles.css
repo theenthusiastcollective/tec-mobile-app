@@ -853,9 +853,6 @@ html[data-tec-platform="ios"],html[data-tec-platform="ios"] body{
 .sale-upload-thumbnail .action{position:absolute;right:2px;top:2px;min-height:29px;min-width:29px;padding:0;font-size:17px;line-height:1}
 .sale-photo-picker .action[data-sale-action="choose-photos"]{width:100%}
 .sale-photo-picker [data-sale-photo-count]{margin:6px 0}
-.sale-segmented{padding:4px}
-.sale-segmented button.action.secondary{min-height:43px;text-transform:none;letter-spacing:0;border:1px solid #343b48;background:linear-gradient(150deg,#303640,#181c24 60%,#10141b);color:#f0efec}
-.sale-segmented button.action.secondary[aria-pressed="true"]{border-color:var(--red-highlight);color:var(--red-highlight)}
 .sale-page-heading .action,.sale-card .action,.sale-photo-picker .action,.vehicle-detail-actions .action[data-sale-message],.vehicle-detail-actions .action[data-sale-status]{text-transform:none;letter-spacing:0}
 
 /* Filter listings without adding category text to listing cards. */
@@ -982,8 +979,6 @@ html[data-tec-accent] :is(.gallery-grid .gallery-button,.gallery-photo-details i
 .sale-thumbnail-row{padding-bottom:13px}
 
 /* My Garage shortcuts and vehicle-specific maintenance log. */
-.private-garage-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.private-garage-shortcuts .action{min-width:0;min-height:44px;padding:8px 4px;font-size:clamp(.72rem,3.3vw,.9rem);white-space:nowrap;justify-content:center;text-transform:none;letter-spacing:0}
 .private-garage-panel #sheet-title.maintenance-log-heading{font-size:clamp(.76rem,3.9vw,1rem);white-space:nowrap;padding-right:22px}
 .private-vehicle-picker{margin:8px 0 12px}
 .private-vehicle-picker select{margin:0;min-height:44px;color:var(--text);font-size:.9rem;font-weight:700}
@@ -992,7 +987,17 @@ html[data-tec-accent] :is(.gallery-grid .gallery-button,.gallery-photo-details i
 .shop-category-copy small{font:400 clamp(.7rem,3.3vw,.875rem)/1.3 Arial,Helvetica,sans-serif;color:var(--muted);text-transform:none;letter-spacing:0}
 .shop-merch-heading{margin:20px 0 8px;font-size:clamp(.95rem,4.5vw,1.2rem)}
 html[data-tec-accent] .shop-merch-button{background:linear-gradient(150deg,#303640,#181c24 60%,#10141b);border-color:var(--theme-outline);box-shadow:inset 0 1px #ffffff18,0 3px 7px #0008}
-.launch-art img:not([src]){visibility:hidden}
 
 .private-garage-panel #sheet-title.maintenance-log-heading{text-transform:uppercase}
 .private-garage-panel [data-private-other][hidden]{display:none!important}
+
+/* Reuse the Events switch for both sets of controls. */
+.private-garage-heading{grid-template-columns:minmax(0,1fr)}
+.private-garage-shortcuts{margin:0}
+.segmented button{min-width:0;white-space:nowrap}
+.media-dialog .sale-photo-viewer img{height:min(60dvh,100vw);max-height:calc(100dvh - 164px);background:#080a0c}
+.sale-photo-controls{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:12px}
+.sale-photo-controls span{min-width:5ch;text-align:center;font-variant-numeric:tabular-nums}
+.sale-photo-controls button{display:grid;place-items:center;width:48px;height:44px;color:#fff;background:linear-gradient(150deg,var(--theme-wash),#15181e);border:1px solid var(--theme-outline);border-radius:10px}
+.sale-photo-controls button:active{background:var(--red-deep)}
+.sale-photo-controls svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}

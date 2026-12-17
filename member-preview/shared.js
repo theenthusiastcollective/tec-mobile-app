@@ -133,20 +133,23 @@ function appAppearance() {
 }
 
 const landingDefaultImage='assets/tec-splash-corvette.webp';
-const landingCacheKey='tec-landing-appearance-v1';
+const landingCacheKey='tec-landing-appearance-v2';
 const landingCustomPath=/^\/api\/app-assets\/landing-[0-9a-f]{16}$/;
 let landingAppearancePending=false;
 let landingCacheRestored=false;
 let landingFreshApplied=false;
 
+// Ship the published image for first paint. Keep later organizer uploads dynamic.
+const bundledLanding = document.querySelector('.launch-art img')?.getAttribute('src');
 function landingSource(landing) {
+  if (landingCustomPath.test(landing?.image||'') && 'assets/'+landing.image.split('/').pop()+'.jpg'===bundledLanding) return bundledLanding;
   return landingCustomPath.test(landing?.image||'')?landing.image:landingDefaultImage;
 }
 function readLandingCache() {
-  try { return JSON.parse(localStorage.getItem(landingCacheKey)||'null'); } catch { return null; }
+  try { return JSON.parse(memberStorage.getItem(landingCacheKey)||'null'); } catch { return null; }
 }
 function writeLandingCache(landing) {
-  try { localStorage.setItem(landingCacheKey,JSON.stringify(landing)); } catch {}
+  try { memberStorage.setItem(landingCacheKey,JSON.stringify(landing)); } catch {}
 }
 function landingCrop(image,landing) {
   const clamp=(n,min,max,fallback)=>Number.isFinite(Number(n))?Math.min(max,Math.max(min,Number(n))):fallback;
@@ -188,7 +191,7 @@ async function applyLandingAppearance() {
   const screen=$('#tec-splash');
   const image=screen?.querySelector('.launch-art img');
   if(!image)return;
-  // Only reveal a decoded published or previously published graphic; never flash bundled artwork.
+  // The packaged image stays visible until any replacement has decoded.
   if(screen.hidden||landingAppearancePending)return;
   landingAppearancePending=true;
   let timer;
