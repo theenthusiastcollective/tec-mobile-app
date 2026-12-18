@@ -361,7 +361,7 @@ function setWhatsAppInvite(invite) {
   } else {
     whatsappLink.removeAttribute('href');
   }
-  whatsappLink.hidden = view !== 'home' || !whatsappLink.hasAttribute('href');
+  whatsappLink.hidden = !whatsappLink.hasAttribute('href');
 }
 
 let chatRequest = 0;
@@ -900,7 +900,6 @@ async function revealChallengeAnswer(button) {
 function render() {
   if (!member) return;
   nav();
-  whatsappLink.hidden = view !== 'home' || !whatsappLink.hasAttribute('href');
   if(view==='garage')myGarageShortcut.setAttribute('aria-current','page');
   else myGarageShortcut.removeAttribute('aria-current');
   const status=dataError?`<p class="empty-state" role="alert">${esc(dataError)} <button class="action" data-action="refresh">Retry</button></p>`:'';
