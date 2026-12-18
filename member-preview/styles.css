@@ -338,10 +338,11 @@ dialog[open] {
 .chat-message{flex:none;align-self:flex-start;max-width:83%;min-width:0}
 .chat-message-own{align-self:flex-end}
 .chat-sender{display:block;margin:0 0 4px 3px;color:#c6c9d1;font-size:.72rem;overflow-wrap:anywhere}
-.chat-text{padding:8px 11px 6px;background:#272d37;border-radius:13px 13px 13px 4px}
-.chat-message-own .chat-text{background:#852232;border-radius:13px 13px 4px 13px}
+.chat-text{padding:8px 11px 6px;background:var(--theme-wash);border-radius:13px 13px 13px 4px}
+.chat-message-own .chat-text{background:var(--brand-red);border-radius:13px 13px 4px 13px}
 .chat-sheet .chat-message p{margin:0;color:#fafafa;font-size:.9rem;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
-.chat-message time{display:block;margin-top:3px;color:#ded3d8;font-size:.67rem;text-align:right}
+.chat-message time{display:block;margin-top:3px;color:#d5d9e2;font-size:.67rem;text-align:right}
+.chat-message-own time{color:#eef0f3}
 .chat-status:empty,.chat-composer .form-error:empty{display:none}
 .chat-composer{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;margin-top:12px}
 .chat-sheet .chat-composer textarea{margin:0;min-height:42px;max-height:7rem;padding:10px 12px;resize:vertical;border-radius:20px;font-size:16px}
@@ -1001,3 +1002,15 @@ html[data-tec-accent] .shop-merch-button{background:linear-gradient(150deg,#3036
 .sale-photo-controls button{display:grid;place-items:center;width:48px;height:44px;color:#fff;background:linear-gradient(150deg,var(--theme-wash),#15181e);border:1px solid var(--theme-outline);border-radius:10px}
 .sale-photo-controls button:active{background:var(--red-deep)}
 .sale-photo-controls svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+
+.header-actions .whatsapp-link:not([hidden]){
+  display:grid;place-items:center;flex:none;width:38px;height:38px;padding:0;
+  border-radius:7px;color:white;
+  background:linear-gradient(var(--brand-red),var(--red-mid));
+  background:linear-gradient(color-mix(in srgb,var(--red-highlight) 42%,var(--brand-red)),var(--brand-red) 58%,var(--red-mid));
+  box-shadow:inset 0 1px #ffffff38,0 2px 6px #0009;
+  touch-action:manipulation;
+}
+.header-actions .whatsapp-link[hidden]{display:none}
+.header-actions .whatsapp-link svg{width:19px;height:19px;fill:currentColor;stroke:none;pointer-events:none}
+.header-actions .whatsapp-link:active{filter:brightness(.82)}
