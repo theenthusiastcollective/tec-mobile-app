@@ -64,32 +64,11 @@ function openSalePhoto(button, listingId) {
   // Keep the viewer within the tapped listing, even if results refresh behind it.
   const thumbnails = [...button.parentElement.querySelectorAll('[data-sale-photo]')];
   const photos = thumbnails.map(item=>clubImage(item.dataset.salePhoto));
-  let index = thumbnails.indexOf(button);
+  const index = thumbnails.indexOf(button);
   if (!photos[index] || photos.some(src=>!src)) return;
   const back = dialog.contains(button)
     ? `<button class="close" type="button" data-sale-listing="${esc(listingId)}">Back</button>` : closeButton();
-  const controls = photos.length > 1 ? `
-    <div class="sale-photo-controls">
-      <button type="button" aria-label="Previous photo" data-step="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <span role="status"></span>
-      <button type="button" aria-label="Next photo" data-step="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-    </div>` : '';
-  sheet(`<div class="media-dialog-tools">${back}</div>
-    <div class="lightbox sale-photo-viewer"><h2 id="sheet-title" hidden>Listing Photo</h2>
-      <img alt="Listing photo">${controls}</div>`,true);
-  const viewer = dialog.querySelector('.sale-photo-viewer');
-  const image = viewer.querySelector('img');
-  const counter = viewer.querySelector('[role="status"]');
-  function show(step) {
-    index = (index + step + photos.length) % photos.length;
-    image.src = photos[index];
-    image.alt = 'Listing photo '+(index+1)+' of '+photos.length;
-    if (counter) counter.textContent = (index+1)+' / '+photos.length;
-  }
-  for (const arrow of viewer.querySelectorAll('[data-step]')) {
-    arrow.addEventListener('click',()=>show(Number(arrow.dataset.step)));
-  }
-  show(0);
+  openPhotoViewer('Listing photo',photos.map(url=>({url})),index,back,false);
 }
 
 function saleListingDetails(listing) {

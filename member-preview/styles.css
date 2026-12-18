@@ -969,12 +969,22 @@ html[data-tec-accent] .shop-merch-button{background:linear-gradient(150deg,#3036
 .private-garage-heading{grid-template-columns:minmax(0,1fr)}
 .private-garage-shortcuts{margin:0}
 .segmented button{min-width:0;white-space:nowrap}
-.media-dialog .sale-photo-viewer img{height:min(60dvh,100vw);max-height:calc(100dvh - 164px);background:#080a0c}
-.sale-photo-controls{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:12px}
-.sale-photo-controls span{min-width:5ch;text-align:center;font-variant-numeric:tabular-nums}
-.sale-photo-controls button{display:grid;place-items:center;width:48px;height:44px;color:#fff;background:linear-gradient(150deg,var(--theme-wash),#15181e);border:1px solid var(--theme-outline);border-radius:10px}
-.sale-photo-controls button:active{background:var(--red-deep)}
-.sale-photo-controls svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+/* Center the controls on the current photo and keep a 44px touch target. */
+.photo-stage{position:relative}
+.media-dialog .photo-viewer img{height:auto;min-height:64px;max-height:min(72dvh,calc(100dvh - 140px));background:#080a0c}
+.vehicle-photo-open{display:block;width:100%;height:100%;background:transparent;border:0;padding:0}
+.sheet-cover.photo-stage::after{pointer-events:none}
+.photo-arrow{
+  position:absolute;top:50%;transform:translateY(-50%);z-index:1;
+  display:grid;place-items:center;width:44px;height:44px;padding:0;
+  border:0;border-radius:50%;background:radial-gradient(circle,#06080bb8 0 54%,transparent 57%);
+  color:#fff;touch-action:manipulation;
+}
+.photo-arrow[data-step="-1"]{left:2px}
+.photo-arrow[data-step="1"]{right:2px}
+.photo-arrow svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.photo-arrow:active svg{transform:scale(.88)}
+.photo-arrow:focus-visible{outline-offset:-3px}
 
 .header-actions .whatsapp-link:not([hidden]){
   display:grid;place-items:center;flex:none;width:var(--header-control-size);height:var(--header-control-size);margin-right:6px;padding:0;
