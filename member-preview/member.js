@@ -925,8 +925,12 @@ function go(next) {
   view=next;render();$('#app-scroll').scrollTop=0;
   if(next==='liveMap')void prepareLiveMap(member?.id);
 }
+function vehiclePhotoUrls(vehicle) {
+  return [...new Set([vehicle.image, ...(vehicle.photos || []).map(photo => photo.url)].map(clubImage).filter(Boolean))];
+}
+
 function garagePhotoRail(vehicle) {
-  const images = [...new Set([vehicle.image, ...(vehicle.photos || []).map(photo => photo.url)].map(clubImage).filter(Boolean))];
+  const images = vehiclePhotoUrls(vehicle);
   if (images.length < 2) return `<div class="vehicle-cover">${vehicleImage(vehicle)}</div>`;
 
   return `<div class="garage-photo-rail" role="region" tabindex="0" aria-label="${esc(vehicle.title)} photos">
@@ -937,13 +941,42 @@ function garagePhotoRail(vehicle) {
   </div>`;
 }
 
+function vehicleCover(vehicle) {
+  const urls = vehiclePhotoUrls(vehicle);
+  if (!urls.length) return vehicleImage(vehicle);
+  return `<button type="button" class="vehicle-photo-open" data-vehicle-photo="${esc(urls[0])}" aria-label="Enlarge ${esc(vehicle.title)} photo">
+    <img src="${esc(urls[0])}" alt="${esc(vehicle.title)}"></button>${photoArrows(urls.length)}`;
+}
+
 function vehiclePhotoGallery(vehicle) {
-  const extraPhotos = (vehicle.photos || []).filter(photo => clubImage(photo.url) && photo.url !== vehicle.image);
-  if (!extraPhotos.length) return '';
-  return `<div class="gallery-grid" aria-label="More vehicle photos">${extraPhotos.map((photo,index) =>
-    `<button type="button" class="gallery-button" data-vehicle-photo="${esc(photo.url)}" aria-label="Open additional vehicle photo ${index+1}">
-      <img src="${esc(photo.url)}" alt="" loading="lazy">
+  const extras = vehiclePhotoUrls(vehicle).slice(1);
+  if (!extras.length) return '';
+  return `<div class="gallery-grid" aria-label="More vehicle photos">${extras.map((url,index) =>
+    `<button type="button" class="gallery-button" data-vehicle-photo="${esc(url)}" aria-label="Open additional vehicle photo ${index+1}">
+      <img src="${esc(url)}" alt="" loading="lazy">
     </button>`).join('')}</div>`;
+}
+
+function bindVehicleCover(card,vehicle) {
+  const urls = vehiclePhotoUrls(vehicle);
+  const cover = card.querySelector('.photo-stage');
+  const report = card.querySelector('[data-cover-report]');
+  if (urls.length < 2) return;
+  bindPhotoArrows(cover,urls.length,0,index=>{
+    cover.querySelector('img').src = urls[index];
+    if (report) report.innerHTML = photoReportMenu(urls[index]);
+  });
+}
+
+function openVehiclePhoto(button) {
+  const garage = button.closest('.member-garage-body');
+  const group = garage || button.closest('.garage-photo-rail, #sheet-content');
+  if (!group) return;
+  // The cover can be showing a different slide. Keep the original order for cycling.
+  const urls = [...new Set([...group.querySelectorAll('[data-vehicle-photo]')].map(el=>clubImage(el.dataset.vehiclePhoto)).filter(Boolean))];
+  const current = button.querySelector('img').getAttribute('src');
+  const back = garage ? `<button class="close" type="button" data-member-garage="${esc(garage.dataset.garageId)}">Back</button>` : closeButton();
+  openPhotoViewer('Vehicle photo',urls.map(url=>({url})),urls.indexOf(current),back);
 }
 
 function vehicleForm(v={}) {
@@ -967,9 +1000,9 @@ function showMemberGarage(id) {
   if (!garage) return;
   const cards = garage.vehicles.map(vehicle => `
     <article class="vehicle-card">
-      <div class="vehicle-cover">${vehicleImage(vehicle)}</div>
+      <div class="vehicle-cover photo-stage">${vehicleCover(vehicle)}</div>
       <div class="vehicle-copy">
-        ${garage.id!==member?.id?photoReportMenu(vehicle.image):''}
+        ${garage.id!==member?.id?`<span data-cover-report>${photoReportMenu(vehiclePhotoUrls(vehicle)[0])}</span>`:''}
         <h3>${esc(vehicle.title)}</h3>
         ${vehicle.color ? `<p>${esc(vehicle.color)}</p>` : ''}
         ${vehicle.mods ? `<p>${esc(vehicle.mods)}</p>` : ''}
@@ -977,13 +1010,15 @@ function showMemberGarage(id) {
       </div>
     </article>`).join('');
   sheet(`<div class="media-dialog-tools">${closeButton()}</div>
-    <div class="sheet-body member-garage-body">
+    <div class="sheet-body member-garage-body" data-garage-id="${esc(garage.id)}">
       <div class="member-garage-title"><h2 id="sheet-title">${esc(garage.owner)}’s Garage</h2>${directMessageButton(garage.id,garage.owner)}${garage.id!==member?.id?moderationMenu('Member actions','member',garage.id,`<button type="button" data-action="garage-block" data-peer-id="${esc(garage.id)}">Block or Unblock Member</button>`):''}</div>${cards}
     </div>`, true);
+  dialog.querySelectorAll('.member-garage-body .vehicle-card').forEach((card,i)=>bindVehicleCover(card,garage.vehicles[i]));
 }
 function vehicleDetails(v) {
   if(!v)return;
-  sheet(`<div class="sheet-cover">${vehicleImage(v)}${closeButton()}</div><div class="sheet-body"><p class="eyebrow">${esc(v.owner)}’s Garage</p><h2 id="sheet-title">${esc(v.title)}</h2><p>${esc(v.color)}</p><p>${esc(v.mods)}</p>${vehiclePhotoGallery(v)}${v.personal?`<div class="vehicle-detail-actions"><button class="action secondary vehicle-edit-action" data-edit="${esc(v.id)}">Edit vehicle</button><button class="action secondary vehicle-edit-action" data-remove-vehicle="${esc(v.id)}">Remove vehicle</button></div>`:''}</div>`,true);
+  sheet(`<div class="sheet-cover photo-stage">${vehicleCover(v)}${closeButton()}</div><div class="sheet-body"><p class="eyebrow">${esc(v.owner)}’s Garage</p><h2 id="sheet-title">${esc(v.title)}</h2><p>${esc(v.color)}</p><p>${esc(v.mods)}</p>${vehiclePhotoGallery(v)}${v.personal?`<div class="vehicle-detail-actions"><button class="action secondary vehicle-edit-action" data-edit="${esc(v.id)}">Edit vehicle</button><button class="action secondary vehicle-edit-action" data-remove-vehicle="${esc(v.id)}">Remove vehicle</button></div>`:''}</div>`,true);
+  bindVehicleCover(dialog,v);
 }
 function confirmVehicleRemoval(vehicle) {
   if (!vehicle) return;
@@ -999,10 +1034,53 @@ function photoReportMenu(url) {
   return photoId ? moderationMenu('Photo actions','photo',photoId) : '';
 }
 
-function imageView(title,url,canReport=false,photo) {
+function photoArrows(count) {
+  if (count < 2) return '';
+  return `<button type="button" class="photo-arrow" aria-label="Previous photo" data-step="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button type="button" class="photo-arrow" aria-label="Next photo" data-step="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`;
+}
+
+function bindPhotoArrows(stage,count,index,show) {
+  if (count < 2) return;
+  function move(step) {
+    index = (index + step + count) % count;
+    show(index);
+  }
+  for (const arrow of stage.querySelectorAll('.photo-arrow')) {
+    arrow.addEventListener('click',()=>move(Number(arrow.dataset.step)));
+  }
+  stage.addEventListener('keydown',event=>{
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    move(event.key === 'ArrowLeft' ? -1 : 1);
+  });
+}
+
+function openPhotoViewer(title,items,start,back=closeButton(),canReport=true) {
+  if (!items[start] || !clubImage(items[start].url)) return;
+  sheet(`<div class="media-dialog-tools"><div data-photo-report></div>${back}</div>
+    <div class="lightbox photo-viewer"><h2 id="sheet-title" hidden>${esc(title)}</h2>
+      <div class="photo-stage"><img alt="${esc(title)}">${photoArrows(items.length)}</div>
+      <div class="gallery-photo-details" aria-live="polite"></div>
+    </div>`,true);
+  const viewer = dialog.querySelector('.photo-viewer');
+  const image = viewer.querySelector('img');
+  const report = dialog.querySelector('[data-photo-report]');
+  const details = viewer.querySelector('.gallery-photo-details');
+  function show(index) {
+    const photo = items[index];
+    image.src = clubImage(photo.url);
+    image.alt = photo.caption || title;
+    details.innerHTML = galleryPhotoDetails(photo);
+    if (canReport) report.innerHTML = photoReportMenu(photo.url);
+  }
+  bindPhotoArrows(viewer.querySelector('.photo-stage'),items.length,start,show);
+  show(start);
+}
+
+function imageView(title,url) {
   if(!url)return;
-  const details = photo ? `<div class="gallery-photo-details">${galleryPhotoDetails(photo)}</div>` : "";
-  sheet(`<div class="media-dialog-tools">${canReport?photoReportMenu(url):''}${closeButton()}</div><div class="lightbox event-flyer-lightbox"><h2 id="sheet-title">${esc(title)}</h2><img src="${esc(url)}" alt="${esc(title)}">${details}</div>`,true);
+  sheet(`<div class="media-dialog-tools">${closeButton()}</div><div class="lightbox event-flyer-lightbox"><h2 id="sheet-title">${esc(title)}</h2><img src="${esc(url)}" alt="${esc(title)}"></div>`,true);
 }
 function rsvpForm(e,mine) {
   const stops=e.stops.filter(s=>s.join);
@@ -1314,8 +1392,8 @@ document.addEventListener('click',async event=>{
   else if(d.removeVehicle)confirmVehicleRemoval(vehicles.find(v=>v.id===d.removeVehicle));
   else if(d.memberGarage) showMemberGarage(d.memberGarage);
   else if(d.edit)vehicleForm(vehicles.find(v=>v.id===d.edit));
-  else if(d.vehiclePhoto)imageView('Vehicle photo',clubImage(d.vehiclePhoto),true);
-  else if(d.photo!==undefined){const p=visibleGalleryPhotos()[Number(d.photo)];if(p)imageView('Club photo',p.url,true,p);}
+  else if(d.vehiclePhoto)openVehiclePhoto(button);
+  else if(d.photo!==undefined)openPhotoViewer('Club photo',visibleGalleryPhotos(),Number(d.photo));
   else if(d.challengeRevision)await revealChallengeAnswer(button);
   else if(d.perk)showPerk(d.perk);
   else if(d.action==='retry-perks')await loadPerks();
