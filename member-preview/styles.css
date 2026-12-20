@@ -635,7 +635,7 @@ html[data-tec-platform="ios"],html[data-tec-platform="ios"] body{
   display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
   gap:0 8px;padding:0 12px 12px;
 }
-[data-tec-platform="ios"] .app-header .my-garage-shortcut{
+[data-tec-platform="ios"] .app-header :is(.my-garage-shortcut,.tec-conditions){
   position:static;grid-column:1;grid-row:1;justify-self:start;
   display:grid;place-items:center;width:38px;height:38px;padding:0;
   border:1px solid #ef777788;border-radius:7px;background:linear-gradient(170deg,#a2252c,#71111b 55%,#390a10);
@@ -785,7 +785,7 @@ html[data-tec-platform="ios"],html[data-tec-platform="ios"] body{
   background:linear-gradient(90deg,var(--red-highlight),transparent 75%);
 }
 [data-tec-accent]:not([data-tec-accent="red"]) :is(
-  .app-header .my-garage-shortcut,.header-actions:has(.chat-bubble) .icon-button[data-action="updates"],
+  .app-header .my-garage-shortcut,.app-header .tec-conditions,.header-actions:has(.chat-bubble) .icon-button[data-action="updates"],
   .event-ticket .ticket-type
 ){
   background:var(--red-grain),linear-gradient(165deg,var(--red-mid),var(--red-deep));
@@ -1025,7 +1025,7 @@ html[data-tec-accent] .shop-merch-button{background:linear-gradient(150deg,#3036
 .header-actions .whatsapp-link svg{width:19px;height:19px;fill:currentColor;stroke:none;pointer-events:none}
 .header-actions .whatsapp-link:active{filter:brightness(.82)}
 
-/* A single flexible slot between My Garage and the existing actions. */
+/* Keep the weather button beside My Garage and leave the remaining space flexible. */
 #member-app .app-header:has(.tec-conditions){
   display:grid;grid-template-columns:38px minmax(0,1fr) auto;
   align-items:center;column-gap:6px;row-gap:0;
@@ -1035,14 +1035,10 @@ html[data-tec-platform="ios"] #member-app .app-header:has(.tec-conditions){paddi
 #member-app .app-header:has(.tec-conditions) .my-garage-shortcut{position:static;grid-column:1;grid-row:1}
 #member-app .app-header:has(.tec-conditions) .header-actions{position:static;grid-column:3;grid-row:1}
 #member-app .app-header:has(.tec-conditions) .brand-button{grid-column:1/-1;grid-row:2}
-#member-app .app-header .tec-conditions{
-  grid-column:2;grid-row:1;width:100%;min-width:0;min-height:38px;
-  display:block;padding:0;border:none;background:transparent;box-shadow:none;
-  color:var(--text);font:700 15px/1.2 Arial,sans-serif;font-variant-numeric:tabular-nums;
-  white-space:nowrap;text-align:left;letter-spacing:0;text-transform:none;touch-action:manipulation;
-}
-#member-app .app-header .tec-conditions:active,.tec-weather a{color:var(--red-highlight,#ff9090)}
-#member-app .app-header .tec-conditions.needs-refresh{text-decoration:underline dotted;text-underline-offset:4px}
+#member-app .app-header .tec-conditions{grid-column:2;grid-row:1;justify-self:start;border-radius:7px}
+#member-app .app-header .tec-conditions svg{width:32px;height:32px;stroke-width:1.65}
+#member-app .app-header .tec-conditions:active{filter:brightness(.85);transform:translateY(1px)}
+.tec-weather a{color:var(--red-highlight,#ff9090)}
 @media(max-width:360px){
   #member-app .app-header:has(.tec-conditions){padding-inline:4px;column-gap:4px}
   #member-app .app-header:has(.tec-conditions) .header-actions{gap:0}

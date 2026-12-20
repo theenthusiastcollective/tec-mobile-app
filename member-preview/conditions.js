@@ -145,8 +145,13 @@ function installTecConditions(garage) {
   button.type = 'button';
   button.className = 'tec-conditions';
   button.setAttribute('aria-haspopup','dialog');
+  button.setAttribute('aria-label','Weather, local temperature and density altitude');
+  button.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+    <path d="M12.7 4.3v2M6 7l1.5 1.5M3.4 13.6h2.1M6 20.1l1.5-1.5M19.3 7l-1.5 1.5"/>
+    <path d="M9.1 17.1a5 5 0 1 1 8.4-4.8"/>
+    <path d="M12.5 25.5a4 4 0 1 1 1.4-7.75 5.55 5.55 0 0 1 10.84-1.12 4.45 4.45 0 0 1-.3 8.87Z"/>
+  </svg>`;
   garage.after(button);
-  const format = n => n.toLocaleString('en-US');
   const minute = 60000;
   let key, enabled = false, sample, reports, fetched = 0, checked = 0;
   let job, error = '', timer;
@@ -157,15 +162,7 @@ function installTecConditions(garage) {
   const panel = () => dialog.querySelector('.tec-weather');
   const active = () => key && enabled && !document.hidden && !shell.hidden;
   const isFresh = () => sample && Date.now()-sample.time < 90*minute;
-  const label = () => isFresh() ? `${sample.temp}°F | ${format(sample.da)}' DA` :
-    (job ? 'Updating…' : 'Temp | DA');
   function render() {
-    const title = label();
-    button.textContent = title;
-    button.setAttribute('aria-label', 'Local temperature and density altitude. '+title);
-    button.classList.toggle('needs-refresh', !!error);
-    // Fit the complete value even on small phones with all four actions visible.
-    fit();
     const box = panel();
     if (!box) return;
     const reading = isFresh() ? sample : null;
@@ -178,14 +175,6 @@ function installTecConditions(garage) {
     action.disabled = !!job;
     box.querySelector('.weather-off').hidden = !enabled;
   }
-  function fit() {
-    button.style.fontSize = '';
-    if (button.clientWidth && button.scrollWidth > button.clientWidth) {
-      const size = parseFloat(getComputedStyle(button).fontSize);
-      button.style.fontSize = Math.max(10, Math.floor(size*button.clientWidth/button.scrollWidth*10)/10-0.2)+'px';
-    }
-  }
-  new ResizeObserver(fit).observe(button);
   function stop() {
     clearTimeout(timer);
     window.tecWeatherUserRequest=false;
