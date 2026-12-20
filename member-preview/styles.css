@@ -997,3 +997,80 @@ html[data-tec-accent] .shop-merch-button{background:linear-gradient(150deg,#3036
 .header-actions .whatsapp-link[hidden]{display:none}
 .header-actions .whatsapp-link svg{width:19px;height:19px;fill:currentColor;stroke:none;pointer-events:none}
 .header-actions .whatsapp-link:active{filter:brightness(.82)}
+
+/* A single flexible slot between My Garage and the existing actions. */
+#member-app .app-header:has(.tec-conditions){
+  display:grid;grid-template-columns:38px minmax(0,1fr) auto;
+  align-items:center;column-gap:6px;row-gap:0;
+  padding:env(safe-area-inset-top,0px) 8px 12px;
+}
+html[data-tec-platform="ios"] #member-app .app-header:has(.tec-conditions){padding-top:0}
+#member-app .app-header:has(.tec-conditions) .my-garage-shortcut{position:static;grid-column:1;grid-row:1}
+#member-app .app-header:has(.tec-conditions) .header-actions{position:static;grid-column:3;grid-row:1}
+#member-app .app-header:has(.tec-conditions) .brand-button{grid-column:1/-1;grid-row:2}
+#member-app .app-header .tec-conditions{
+  grid-column:2;grid-row:1;width:100%;min-width:0;min-height:38px;
+  display:block;padding:0;border:none;background:transparent;box-shadow:none;
+  color:var(--text);font:700 15px/1.2 Arial,sans-serif;font-variant-numeric:tabular-nums;
+  white-space:nowrap;text-align:left;letter-spacing:0;text-transform:none;touch-action:manipulation;
+}
+#member-app .app-header .tec-conditions:active,.tec-weather a{color:var(--red-highlight,#ff9090)}
+#member-app .app-header .tec-conditions.needs-refresh{text-decoration:underline dotted;text-underline-offset:4px}
+@media(max-width:360px){
+  #member-app .app-header:has(.tec-conditions){padding-inline:4px;column-gap:4px}
+  #member-app .app-header:has(.tec-conditions) .header-actions{gap:0}
+  #member-app .app-header:has(.tec-conditions) .header-actions>*{margin-inline:0}
+}
+#sheet:has(.tec-weather){width:min(430px,calc(100% - 24px));padding:0;border-radius:20px;border:1px solid #52565f;box-shadow:0 22px 64px #000d,inset 0 1px #fff2;background:#101216;overflow:auto}
+#sheet:has(.tec-weather)::backdrop{background:#050609a6;backdrop-filter:blur(3px)}
+#sheet .tec-weather{
+  position:relative;isolation:isolate;text-align:left;display:block;color:#f8f9fb;
+  padding:20px 18px 14px;overflow:hidden;font-family:Arial,Helvetica,sans-serif;
+  background:radial-gradient(ellipse at 50% -60%,var(--theme-wash),transparent 68%),
+   linear-gradient(170deg,#20232a 0%,#101218 35%,#0d0f13 70%,#181b20);
+}
+.tec-weather:before{content:'';position:absolute;left:12%;right:12%;top:0;height:2px;background:linear-gradient(90deg,transparent,var(--red-highlight),transparent)}
+#sheet .tec-weather h2{margin:3px 36px 0 0;display:flex;align-items:center;gap:9px;font:700 clamp(13px,4.1vw,17px)/1.3 var(--heading);letter-spacing:.02em;color:#fff;text-transform:uppercase}
+#sheet .tec-weather h2:before{content:'';display:block;width:14px;height:15px;transform:skew(-23deg);background:repeating-linear-gradient(90deg,var(--red-highlight) 0 3px,transparent 3px 5px);flex-shrink:0}
+#sheet .tec-weather .close{position:absolute;right:12px;top:12px;width:38px;height:38px;display:grid;place-items:center;border:none;box-shadow:none;background:transparent;color:#e0e2e7;padding:0}
+#sheet .tec-weather .wx-icon{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.wx-source{display:flex;gap:6px;align-items:center;color:#b3b9c3;margin:18px 0 0;padding:12px 0 0;border-top:1px solid #ffffff1c;font-size:13px}
+.tec-weather .wx-source strong{color:#f3f5f8;font-weight:700;letter-spacing:.05em}
+.tec-weather .wx-source span:before{content:'·';margin-right:6px}
+.tec-weather .wx-source time{margin-left:auto;font-variant-numeric:tabular-nums}
+.tec-weather .wx-source time:before{content:'Observed ';color:#9ba2ad}
+#sheet .tec-weather .wx-source .wx-icon{color:var(--red-highlight);width:16px;height:16px}
+.wx-gauges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:17px -9px 13px}
+.wx-gauge{min-width:0;background:radial-gradient(circle at 50% 51.7%,#242831 0%,#15191e 34%,#08090b 60%,#0006 63%,transparent 68%)}
+#sheet .wx-dial{display:block;fill:none;stroke:none;width:100%;height:auto;overflow:visible}
+.wx-sweep{stroke:var(--red-highlight);filter:drop-shadow(0 0 3px var(--brand-red))}
+.wx-dial text{font-family:Arial,Helvetica,sans-serif;fill:#fff;text-anchor:middle;font-weight:700;stroke:none;font-variant-numeric:tabular-nums}
+.wx-dial .wx-number{letter-spacing:-.035em}
+.wx-dial .wx-name{font-size:10px;fill:#d3d6dc;letter-spacing:1.05px}
+.wx-dial .wx-unit{font-size:14px;fill:#adb4c1;letter-spacing:1px}
+.wx-stats{display:grid;grid-template-columns:1fr 1fr;background:linear-gradient(145deg,#262a31aa,#191c22aa);border-radius:13px;border:1px solid #ffffff14;box-shadow:0 3px 10px #0002}
+.wx-stat{display:flex;align-items:center;gap:10px;padding:14px 12px;position:relative}
+.wx-stat:nth-child(odd):after{content:'';position:absolute;right:0;top:15%;height:70%;width:1px;background:#ffffff16}
+.wx-stat:nth-child(-n+2):before{content:'';position:absolute;bottom:0;left:8%;width:84%;height:1px;background:#ffffff16}
+.wx-stat .wx-icon{color:var(--red-highlight)}
+.wx-stat span{display:block;color:#bfc4cc;line-height:1.2;font-size:12px}
+.wx-stat b{display:block;font-size:20px;line-height:1.12;margin-top:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wx-stat small{font-size:13px;color:#c6cbd4;font-weight:500}
+#sheet .tec-weather p{font:400 13px/1.5 Arial,sans-serif;color:#c5c9d1;margin:14px 0}
+#sheet .tec-weather p:empty,.tec-weather .weather-off[hidden],.tec-weather [hidden]{display:none}
+#sheet .tec-weather .weather-update{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:45px;margin-top:18px;border-radius:10px;background:linear-gradient(170deg,var(--brand-red),var(--red-mid));color:white;box-shadow:inset 0 1px 0 #ffffff3b,0 3px 8px #0004;border:1px solid var(--theme-outline);font:700 14px Arial;text-transform:none}
+#sheet .tec-weather .weather-update .wx-icon{height:17px;width:17px;stroke-width:2.2}
+#sheet .tec-weather .weather-update:disabled{opacity:.6}
+.wx-bottom{display:flex;justify-content:space-between;align-items:center;margin-top:5px;font-size:12px;color:#9fa7b4}
+.tec-weather .weather-off{display:block;margin:0;background:none;color:#c3c9d2;border:0;padding:12px 0;font:400 12px Arial;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:360px){
+ #sheet .tec-weather{padding:16px 13px 9px}
+ .wx-stat{padding:13px 7px;gap:6px}
+ .wx-stat span{font-size:11px}
+ .wx-source{font-size:12px}
+ .tec-weather .wx-source time:before{content:''}
+}
+#member-app .app-frame:has(.live-map-expanded) .app-header{display:none}
+
+.wx-dial .wx-feels-label{font-size:10px;fill:#bdc3cd;letter-spacing:1px;font-weight:600}
+.wx-dial .wx-feels-number{font-size:21px;fill:#fff;letter-spacing:-.03em;font-weight:700}

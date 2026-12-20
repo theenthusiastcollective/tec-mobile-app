@@ -27,6 +27,7 @@ myGarageShortcut.dataset.nav='garage';
 myGarageShortcut.setAttribute('aria-label','My Garage');
 myGarageShortcut.innerHTML=icon('garage');
 shell.querySelector('.app-header').prepend(myGarageShortcut);
+const setWeatherMember = installTecConditions(myGarageShortcut);
 const liveMapSession = document.createElement('div');
 liveMapSession.id='live-map-session';
 liveMapSession.hidden=true;
@@ -482,6 +483,7 @@ setInterval(()=>{
 },5000);
 
 function resetSession(message='') {
+  setWeatherMember(null);
   setWhatsAppInvite('');
   clearCruisePins();
   clearLiveMap(member?.id);
@@ -596,6 +598,7 @@ function setMember(profile) {
   vehicles=profile.vehicles.map(row=>asVehicle(row,member.name,true));
   $('.avatar').setAttribute('aria-label','Settings');
   splash.hidden=true; shell.hidden=false;
+  setWeatherMember(member.id);
 }
 async function startMember({splashLogin, requireSession = false} = {}) {
   const token=++revision;
@@ -626,6 +629,7 @@ async function startMember({splashLogin, requireSession = false} = {}) {
 }
 function returnToLaunchScreen() {
   if (!splashLaunch || shell.hidden) return false;
+  setWeatherMember(null);
   shell.hidden=true;
   splash.hidden=false;
   void applyLandingAppearance();

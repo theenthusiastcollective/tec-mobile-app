@@ -122,6 +122,38 @@ public final class MemberPreviewActivity extends ComponentActivity {
         } catch (Exception ignored) { liveError(reply,id,"Open Live Map to start sharing."); }
     }
 
+    // Only the bundled member page can request a foreground weather fix.
+    private android.webkit.GeolocationPermissions.Callback weatherCallback;
+    private String weatherOrigin;
+    private final ActivityResultLauncher<String> weatherPermission = registerForActivityResult(
+        new ActivityResultContracts.RequestPermission(), granted -> {
+            android.webkit.GeolocationPermissions.Callback callback = weatherCallback;
+            weatherCallback = null;
+            if (callback != null) callback.invoke(weatherOrigin,
+                granted && web != null && isMemberPage(web.getUrl()), false);
+        });
+
+    private void requestWeatherFix(String origin, android.webkit.GeolocationPermissions.Callback callback) {
+        if (!("https://" + CLUB_HOST).equals(origin) || !isMemberPage(web.getUrl())
+                || weatherCallback != null || pendingLiveReply != null) {
+            callback.invoke(origin, false, false);
+        } else if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            callback.invoke(origin, true, false);
+        } else {
+            weatherOrigin = origin;
+            weatherCallback = callback;
+            web.evaluateJavascript("window.tecWeatherUserRequest === true", allowed -> {
+                if (weatherCallback != callback) return;
+                if ("true".equals(allowed) && isMemberPage(web.getUrl())) {
+                    weatherPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION);
+                } else {
+                    weatherCallback = null;
+                    callback.invoke(origin, false, false);
+                }
+            });
+        }
+    }
+
     private void installLiveMapBridge() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
         try { getPackageManager().getServiceInfo(new ComponentName(this,LiveMapService.class),0); }
@@ -224,6 +256,7 @@ public final class MemberPreviewActivity extends ComponentActivity {
         setContentView(frame);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
+        web.getSettings().setGeolocationEnabled(true);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()
@@ -249,6 +282,8 @@ public final class MemberPreviewActivity extends ComponentActivity {
                 String path = uri.getPath();
                 if ("https".equals(uri.getScheme()) && CLUB_HOST.equals(uri.getAuthority()) && path != null) {
                     if ("GET".equals(request.getMethod()) && path.startsWith(MEMBER_ROOT)) {
+                        if (!request.isForMainFrame() && (MEMBER_ROOT+"stations.gz").equals(path))
+                            return weatherStations();
                         return packaged(path.substring(MEMBER_ROOT.length() - 1));
                     }
                     // Let WebView handle HTTPS, request bodies and the club's HttpOnly session cookies.
@@ -280,6 +315,13 @@ public final class MemberPreviewActivity extends ComponentActivity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onGeolocationPermissionsShowPrompt(String origin,
+                    android.webkit.GeolocationPermissions.Callback callback) {
+                requestWeatherFix(origin, callback);
+            }
+            @Override public void onGeolocationPermissionsHidePrompt() {
+                weatherCallback = null;
+            }
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
                                                       FileChooserParams params) {
                 if (pendingPhotos != null) pendingPhotos.onReceiveValue(null);
@@ -456,7 +498,40 @@ public final class MemberPreviewActivity extends ComponentActivity {
         return "https".equals(uri.getScheme()) && HOST.equals(uri.getAuthority());
     }
 
-    // Serve only the public offer feed and its images at the packaged app's origin.
+    // All users request exactly this public snapshot. No coordinates, station ID
+    // or member data are included. The page finds the nearest station locally.
+    private WebResourceResponse weatherStations() {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(
+                "https://aviationweather.gov/data/cache/metars.cache.xml.gz").openConnection();
+            connection.setInstanceFollowRedirects(false);
+            connection.setUseCaches(false);
+            connection.setConnectTimeout(8000);
+            connection.setReadTimeout(14000);
+            connection.setRequestProperty("User-Agent","TEC-Conditions/1.0 (+https://teccarclub.com)");
+            if (connection.getResponseCode() == 200) {
+                try (InputStream stream = connection.getInputStream();
+                     ByteArrayOutputStream data = new ByteArrayOutputStream()) {
+                    byte[] chunk = new byte[16384];
+                    for (int count; (count=stream.read(chunk)) != -1;) {
+                        if (data.size()+count > 16000000) throw new IOException("Invalid weather snapshot");
+                        data.write(chunk,0,count);
+                    }
+                    return new WebResourceResponse("application/octet-stream", null, 200, "OK",
+                        Collections.singletonMap("Cache-Control", "no-store"),
+                        new ByteArrayInputStream(data.toByteArray()));
+                }
+            }
+        } catch (IOException ignored) {
+            // App provides a retry button.
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+        return new WebResourceResponse("text/plain", "UTF-8", 503, "Unavailable",
+            Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+    }
+
     private WebResourceResponse publishedResource(String path) {
         HttpURLConnection connection = null;
         try {
