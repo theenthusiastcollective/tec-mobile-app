@@ -50,6 +50,7 @@
   }, {once: true});
 
   window.TecIOS = {
+    openWeatherSettings() { return call('openWeatherSettings', {}); },
     weatherStations() { return call('weatherStations', {}); },
     weatherLocation(ask) { return call('weatherLocation', {ask}); },
     storage: {

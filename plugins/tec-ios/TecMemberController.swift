@@ -256,6 +256,7 @@ private final class MemberAssets: NSObject, WKURLSchemeHandler {
 final class TecMemberController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     private let club = ClubConnection()
     private lazy var weatherLocation = TecWeatherLocation()
+    private var returningFromWeatherSettings = false
     private lazy var locationSharing = TecLocationSharing(club: club)
     private var browser: WKWebView!
     private var lastViewportSize = CGSize.zero
@@ -277,8 +278,17 @@ final class TecMemberController: UIViewController, WKNavigationDelegate, WKUIDel
         set { UserDefaults.standard.set(newValue, forKey: preferencesKey) }
     }
 
+    @objc private func resumeWeatherAfterSettings() {
+        guard returningFromWeatherSettings else { return }
+        returningFromWeatherSettings = false
+        guard isMemberPage(browser.url) else { return }
+        browser.evaluateJavaScript("window.dispatchEvent(new Event('tec-weather-resume'))", completionHandler: nil)
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
+        NotificationCenter.default.addObserver(self, selector: #selector(resumeWeatherAfterSettings),
+            name: UIApplication.didBecomeActiveNotification, object: nil)
         view.backgroundColor = UIColor(red: 0.04, green: 0.045, blue: 0.055, alpha: 1)
         let configuration = WKWebViewConfiguration()
         configuration.applicationNameForUserAgent = "TECMemberApp (https://teccarclub.com)"
@@ -407,6 +417,16 @@ final class TecMemberController: UIViewController, WKNavigationDelegate, WKUIDel
                     guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 16_000_000,
                           response.url?.host == source.host else { throw URLError(.badServerResponse) }
                     result = ["snapshot": data.base64EncodedString()]
+                case "openWeatherSettings":
+                    guard !returningFromWeatherSettings, UIApplication.shared.applicationState == .active,
+                          let url = URL(string: UIApplication.openSettingsURLString) else {
+                        result = ["opened": false]
+                        break
+                    }
+                    returningFromWeatherSettings = true
+                    let opened = await UIApplication.shared.open(url, options: [:])
+                    if !opened { returningFromWeatherSettings = false }
+                    result = ["opened": opened]
                 case "weatherLocation": result = await weatherLocation.read(ask: input["ask"] as? Bool == true)
                 case "live": result = await locationSharing.handle(input)
                 case "push": result = await TecPushNotifications.shared.handle(input)
