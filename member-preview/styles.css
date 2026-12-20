@@ -51,7 +51,7 @@ h1,h2,h3,h4,.design-caption strong,.intro-motto,.app-motto{font-weight:400;font-
 .app-header .brand-button{display:block;width:100%;max-width:none;padding:0}
 .app-header .brand-button img{width:100%;height:auto;aspect-ratio:1080 / 240;object-fit:contain}
 .header-actions{position:absolute;top:0;right:6px;gap:0;z-index:2}
-.header-actions .icon-button,.header-actions .avatar,.header-actions .chat-bubble,.app-header .my-garage-shortcut{display:grid;place-items:center;width:var(--header-control-size);height:var(--header-control-size);min-width:var(--header-control-size);min-height:var(--header-control-size);padding:0}
+.header-actions .icon-button,.header-actions .avatar,.header-actions .chat-bubble,.app-header .my-garage-shortcut,.app-header .tec-conditions{display:grid;place-items:center;width:var(--header-control-size);height:var(--header-control-size);min-width:var(--header-control-size);min-height:var(--header-control-size);padding:0}
 .header-actions .icon-button svg{width:16px;height:16px;stroke-width:1.7}
 .header-actions .avatar{position:relative;background:transparent;border:0;box-shadow:none;border-radius:8px;font-size:11px}
 .account-mark{display:grid;place-items:center;width:24px;height:24px;border:1px solid #4e2828;border-radius:50%;background:linear-gradient(145deg,#d43e3e,#801818);box-shadow:inset 0 1px #ffffff20,0 2px 6px #0006;color:#fff;font-size:10px;line-height:1;font-weight:700}
@@ -330,7 +330,7 @@ dialog[open] {
 .build-caption{width:100%;flex:1}
 .member-garage-body .vehicle-card{margin-top:16px}
 
-.chat-bubble,.member-message-button,.my-garage-shortcut{width:48px;height:48px;padding:0;display:grid;place-items:center;border:1px solid #ef777788;border-radius:10px;background:linear-gradient(170deg,#a2252c,#71111b 55%,#390a10);color:#fff;box-shadow:0 2px 6px #0009}
+.chat-bubble,.member-message-button,.my-garage-shortcut,.tec-conditions{width:48px;height:48px;padding:0;display:grid;place-items:center;border:1px solid #ef777788;border-radius:10px;background:linear-gradient(170deg,#a2252c,#71111b 55%,#390a10);color:#fff;box-shadow:0 2px 6px #0009}
 .chat-bubble svg,.member-message-button svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .header-actions .chat-bubble{flex:none;margin-right:6px;border-radius:7px;touch-action:manipulation}
 .header-actions .chat-bubble svg{width:23px;height:23px}
@@ -758,7 +758,7 @@ img.member-list-thumbnail {
   background:linear-gradient(90deg,var(--red-highlight),transparent 75%);
 }
 [data-tec-accent]:not([data-tec-accent="red"]) :is(
-  .app-header .my-garage-shortcut,.header-actions:has(.chat-bubble) .icon-button[data-action="updates"],
+  .app-header .my-garage-shortcut,.app-header .tec-conditions,.header-actions:has(.chat-bubble) .icon-button[data-action="updates"],
   .event-ticket .ticket-type
 ){
   background:var(--red-grain),linear-gradient(165deg,var(--red-mid),var(--red-deep));
@@ -998,7 +998,7 @@ html[data-tec-accent] .shop-merch-button{background:linear-gradient(150deg,#3036
 .header-actions .whatsapp-link svg{width:19px;height:19px;fill:currentColor;stroke:none;pointer-events:none}
 .header-actions .whatsapp-link:active{filter:brightness(.82)}
 
-/* A single flexible slot between My Garage and the existing actions. */
+/* Keep the weather button beside My Garage and leave the remaining space flexible. */
 #member-app .app-header:has(.tec-conditions){
   display:grid;grid-template-columns:38px minmax(0,1fr) auto;
   align-items:center;column-gap:6px;row-gap:0;
@@ -1008,14 +1008,10 @@ html[data-tec-platform="ios"] #member-app .app-header:has(.tec-conditions){paddi
 #member-app .app-header:has(.tec-conditions) .my-garage-shortcut{position:static;grid-column:1;grid-row:1}
 #member-app .app-header:has(.tec-conditions) .header-actions{position:static;grid-column:3;grid-row:1}
 #member-app .app-header:has(.tec-conditions) .brand-button{grid-column:1/-1;grid-row:2}
-#member-app .app-header .tec-conditions{
-  grid-column:2;grid-row:1;width:100%;min-width:0;min-height:38px;
-  display:block;padding:0;border:none;background:transparent;box-shadow:none;
-  color:var(--text);font:700 15px/1.2 Arial,sans-serif;font-variant-numeric:tabular-nums;
-  white-space:nowrap;text-align:left;letter-spacing:0;text-transform:none;touch-action:manipulation;
-}
-#member-app .app-header .tec-conditions:active,.tec-weather a{color:var(--red-highlight,#ff9090)}
-#member-app .app-header .tec-conditions.needs-refresh{text-decoration:underline dotted;text-underline-offset:4px}
+#member-app .app-header .tec-conditions{grid-column:2;grid-row:1;justify-self:start;border-radius:7px}
+#member-app .app-header .tec-conditions svg{width:32px;height:32px;stroke-width:1.65}
+#member-app .app-header .tec-conditions:active{filter:brightness(.85);transform:translateY(1px)}
+.tec-weather a{color:var(--red-highlight,#ff9090)}
 @media(max-width:360px){
   #member-app .app-header:has(.tec-conditions){padding-inline:4px;column-gap:4px}
   #member-app .app-header:has(.tec-conditions) .header-actions{gap:0}
