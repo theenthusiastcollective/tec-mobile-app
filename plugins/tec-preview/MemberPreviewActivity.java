@@ -134,7 +134,8 @@ public final class MemberPreviewActivity extends ComponentActivity {
         });
 
     private void requestWeatherFix(String origin, android.webkit.GeolocationPermissions.Callback callback) {
-        if (!("https://" + CLUB_HOST).equals(origin) || !isMemberPage(web.getUrl())
+        String trusted = "https://" + CLUB_HOST;
+        if (!(trusted.equals(origin) || (trusted + "/").equals(origin)) || !isMemberPage(web.getUrl())
                 || weatherCallback != null || pendingLiveReply != null) {
             callback.invoke(origin, false, false);
         } else if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
@@ -152,6 +153,32 @@ public final class MemberPreviewActivity extends ComponentActivity {
                 }
             });
         }
+    }
+
+    private boolean returningFromWeatherSettings;
+
+    private void installWeatherSettingsBridge() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
+        WebViewCompat.addWebMessageListener(web, "TecAndroidWeather", Collections.singleton("https://" + CLUB_HOST),
+            (view, message, origin, mainFrame, reply) -> {
+                if (!mainFrame || !isMemberPage(view.getUrl()) || !"openSettings".equals(message.getData())
+                        || returningFromWeatherSettings) return;
+                // Only open a fixed Settings page. The WebView supplies no package, URL or intent.
+                try {
+                    Intent settings = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", getPackageName(), null));
+                    android.location.LocationManager manager = getSystemService(android.location.LocationManager.class);
+                    if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                            && manager != null && !androidx.core.location.LocationManagerCompat.isLocationEnabled(manager)) {
+                        settings = new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS);
+                    }
+                    startActivity(settings);
+                    returningFromWeatherSettings = true;
+                } catch (ActivityNotFoundException | SecurityException unavailable) {
+                    Toast.makeText(this, "Open Settings, then Apps → The Enthusiast Collective → Permissions → Location.",
+                            Toast.LENGTH_LONG).show();
+                }
+            });
     }
 
     private void installLiveMapBridge() {
@@ -262,6 +289,7 @@ public final class MemberPreviewActivity extends ComponentActivity {
         web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()
                 + " TEC-CarClub/1.0 (+https://teccarclub.com)");
         installPushBridge();
+        installWeatherSettingsBridge();
         installLiveMapBridge();
         installGoogleMapBridge(frame);
         web.setWebViewClient(new WebViewClient() {
@@ -348,7 +376,15 @@ public final class MemberPreviewActivity extends ComponentActivity {
     }
 
     @Override protected void onStart() { super.onStart(); if (googleMap != null) googleMap.onStart(); }
-    @Override protected void onResume() { super.onResume(); if (googleMap != null) googleMap.onResume(); }
+    @Override protected void onResume() {
+        super.onResume();
+        if (googleMap != null) googleMap.onResume();
+        if (returningFromWeatherSettings) {
+            returningFromWeatherSettings = false;
+            if (web != null && isMemberPage(web.getUrl()))
+                web.evaluateJavascript("window.dispatchEvent(new Event('tec-weather-resume'))", null);
+        }
+    }
     @Override protected void onPause() { if (googleMap != null) googleMap.onPause(); super.onPause(); }
     @Override protected void onStop() { if (googleMap != null) googleMap.onStop(); super.onStop(); }
     @Override public void onLowMemory() { super.onLowMemory(); if (googleMap != null) googleMap.onLowMemory(); }

@@ -150,11 +150,15 @@ function installTecConditions(garage) {
   const minute = 60000;
   let key, enabled = false, sample, reports, fetched = 0, checked = 0;
   let job, error = '', timer;
+  let locationIssue = false, awaitingSettings = false;
+  const settingsHelp = window.TecIOS
+    ? 'Choose Location → While Using the App in TEC settings.'
+    : 'Choose Permissions → Location → Allow only while using the app.';
   const panel = () => dialog.querySelector('.tec-weather');
   const active = () => key && enabled && !document.hidden && !shell.hidden;
   const isFresh = () => sample && Date.now()-sample.time < 90*minute;
   const label = () => isFresh() ? `${sample.temp}°F | ${format(sample.da)}' DA` :
-    (job ? 'Updating…' : error ? 'Weather' : 'Temp | DA');
+    (job ? 'Updating…' : 'Temp | DA');
   function render() {
     const title = label();
     button.textContent = title;
@@ -166,8 +170,9 @@ function installTecConditions(garage) {
     if (!box) return;
     const reading = isFresh() ? sample : null;
     box.querySelector('.weather-report').innerHTML = weatherPanel(reading);
-    box.querySelector('.weather-explain').hidden = !!reading;
+    box.querySelector('.weather-explain').hidden = !!reading || locationIssue;
     box.querySelector('[role=status]').textContent = job ? 'Checking local conditions…' : error;
+    box.querySelector('.weather-settings').hidden = !locationIssue || !!job;
     const action = box.querySelector('.weather-update');
     action.innerHTML = !enabled ? weatherIcon('pin')+' Use my location' : weatherIcon('refresh')+(error ? ' Try again' : ' Refresh conditions');
     action.disabled = !!job;
@@ -186,8 +191,27 @@ function installTecConditions(garage) {
     window.tecWeatherUserRequest=false;
     job?.abort();
     job = sample = reports = null;
+    locationIssue = awaitingSettings = false;
     checked = fetched = 0;
     error = '';
+  }
+  async function openSettings() {
+    if (!locationIssue || job || !active()) return;
+    const owner = key;
+    awaitingSettings = true;
+    try {
+      if (window.TecIOS) {
+        const result = await window.TecIOS.openWeatherSettings();
+        if (!result.opened) throw new Error('settings');
+      } else {
+        window.TecAndroidWeather.postMessage('openSettings');
+      }
+    } catch {
+      if (!awaitingSettings || owner !== key || !enabled) return;
+      awaitingSettings = false;
+      error = 'Open The Enthusiast Collective in your phone’s settings. '+settingsHelp;
+      render();
+    }
   }
   function locate(ask) {
     if (window.TecIOS) return window.TecIOS.weatherLocation(ask);
@@ -202,6 +226,7 @@ function installTecConditions(garage) {
   }
   async function update(force=false, ask=false) {
     if (!active() || job) return;
+    awaitingSettings = false;
     clearTimeout(timer);
     const request = job = new AbortController();
     checked = Date.now();
@@ -223,6 +248,7 @@ function installTecConditions(garage) {
         fetched=Date.now();
       }
       sample=read();
+      locationIssue = false;
       error = '';
     } catch (e) {
       if (job!==request) return;
@@ -230,8 +256,9 @@ function installTecConditions(garage) {
       if (stage==='weather' && reports) {
         try { sample=tecStationReading(reports,point); } catch {}
       }
-      error = e.message==='denied' ? 'Allow location for TEC in phone settings, then try again.' :
-        stage==='location' ? 'Location unavailable. Check Location Services and try again.' :
+      locationIssue = stage==='location';
+      error = e.message==='denied' ? 'Allow location for local weather. '+settingsHelp :
+        locationIssue ? 'Location unavailable. Check that Location Services are on and TEC has location access.' :
         e.message==='no-station' ? 'No complete report within 50 miles in the last 90 minutes.' :
         (isFresh() ? 'Refresh failed. Showing the last report.' : 'Weather unavailable. Please try again.');
     } finally {
@@ -260,9 +287,11 @@ function installTecConditions(garage) {
       <h2 id="sheet-title">Local conditions</h2>
       <div class="weather-report"></div><p role="status"></p>
       <p class="weather-explain">See temperature and density altitude from the nearest reporting station. TEC picks the station on your phone. Your weather lookup sends no coordinates and does not start Go Live.</p>
+      <button type="button" class="weather-settings" hidden>${weatherIcon('pin')} Open Settings</button>
       <button type="button" class="weather-update"></button>
       <div class="wx-bottom"><span>NOAA · METAR</span><button type="button" class="weather-off">Turn off local weather</button></div>
     </section>`,true);
+    panel().querySelector('.weather-settings').onclick=openSettings;
     panel().querySelector('.weather-update').onclick=()=>{
       if(!enabled) setEnabled(true);
       void update(true,true);
@@ -277,9 +306,15 @@ function installTecConditions(garage) {
     if(!job && (Date.now()-checked>=minute || !isFresh())) void update();
     else if(!job) timer=setTimeout(()=>update(), Math.max(1000,5*minute-(Date.now()-checked)));
   }
+  // Wait until iOS is active before requesting a fix after visiting Settings.
+  window.addEventListener('tec-weather-resume',()=>{
+    if (!awaitingSettings) return;
+    awaitingSettings = false;
+    resume();
+  });
   document.addEventListener('visibilitychange',()=>{
     clearTimeout(timer);
-    if (!document.hidden) resume();
+    if (!document.hidden && !(window.TecIOS && awaitingSettings)) resume();
   });
   render();
   return id=>{
