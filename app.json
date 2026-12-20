@@ -21,6 +21,7 @@
       ],
       "expo-image-picker",
       "./plugins/with-tec-preview",
+      "./plugins/with-weather-purpose",
       "./plugins/with-tec-ios"
     ],
     "android": {

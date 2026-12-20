@@ -50,6 +50,8 @@
   }, {once: true});
 
   window.TecIOS = {
+    weatherStations() { return call('weatherStations', {}); },
+    weatherLocation(ask) { return call('weatherLocation', {ask}); },
     storage: {
       getItem: key => storage.get(key) ?? null,
       setItem(key, value) {

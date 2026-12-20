@@ -206,7 +206,7 @@ private final class MemberAssets: NSObject, WKURLSchemeHandler {
         }
         let path = url.path
         if let root, path == "/index.html" || path.hasPrefix("/assets/") ||
-            ["/styles.css", "/shared.js", "/direct-messages.js", "/live-map.js", "/member.js", "/garage-sale.js", "/gallery-comments.js"].contains(path) {
+            ["/styles.css", "/shared.js", "/direct-messages.js", "/live-map.js", "/conditions.js", "/member.js", "/garage-sale.js", "/gallery-comments.js"].contains(path) {
             let file = root.appendingPathComponent(String(path.dropFirst())).standardizedFileURL
             if file.path.hasPrefix(root.standardizedFileURL.path + "/"),
                let data = try? Data(contentsOf: file) {
@@ -255,6 +255,7 @@ private final class MemberAssets: NSObject, WKURLSchemeHandler {
 @MainActor
 final class TecMemberController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     private let club = ClubConnection()
+    private lazy var weatherLocation = TecWeatherLocation()
     private lazy var locationSharing = TecLocationSharing(club: club)
     private var browser: WKWebView!
     private var lastViewportSize = CGSize.zero
@@ -396,6 +397,17 @@ final class TecMemberController: UIViewController, WKNavigationDelegate, WKUIDel
             do {
                 switch type {
                 case "api": result = try await api(input)
+                case "weatherStations":
+                    // The fixed public feed has no request parameters or member cookies.
+                    let source = URL(string: "https://aviationweather.gov/data/cache/metars.cache.xml.gz")!
+                    var request = URLRequest(url: source, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+                    request.httpShouldHandleCookies = false
+                    request.setValue("TEC-Conditions/1.0 (+https://teccarclub.com)", forHTTPHeaderField: "User-Agent")
+                    let (data, response) = try await URLSession.shared.data(for: request)
+                    guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 16_000_000,
+                          response.url?.host == source.host else { throw URLError(.badServerResponse) }
+                    result = ["snapshot": data.base64EncodedString()]
+                case "weatherLocation": result = await weatherLocation.read(ask: input["ask"] as? Bool == true)
                 case "live": result = await locationSharing.handle(input)
                 case "push": result = await TecPushNotifications.shared.handle(input)
                 case "map":
@@ -488,6 +500,86 @@ private final class MemberBridge: NSObject, WKScriptMessageHandler {
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         controller?.userContentController(userContentController, didReceive: message)
+    }
+}
+
+
+// Kept separate from TecLocationSharing: one foreground fix, no cruise session.
+@MainActor
+private final class TecWeatherLocation: NSObject, @preconcurrency CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    private var pending: CheckedContinuation<[String: any Sendable], Never>?
+    private var deadline: Task<Void, Never>?
+    private var locating = false
+
+    override init() {
+        super.init()
+        manager.desiredAccuracy = kCLLocationAccuracyKilometer
+        manager.allowsBackgroundLocationUpdates = false
+        manager.delegate = self
+        NotificationCenter.default.addObserver(self, selector: #selector(cancelWeather),
+            name: UIApplication.didEnterBackgroundNotification, object: nil)
+    }
+
+    @objc private func cancelWeather() {
+        if pending != nil { finish(["error": "location"]) }
+    }
+
+    func read(ask: Bool) async -> [String: any Sendable] {
+        guard pending == nil, UIApplication.shared.applicationState == .active else {
+            return ["error": "location"]
+        }
+        return await withCheckedContinuation { continuation in
+            pending = continuation
+            deadline = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 28_000_000_000)
+                if !Task.isCancelled { self?.finish(["error": "location"]) }
+            }
+            if manager.authorizationStatus == .notDetermined {
+                if ask { manager.requestWhenInUseAuthorization() }
+                else { finish(["error": "denied"]) }
+            } else {
+                locationManagerDidChangeAuthorization(manager)
+            }
+        }
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        guard pending != nil else { return }
+        switch manager.authorizationStatus {
+        case .authorizedAlways, .authorizedWhenInUse:
+            if !locating {
+                locating = true
+                manager.requestLocation()
+            }
+        case .notDetermined: break
+        default: finish(["error": "denied"])
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let fix = locations.last, (0...10000).contains(fix.horizontalAccuracy),
+              abs(fix.timestamp.timeIntervalSinceNow) < 120,
+              UIApplication.shared.applicationState != .background else {
+            finish(["error": "location"])
+            return
+        }
+        finish(["lat": (fix.coordinate.latitude * 100).rounded() / 100,
+                "lon": (fix.coordinate.longitude * 100).rounded() / 100])
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        finish(["error": "location"])
+    }
+
+    private func finish(_ result: [String: any Sendable]) {
+        deadline?.cancel()
+        deadline = nil
+        manager.stopUpdatingLocation()
+        locating = false
+        let reply = pending
+        pending = nil
+        reply?.resume(returning: result)
     }
 }
 
