@@ -388,6 +388,10 @@ final class TecMemberController: UIViewController, WKNavigationDelegate, WKUIDel
     }
 
     private func openExternal(_ url: URL?) {
+        if let phone = url, phone.absoluteString.range(of: #"^tel:[+]?[0-9]{3,15}$"#, options: .regularExpression) != nil {
+            UIApplication.shared.open(phone)
+            return
+        }
         guard let url, url.scheme == "https", url.host != nil, url.user == nil, url.password == nil else { return }
         UIApplication.shared.open(url)
     }

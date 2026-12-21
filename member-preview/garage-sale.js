@@ -13,24 +13,26 @@ const salePrice = cents => cents === 0 ? 'Free' : new Intl.NumberFormat('en-US',
 
 function garageSalePage() {
   return `<section class="page garage-sale-page">
-    <div class="sale-page-heading"><h1 class="page-title">Garage Sale</h1><button class="action secondary" type="button" data-sale-action="add">Add Listing</button></div>
+    <h1 class="page-title g-title">Garage Sale</h1>
     <div class="segmented" role="group" aria-label="Listings">
       <button type="button" data-sale-action="browse" aria-pressed="${saleScope==='available'}">Browse</button>
       <button type="button" data-sale-action="mine" aria-pressed="${saleScope==='mine'}">My Listings</button>
     </div>
-    <label class="sale-filter">Filter Ads<select data-sale-filter>${saleOptions(['All Ads',...saleFilters],saleFilter)}</select></label>
-    <div data-sale-list><p class="empty-state" role="status">Loading listings…</p></div>
+    <div class="g-sale-tools"><label class="sale-filter">${garageIcon('sliders')}<span>Filter Ads</span><select data-sale-filter aria-label="Filter Ads">${saleOptions(['All Ads',...saleFilters],saleFilter)}</select></label>
+      <button class="action secondary g-action" type="button" data-sale-action="add">${garageIcon('plus')} Add Listing</button></div>
+    <div class="g-grid" data-sale-list><p class="empty-state" role="status">Loading listings…</p></div>
   </section>`;
 }
-
 function saleCard(listing) {
   const photos=listing.photos.map(clubImage).filter(Boolean).slice(0,saleMaxPhotos);
-  return `<article class="vehicle-card sale-card">
-    ${photos.length?`<div class="sale-thumbnail-row" role="region" tabindex="0" aria-label="Listing photos, scroll to see more">${photos.map((src,index)=>`<button type="button" class="sale-thumbnail" data-sale-photo="${esc(src)}" data-sale-id="${esc(listing.id)}" aria-label="Open ${esc(listing.title)} photo ${index+1}"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join('')}</div>`:''}
-    <div class="vehicle-copy"><div class="sale-heading"><h2>${esc(listing.title)}</h2><strong>${salePrice(listing.priceCents)}</strong></div>
-      <div class="vehicle-footer"><span>${listing.status==='sold'?'Sold':esc(listing.sellerName)}</span>
-      <div class="sale-card-actions">${listing.mine&&saleScope==='mine'?`<button type="button" class="action secondary" data-sale-edit="${esc(listing.id)}">Edit</button>`:'' }<button type="button" class="action secondary" data-sale-listing="${esc(listing.id)}" aria-label="View ${esc(listing.title)}">View</button></div></div>
-    </div></article>`;
+  const id=esc(listing.id);
+  return `<article class="g-entry g-listing">
+    <button type="button" data-sale-listing="${id}">
+      <span class="g-cover">${photos.length?photos.map(src=>`<img src="${esc(src)}" loading="lazy" alt="">`).join(''):garageIcon('tag')}</span>
+      <span class="g-ad-title">${esc(listing.title)}</span><strong>${salePrice(listing.priceCents)}</strong>
+      <span class="g-seller">${garageIcon('person')}${listing.status==='sold'?'Sold':esc(listing.sellerName)}${garageIcon('chevron')}</span>
+    </button>
+    ${listing.mine&&saleScope==='mine'?`<button type="button" class="action secondary g-action" data-sale-edit="${id}">${garageIcon('edit')} Edit</button>`:''}</article>`;
 }
 
 async function loadSaleListings(append=false) {
