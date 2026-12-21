@@ -500,7 +500,7 @@ function resetSession(message='') {
   revision++; modalRequest++; member=null; vehicles=[]; events=[]; photos=[]; memberGarages=[]; rsvps={}; primaryVehicleSave=null;
   previousEvents=[]; galleryEventId=''; eventPhotos=[]; galleryStatus=''; galleryRequest++;
   lastPushSync.clear();
-  dataError=''; loading=false; view='home'; filter='all'; publishedPerks=[];
+  dataError=''; loading=false; view='home'; filter='all'; publishedPerks=[];savedPerkShops.clear();
   announcementRequest++; setBellUnread(false);
   chatRequest++; directUnreadRequest++; directUnread=0; chatUnread(false);
   dialog.close(); $('#sheet-content').replaceChildren(); $('#app-main').replaceChildren();
@@ -602,6 +602,7 @@ function setMember(profile) {
     garageShortcut = 'contacts';
   }
   member=profile.member;
+  perkSubtitle=typeof profile.perkSubtitle==='string'?profile.perkSubtitle:'Member Discounts';
   setWhatsAppInvite(profile.whatsappInvite);
   void prepareLiveMap(member.id);
   vehicles=profile.vehicles.map(row=>asVehicle(row,member.name,true));
@@ -770,11 +771,12 @@ function galleryPage() {
     <div id="gallery-results">${galleryResults()}</div>
   </section>`;
 }
+let perkSubtitle='Member Discounts';
 function shopPage() {
-  const categories=[['perks','Member Perks','memberPerks','Member Discounts'],['garageSale','Garage Sale','garageSale','Buy and Sell Vehicles and Parts']];
+  const categories=[['perks','Member Perks','memberPerks',perkSubtitle],['garageSale','Garage Sale','garageSale','Buy and Sell Vehicles and Parts']];
   return `<section class="page shop-page"><h1 class="page-title">Shop</h1>
     <div class="shop-category-list">
-      ${categories.map(([id,label,glyph,subtext])=>`<button type="button" class="action secondary shop-category-button" data-nav="${id}">${icon(glyph)}<span class="shop-category-copy"><span>${label}</span><small>${subtext}</small></span></button>`).join('')}
+      ${categories.map(([id,label,glyph,subtext])=>`<button type="button" class="action secondary shop-category-button" data-nav="${id}">${icon(glyph)}<span class="shop-category-copy"><span>${label}</span><small>${esc(subtext)}</small></span></button>`).join('')}
     </div><h2 class="page-title shop-merch-heading">TEC Merch</h2><a class="shop-merch-card" href="https://theenthusiastcollective.printify.me/" aria-label="Shop TEC merch on Printify">
         <img src="assets/tec-merch-shirts.webp" width="1536" height="1152" alt="Black TEC logo and Break the Warranty T-shirts">
         <span class="shop-merch-button">Shop</span>
@@ -1528,24 +1530,61 @@ async function garageCopy(panel,text,what){
   if(!text)return;
   let copied=false;
   try{await navigator.clipboard.writeText(text);copied=true;}catch{
-    if(!privateActive(panel,panel.owner))return;
+    if(panel&&!privateActive(panel,panel.owner))return;
     const field=document.createElement('textarea');
     field.value=text;field.readOnly=true;field.className='g-copy-field';
-    panel.append(field);field.focus({preventScroll:true});field.select();field.setSelectionRange(0,text.length);
+    (panel||document.body).append(field);field.focus({preventScroll:true});field.select();field.setSelectionRange(0,text.length);
     try{copied=document.execCommand('copy');}catch{}
     if(!copied){field.className='';field.scrollIntoView({block:'center'});}
     else field.remove();
   }
-  if(privateActive(panel,panel.owner))toast(copied?what+' copied.':'Select the text and tap Copy.');
+  if(!panel||privateActive(panel,panel.owner))toast(copied?what+' copied.':'Select the text and tap Copy.');
+}
+let savedPerkShops=new Map();
+function updateSavedPerks(contacts){
+  savedPerkShops=new Map(contacts.filter(c=>c.sourcePerk).map(c=>[c.sourcePerk,c.id]));
+  for(const p of publishedPerks){
+    const same=contacts.find(c=>c.shopName.trim().toLowerCase()===p.business.trim().toLowerCase()&&
+      ['email','phone','address'].some(k=>c[k]&&p[k]&&c[k].toLowerCase()===p[k].toLowerCase()));
+    if(same&&!savedPerkShops.has(p.id))savedPerkShops.set(p.id,same.id);
+  }
+  for(const b of document.querySelectorAll('[data-add-perk]'))b.innerHTML=perkShopLabel(b.dataset.addPerk);
+}
+function perkShopLabel(id){
+  return savedPerkShops.has(id)?garageIcon('check')+' View in Shop Contacts':garageIcon('addperson')+' Add to Shop Contacts';
+}
+async function refreshPerkShops(list){
+  const owner=member?.id;
+  if(!owner)return;
+  try{
+    const {contacts}=await request(privateContactPath);
+    if(list.isConnected&&owner===member?.id)updateSavedPerks(contacts);
+  }catch{} // Offer browsing stays available, and the server also handles duplicates on save.
+}
+async function savePerkShop(button){
+  const id=button.dataset.addPerk,owner=member?.id;
+  if(!owner||button.disabled||!publishedPerks.some(p=>p.id===id))return;
+  if(savedPerkShops.has(id)){void openPrivateContacts(savedPerkShops.get(id));return;}
+  button.disabled=true;
+  try{
+    const {contact,existing}=await request(privateContactPath,'POST',{sourcePerk:id});
+    if(member?.id!==owner)return;
+    savedPerkShops.set(id,contact.id);
+    if(button.isConnected){
+      button.innerHTML=perkShopLabel(id);
+      toast(existing?'Already in Shop Contacts.':'Saved to Shop Contacts.');
+    }
+  }catch(e){if(button.isConnected)toast(e.message);}
+  finally{button.disabled=false;}
 }
 function contactText(c){
-  return [c.shopName,c.specialty,c.contactName,c.phone,c.address].filter(Boolean).join('\n');
+  return [c.shopName,c.specialty,c.contactName,c.phone,c.email,c.address].filter(Boolean).join('\n');
 }
 function privateContactCard(c) {
   const id=esc(c.id),label=c.specialty||c.contactName||c.phone||c.address;
   const number=(c.phone||'').split(/(?:ext\.?|x)\s*\d/i)[0].replace(/[^0-9+]/g,'');
   const link=window.TecIOS?'https://maps.apple.com/?daddr=':'https://www.google.com/maps/dir/?api=1&destination=';
-  const info=[['person','contactName','Name'],['phone','phone','Phone'],['pin','address','Address']].map(([glyph,key,title])=>
+  const info=[['person','contactName','Name'],['phone','phone','Phone'],['mail','email','Email'],['pin','address','Address']].map(([glyph,key,title])=>
     c[key]?`<div class="g-info">${garageIcon(glyph)}<span>${esc(c[key])}</span><button data-copy-part="${key}" data-contact-id="${id}" aria-label="Copy ${title}">${garageIcon('copy')}</button></div>`:'').join('');
   return `<article class="g-entry">
     <div class="g-head"><button data-expand-shop aria-expanded="false">
@@ -1555,10 +1594,11 @@ function privateContactCard(c) {
       <button data-expand-shop aria-expanded="false" aria-label="Details for ${esc(c.shopName)}">${garageIcon('chevron')}</button></div>
     <div class="g-more" hidden>${info}<div class="g-tools">
     ${/^\+?[0-9]{3,15}$/.test(number)?`<a class="action secondary g-action" href="tel:${number}">${garageIcon('phone')} Call</a>`:''}
+    ${c.email?`<a class="action secondary g-action" href="mailto:${esc(encodeURIComponent(c.email).replace('%40','@'))}">${garageIcon('mail')} Email</a>`:''}
     ${c.address?`<a class="action secondary g-action" href="${link+encodeURIComponent(c.address)}">${garageIcon('nav')} Directions</a>`:''}
     <button class="action secondary g-action" data-private-edit-contact="${id}">${garageIcon('edit')} Edit</button></div></div></article>`;
 }
-async function openPrivateContacts(){
+async function openPrivateContacts(focusId){
   const panel=privateSheet('Shop Contacts',`${garageSearch('shop-search','Search shops, contacts or specialties')}
     <div class="g-bar"><b>Saved shops <span class="g-count"></span></b>
     <button class="action secondary g-action" data-private-add-contact>${garageIcon('plus')} Add Shop</button></div>
@@ -1567,11 +1607,17 @@ async function openPrivateContacts(){
   try{
     const {contacts}=await request(privateContactPath);
     if(!privateActive(panel,panel.owner))return;
-    panel.contacts=contacts.map(c=>({...c,specialty:privateValue('shop',c.id)||c.specialty||''}));
+    updateSavedPerks(contacts);
+    panel.contacts=contacts.map(c=>({...c,specialty:c.specialty||privateValue('shop',c.id)||''}));
     const search=panel.querySelector('#shop-search'),list=panel.querySelector('[data-private-contacts]');
     const items=panel.contacts.map(c=>({data:c,search:contactText(c)}));
     search.oninput=()=>garageFilter(search,list,items,privateContactCard,'No shop contacts yet.');
     search.oninput();
+    if(focusId){
+      const target=[...list.querySelectorAll('[data-private-edit-contact]')].find(b=>b.dataset.privateEditContact===focusId);
+      const row=target?.closest('.g-entry');
+      if(row){row.querySelector('[data-expand-shop]').click();row.scrollIntoView({block:'nearest'});}
+    }
   }catch(error){if(privateActive(panel,panel.owner))panel.querySelector('[data-private-contacts]').innerHTML=`<p role="alert">${esc(error.message)}</p><button class="action secondary full" type="button" data-private-contacts-open>Retry</button>`;}
 }
 function shareShop(contact){
@@ -1584,9 +1630,10 @@ function shareShop(contact){
 function openPrivateContactForm(contact=null){
   const panel=privateSheet(contact?'Edit Shop Contact':'Add Shop Contact',`<form data-private-form="contact">
     <label>Shop Name<input name="shopName" maxlength="120" required value="${esc(contact?.shopName||'')}"></label>
-    <label>Specialty (optional, this device only)<input name="specialty" maxlength="64" value="${esc(contact?.specialty||'')}"></label>
+    <label>Shop subtitle / specialty<input name="specialty" maxlength="80" value="${esc(contact?.specialty||'')}"></label>
     <label>Contact Name<input name="contactName" maxlength="100" value="${esc(contact?.contactName||'')}"></label>
     <label>Phone Number<input name="phone" type="tel" maxlength="40" value="${esc(contact?.phone||'')}"></label>
+    <label>Email address<input name="email" type="email" maxlength="254" autocapitalize="none" value="${esc(contact?.email||'')}"></label>
     <label>Address<textarea name="address" maxlength="240" rows="2">${esc(contact?.address||'')}</textarea></label>
     ${errorLine}<button type="submit" class="action secondary full">${contact?'Save Changes':'Add Shop Contact'}</button>
     ${contact?`<button type="button" class="action secondary full" data-private-delete-contact="${esc(contact.id)}">Delete Contact</button>`:''}
@@ -1607,6 +1654,55 @@ async function openPrivateShare(contact){
     panel.recipients=recipients;
   }catch(error){if(privateActive(panel,panel.owner))panel.querySelector('.form-error').textContent=error.message;}
 }
+// Static HTML handed only to the native print renderer. No network or external fonts.
+function serviceReport(vehicle,records){
+  const sum=key=>records.reduce((total,r)=>total+(r[key]||0),0);
+  const parts=sum('materialsCents'),labor=sum('laborCents');
+  const label=date=>date.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  const vin=privateValue('vin',vehicle.id);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+  <title>TEC Maintenance Log</title><style>
+  *{box-sizing:border-box}body{font:10pt Arial,Helvetica,sans-serif;color:#161b23;background:white;margin:0;padding:0;overflow-wrap:anywhere}
+  @page{size:letter;margin:.48in}header{border-bottom:2pt solid #ab1824;padding-bottom:8pt}header i{font-weight:bold;font-size:21pt;color:#a31d26;letter-spacing:-1pt}
+  small,header,footer,h2{font-size:8pt;font-weight:bold;text-transform:uppercase;letter-spacing:.65pt}
+  header span,footer span,.vehicle span{float:right;color:#535c69}header span{margin-top:8pt}
+  .vehicle{font-size:13pt}.vehicle span{font-size:10pt}code{font:10pt monospace}
+  h1{font-size:21pt;margin:14pt 0 6pt}h2{border-bottom:1.5pt solid;padding:0 0 7pt;margin:12pt 0 0}
+  .summary{width:100%;margin:15pt 0;border-collapse:collapse;table-layout:fixed}
+  td{background:#f1f3f6;padding:9pt 7pt;border-left:1pt solid white;overflow-wrap:anywhere}
+  small{display:block;color:#535c69;margin-bottom:4pt}.summary b{font-size:12pt}.summary td:last-child b{color:#9a1926}
+  article{display:table;table-layout:fixed;width:100%;break-inside:avoid;page-break-inside:avoid;border-bottom:1px solid #d9dfe5}
+  article div{display:table-cell;vertical-align:top;padding:10pt 0;overflow-wrap:anywhere}article div:first-child{width:21%}article div:last-child{width:26%;text-align:right}
+  article b{font-size:10.5pt}article span{display:block;line-height:1.42;font-size:9pt;color:#4d5764;margin-top:3pt}
+  p{white-space:pre-wrap;line-height:1.35;margin:4pt 0 0;font-size:9.5pt}footer{color:#555f6d;margin-top:12pt}
+  </style></head><body>
+  <header><span>${label(new Date())}</span><i>TEC</i> &nbsp; The Enthusiast Collective</header>
+  <h1>Maintenance Log</h1><div class="vehicle"><span>VIN &nbsp; <code>${esc(vin||'Not entered')}</code></span><b>${esc(vehicle.title)}</b></div>
+  <table class="summary"><tr>${[['Services',records.length],['Materials',privateMoney(parts)],['Labor',privateMoney(labor)],['Total recorded',privateMoney(parts+labor)]].map(([k,v])=>`<td><small>${k}</small><b>${v}</b></td>`).join('')}</tr></table>
+  <h2>Service history</h2>${records.map(r=>`<article>
+    <div><b>${label(new Date(r.date+'T12:00:00'))}</b><span>${Number(r.mileage).toLocaleString('en-US')} mi</span></div>
+    <div><b>${esc(r.service)}</b><span>Performed by ${esc(r.performedBy||'—')}</span>
+      ${[r.description,r.notes].filter(Boolean).map(t=>'<p>'+esc(t)+'</p>').join('')}</div>
+    <div><b>${privateMoney(r.materialsCents==null&&r.laborCents==null?null:(r.materialsCents||0)+(r.laborCents||0))}</b>
+      <span>Materials &nbsp;${privateMoney(r.materialsCents)}<br>Labor &nbsp;${privateMoney(r.laborCents)}</span></div>
+  </article>`).join('')||'<p>No maintenance records yet.</p>'}
+  <footer><span>TECCARCLUB.COM</span>TEC &nbsp; / &nbsp; My Garage</footer></body></html>`;
+}
+async function printServiceLog(panel,button){
+  const vehicle=vehicles.find(v=>v.id===panel.vehicleId);
+  if(!vehicle||!panel.records||button.disabled)return;
+  button.disabled=true;
+  try{
+    const html=serviceReport(vehicle,panel.records);
+    if(window.TecIOS?.printGarage){
+      const response=await window.TecIOS.printGarage(html);
+      if(!response.opened)throw new Error();
+    }else if(window.TecAndroidPrint){
+      window.TecAndroidPrint.postMessage(html);
+    }else throw new Error();
+  }catch{toast('Could not open the PDF. Please try again.');}
+  finally{button.disabled=false;}
+}
 function privateMaintenanceCard(record){
   const {materialsCents,laborCents}=record;
   const cost=materialsCents==null&&laborCents==null?null:(materialsCents??0)+(laborCents??0);
@@ -1619,6 +1715,7 @@ function privateMaintenanceCard(record){
       ${record.description?`<p>${esc(record.description)}</p>`:''}
       ${record.notes?`<p><small>Notes</small>${esc(record.notes)}</p>`:''}
       <div class="g-by">${garageIcon('person')}<span>Work performed by <b>${esc(record.performedBy||'—')}</b></span>
+      <button class="action secondary g-action g-edit" data-edit-service="${esc(record.id)}">${garageIcon('edit')} Edit</button>
       <button data-private-delete-record="${esc(record.id)}" aria-label="Delete maintenance record">${garageIcon('trash')}</button></div>
     </div></details>`;
 }
@@ -1645,7 +1742,8 @@ async function openPrivateMaintenance(vehicleId){
   const vehicle=vehicles.find(v=>v.id===vehicleId)||vehicles.find(v=>v.id===privateLastVehicleId)||vehicles[0];
   if(!vehicle){privateSheet('Maintenance Log','<p class="empty-state">Add a vehicle to My Garage before recording maintenance.</p>');return;}
   vehicleId=vehicle.id;privateLastVehicleId=vehicleId;
-  const panel=privateSheet('Maintenance Log',`<div class="g-vehicle"><label class="private-vehicle-picker"><select data-private-vehicle-picker aria-label="Choose vehicle">${vehicles.map(v=>`<option value="${esc(v.id)}"${v.id===vehicleId?' selected':''}>${esc(v.title)}</option>`).join('')}</select></label>${vinLine(vehicleId)}</div>
+  const panel=privateSheet('Maintenance Log',`<div class="g-vehicle"><label class="private-vehicle-picker"><select data-private-vehicle-picker aria-label="Choose vehicle">${vehicles.map(v=>`<option value="${esc(v.id)}"${v.id===vehicleId?' selected':''}>${esc(v.title)}</option>`).join('')}</select></label>${vinLine(vehicleId)}
+    <button class="action secondary g-action g-print" type="button" data-print-log disabled>${garageIcon('printer')} Print PDF</button></div>
     <div class="g-bar"><b>Service history <span class="g-count"></span></b>
       <button type="button" class="action secondary g-action" data-private-add-record disabled>${garageIcon('plus')} Add Record</button></div>
       <div class="g-list" data-private-maintenance-content><p class="empty-state">Loading records…</p></div>`);
@@ -1656,21 +1754,45 @@ async function openPrivateMaintenance(vehicleId){
     const [{records},{contacts},options]=await Promise.all([request('/api/vehicles/'+encodeURIComponent(vehicleId)+'/maintenance'),request(privateContactPath),request('/api/dropdown-options')]);
     if(!privateActive(panel,panel.owner))return;
     panel.querySelector('.g-count').textContent=records.length;
-    panel.contacts=contacts;panel.serviceOptions=options.maintenance;
+    panel.contacts=contacts;panel.serviceOptions=options.maintenance;panel.records=records;
+    panel.querySelector('[data-print-log]').disabled=false;
     panel.querySelector('[data-private-add-record]').disabled=!panel.serviceOptions.length;
     panel.querySelector('[data-private-maintenance-content]').innerHTML=records.length?records.map(privateMaintenanceCard).join(''):'<p class="empty-state">No maintenance records yet.</p>';
   }catch(error){if(privateActive(panel,panel.owner))panel.querySelector('[data-private-maintenance-content]').innerHTML=`<p role="alert">${esc(error.message)}</p><button type="button" class="action secondary full" data-private-maintenance="${esc(vehicleId)}">Retry</button>`;}
 }
-function openPrivateMaintenanceForm(vehicleId,contacts,services){
-  const panel=privateSheet('Add Maintenance Record',`<form data-private-form="maintenance">
-      <label>Date<input name="date" type="date" value="${privateDate()}" required></label>
-      <label>Mileage<input name="mileage" inputmode="numeric" pattern="[0-9]{1,7}" maxlength="7" required></label>
-      <label>Service<select name="service" required><option value="" disabled selected>Choose Service</option>${services.map(service=>`<option value="${esc(service)}">${esc(service)}</option>`).join('')}</select></label>
-      <label data-private-other hidden>Describe service<input name="description" maxlength="120"></label><details class="private-notes"><summary>Notes</summary><label class="private-notes-label"><textarea name="notes" aria-label="Service notes" rows="3" maxlength="500"></textarea></label></details>
-      <div class="private-cost-fields"><label>Materials Cost ($)<input name="materials" inputmode="decimal" placeholder="0.00" maxlength="10"></label><label>Labor Cost ($)<input name="labor" inputmode="decimal" placeholder="0.00" maxlength="10"></label></div>
-      <label>Work Performed By<select name="shopId"><option value="self">Self</option>${contacts.map(contact=>`<option value="${esc(contact.id)}">${esc(contact.shopName)}</option>`).join('')}</select></label>
-      ${errorLine}<button type="submit" class="action secondary full">Add Record</button></form><button type="button" class="action secondary full" data-private-maintenance="${esc(vehicleId)}">Back to Maintenance Log</button>`);
-  if(panel){panel.vehicleId=vehicleId;panel.serviceOptions=services;panel.querySelector('[name="service"]').value='';}
+function openPrivateMaintenanceForm(vehicleId,contacts,services,record=null){
+  const choices=[...services];
+  if(record&&!choices.includes(record.service))choices.unshift(record.service);
+  const isOther=record?.service==='Other';
+  const moneyValue=v=>v==null?'':(v/100).toFixed(2);
+  const panel=privateSheet(record?'Edit Service':'Add Record',`<form class="g-edit-form" data-private-form="maintenance">
+    <strong>${esc(vehicles.find(v=>v.id===vehicleId)?.title)}</strong>
+    <label>Service<select name="service" required><option value="" disabled>Choose Service</option>${choices.map(service=>`<option value="${esc(service)}">${esc(service)}</option>`).join('')}</select></label>
+    <label data-private-other ${isOther?'':'hidden'}>Describe service<input name="description" maxlength="120" value="${esc(record?.description)}" ${isOther?'required':''}></label>
+    <div class="private-cost-fields"><label>Date<input name="date" type="date" value="${esc(record?.date||privateDate())}" required></label>
+    <label>Mileage<input name="mileage" inputmode="numeric" pattern="[0-9]{1,7}" maxlength="7" value="${esc(record?.mileage)}" required></label></div>
+    <div class="private-cost-fields"><label>Materials ($)<input name="materials" inputmode="decimal" placeholder="0.00" maxlength="10" value="${moneyValue(record?.materialsCents)}"></label>
+    <label>Labor ($)<input name="labor" inputmode="decimal" placeholder="0.00" maxlength="10" value="${moneyValue(record?.laborCents)}"></label></div>
+    <label>Performed by<select name="shopId">${record&&record.performedBy!=='Self'?`<option value="original">${esc(record.performedBy||'Not recorded')}</option>`:''}
+    <option value="self">Self</option>${contacts.filter(c=>!record||c.shopName!==record.performedBy).map(c=>`<option value="${esc(c.id)}">${esc(c.shopName)}</option>`).join('')}</select></label>
+    <label>Notes<textarea name="notes" rows="3" maxlength="500"></textarea></label>
+    <div class="g-service-cost">Service total <b aria-live="polite"></b></div>${errorLine}
+    <div class="g-tools"><button type="button" class="action secondary g-action" data-private-maintenance="${esc(vehicleId)}">Cancel</button>
+    <button type="submit" class="action secondary g-action">${garageIcon('check')}${record?'Save Changes':'Add Record'}</button></div></form>`);
+  if(!panel)return;
+  panel.vehicleId=vehicleId;panel.serviceOptions=choices;panel.record=record;
+  const form=panel.querySelector('form'),fields=form.elements;
+  fields.service.value=record?.service||'';
+  fields.notes.value=record?.notes||'';
+  const updateTotal=()=>{
+    let total=null;
+    try{
+      const parts=privateCents(fields.materials.value),labor=privateCents(fields.labor.value);
+      if(parts!==null||labor!==null)total=(parts||0)+(labor||0);
+    }catch{}
+    panel.querySelector('.g-service-cost b').textContent=privateMoney(total);
+  };
+  form.addEventListener('input',updateTotal);updateTotal();
 }
 function privateCents(value){
   const raw=value.trim();
@@ -1693,6 +1815,12 @@ document.addEventListener('click',async event=>{
   const button=event.target.closest('button');
   if(!button||!member)return;
   const d=button.dataset;
+  if(d.addPerk){void savePerkShop(button);return;}
+  if(d.perkCopy){
+    const perk=publishedPerks.find(p=>p.id===d.perkCopy);
+    if(perk&&['phone','contactName','email','address'].includes(d.part))void garageCopy(null,perk[d.part],'Contact detail');
+    return;
+  }
   const shortcuts=button.closest('.private-garage-shortcuts');
   if(shortcuts){
     garageShortcut=Object.hasOwn(d,'privateContactsOpen')?'contacts':'maintenance';
@@ -1702,6 +1830,12 @@ document.addEventListener('click',async event=>{
   if(Object.hasOwn(d,'privateMaintenanceOpen')||d.privateMaintenance){void openPrivateMaintenance(d.privateMaintenance);return;}
   const panel=privatePanel();
   if(!privateActive(panel,panel?.owner))return;
+  if(button.hasAttribute('data-print-log')){void printServiceLog(panel,button);return;}
+  if(d.editService){
+    const record=panel.records?.find(r=>r.id===d.editService);
+    if(record)openPrivateMaintenanceForm(panel.vehicleId,panel.contacts,panel.serviceOptions,record);
+    return;
+  }
   if(button.hasAttribute('data-expand-shop')){
     const row=button.closest('.g-entry'),body=row.querySelector('.g-more');
     body.hidden=!body.hidden;row.toggleAttribute('open',!body.hidden);
@@ -1710,7 +1844,7 @@ document.addEventListener('click',async event=>{
   }
   if(d.copyPart){
     const c=panel.contacts?.find(item=>item.id===d.contactId);
-    if(c&&['contactName','phone','address'].includes(d.copyPart))void garageCopy(panel,c[d.copyPart],'Contact detail');
+    if(c&&['contactName','phone','email','address'].includes(d.copyPart))void garageCopy(panel,c[d.copyPart],'Contact detail');
     return;
   }
   if(button.hasAttribute('data-message-shop')){void openPrivateShare(panel.contact);return;}
@@ -1760,29 +1894,17 @@ document.addEventListener('submit',async event=>{
       garageLocal('vin',panel.vehicleId,vin);
       void openPrivateMaintenance(panel.vehicleId);
     }else if(kind==='contact'){
-      const contact=panel.contact,data={shopName:fields.shopName.value,contactName:fields.contactName.value,phone:fields.phone.value,address:fields.address.value};
+      const contact=panel.contact,data={shopName:fields.shopName.value,contactName:fields.contactName.value,phone:fields.phone.value,email:fields.email.value,specialty:fields.specialty.value,address:fields.address.value};
       const result=await request(privateContactPath+(contact?'/'+encodeURIComponent(contact.id):''),contact?'PUT':'POST',data);
       if(!privateActive(panel,panel.owner))return;
-      let message='Shop contact saved.';
-      const specialty=fields.specialty.value.trim();
-      if(specialty||contact?.specialty){
-        try{
-          let id=contact?.id||result?.contact?.id||result?.id;
-          if(!id){
-            const {contacts}=await request(privateContactPath);
-            const matches=contacts.filter(c=>Object.keys(data).every(k=>(c[k]||'').trim()===data[k].trim()));
-            if(matches.length===1)id=matches[0].id;
-          }
-          if(!id)throw new Error();
-          garageLocal('shop',id,specialty,panel.owner);
-        }catch{message='Contact saved. Edit it to retry saving the specialty.';}
-      }
-      if(privateActive(panel,panel.owner)){void openPrivateContacts();toast(message);}
+      if(contact)try{garageLocal('shop',contact.id,'',panel.owner);}catch{}
+      void openPrivateContacts(result?.contact?.id);toast('Shop contact saved.');
     }else if(kind==='maintenance'){
       const rawMileage=fields.mileage.value;
       if(!/^\d{1,7}$/.test(rawMileage)||!panel.serviceOptions?.includes(fields.service.value))throw new Error('Choose a service and enter mileage of up to seven digits.');
       const data={date:fields.date.value,mileage:Number(rawMileage),service:fields.service.value,description:fields.description.value,notes:fields.notes.value,materialsCents:privateCents(fields.materials.value),laborCents:privateCents(fields.labor.value),shopId:fields.shopId.value};
-      await request('/api/vehicles/'+encodeURIComponent(panel.vehicleId)+'/maintenance','POST',data);
+      const path='/api/vehicles/'+encodeURIComponent(panel.vehicleId)+'/maintenance';
+      await request(panel.record?path+'/'+encodeURIComponent(panel.record.id):path,panel.record?'PUT':'POST',data);
       if(privateActive(panel,panel.owner)){toast('Maintenance record saved.');void openPrivateMaintenance(panel.vehicleId);}
     }
   }catch(err){if(privateActive(panel,panel.owner))error.textContent=err.message;}

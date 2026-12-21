@@ -50,6 +50,7 @@
   }, {once: true});
 
   window.TecIOS = {
+    printGarage(html) { return call('printGarage', {html}); },
     openWeatherSettings() { return call('openWeatherSettings', {}); },
     weatherStations() { return call('weatherStations', {}); },
     weatherLocation(ask) { return call('weatherLocation', {ask}); },

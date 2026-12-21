@@ -387,7 +387,50 @@ final class TecMemberController: UIViewController, WKNavigationDelegate, WKUIDel
         webView.load(URLRequest(url: memberHome))
     }
 
+    private final class ServicePages: UIPrintPageRenderer {
+        override var paperRect: CGRect { CGRect(x: 0, y: 0, width: 612, height: 792) }
+        override var printableRect: CGRect { paperRect.insetBy(dx: 36, dy: 34) }
+    }
+
+    private func printGarage(_ input: [String: Any]) -> Bool {
+        guard let html = input["html"] as? String, html.hasPrefix("<!doctype html>"),
+              html.utf8.count <= 5_000_000, presentedViewController == nil,
+              UIApplication.shared.applicationState == .active else { return false }
+        let pages = ServicePages()
+        pages.addPrintFormatter(UIMarkupTextPrintFormatter(markupText: html), startingAtPageAt: 0)
+        let count = pages.numberOfPages
+        guard count > 0 else { return false }
+        pages.prepare(forDrawingPages: NSRange(location: 0, length: count))
+        let pdf = UIGraphicsPDFRenderer(bounds: pages.paperRect).pdfData { context in
+            for index in 0..<count {
+                context.beginPage()
+                pages.drawPage(at: index, in: pages.paperRect)
+            }
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let file = folder.appendingPathComponent("TEC Maintenance Log.pdf")
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try pdf.write(to: file, options: [.atomic, .completeFileProtection])
+        } catch {
+            try? FileManager.default.removeItem(at: folder)
+            return false
+        }
+        let share = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+        share.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: folder) }
+        share.popoverPresentationController?.sourceView = view
+        share.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+        present(share, animated: true)
+        return true
+    }
+
     private func openExternal(_ url: URL?) {
+        if let mail = url, mail.scheme == "mailto", mail.query == nil, mail.fragment == nil,
+           let address = String(mail.absoluteString.dropFirst(7)).removingPercentEncoding,
+           address.range(of: #"^[^\s@?#]+@[^\s@?#]+[.][^\s@?#]+$"#, options: .regularExpression) != nil {
+            UIApplication.shared.open(mail)
+            return
+        }
         if let phone = url, phone.absoluteString.range(of: #"^tel:[+]?[0-9]{3,15}$"#, options: .regularExpression) != nil {
             UIApplication.shared.open(phone)
             return
@@ -421,6 +464,8 @@ final class TecMemberController: UIViewController, WKNavigationDelegate, WKUIDel
                     guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 16_000_000,
                           response.url?.host == source.host else { throw URLError(.badServerResponse) }
                     result = ["snapshot": data.base64EncodedString()]
+                case "printGarage":
+                    result = ["opened": printGarage(input)]
                 case "openWeatherSettings":
                     guard !returningFromWeatherSettings, UIApplication.shared.applicationState == .active,
                           let url = URL(string: UIApplication.openSettingsURLString) else {
