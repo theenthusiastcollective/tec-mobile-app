@@ -1184,3 +1184,24 @@ html[data-tec-platform="ios"] #member-app .app-header:has(.tec-conditions){paddi
   .g-grid{gap:8px}
   #sheet .g-tools .action.secondary{font-size:12px;padding:6px 5px;gap:4px}
 }
+
+/* Compact offers, individual service corrections, and private print actions. */
+#member-app .g-perk summary{grid-template-columns:40px minmax(0,1fr) 16px;min-height:64px;gap:12px}
+#member-app .g-ticket{width:40px;height:40px;gap:1px;mask:radial-gradient(circle at left,transparent 2px,black 3px) left/52% 100% no-repeat,radial-gradient(circle at right,transparent 2px,black 3px) right/52% 100% no-repeat}
+#member-app .g-ticket b{font-size:13px;letter-spacing:-.5px}
+#member-app .g-ticket small{font-size:9px}
+#member-app .g-ticket .g-free{font-size:12px}
+#member-app .g-ticket:has(b:nth-last-child(2)) b{font-size:clamp(11px,3.3vw,14px)}
+#member-app .g-more .g-save-shop{width:100%;margin-top:12px}
+.g-info span{min-width:0;overflow-wrap:anywhere}
+#sheet .g-vehicle .action.g-print{min-height:34px;margin:5px 0 8px;font-size:12px;padding:5px 10px}
+#sheet .g-by .action.g-edit{min-height:36px;flex:none;padding:5px 10px}
+.g-by button:last-child{margin-left:0}
+.g-by span{min-width:0;overflow-wrap:anywhere}
+#sheet .g-edit-form .private-cost-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.g-edit-form :is(input,label,select){min-width:0;max-width:100%}
+.g-edit-form label{margin-block:10px}
+.g-service-cost{display:flex;align-items:center;justify-content:space-between;margin:15px 0;font-size:14px}
+.g-service-cost b{font-size:20px}
+#sheet .g-tools .g-action{font-size:12px;gap:4px}
+@media(max-width:380px){#sheet .g-tools .g-action{flex-basis:40%}.g-by{gap:4px}.g-by button{min-width:30px}}

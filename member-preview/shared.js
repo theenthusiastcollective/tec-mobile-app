@@ -95,6 +95,11 @@ shop:'M2 21V8l10-6 10 6v13ZM6 21V10h12v11M6 14h12M6 17.5h12'
 garagePaths.sliders='M3 7h3M10 7h11M3 17h11M18 17h3M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M18 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0';
 garagePaths.tag='M3 3h9l10 10-9 9L3 12ZM9 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0';
 garagePaths.pass='M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4ZM8 5v3M8 11v2M8 16v3';
+Object.assign(garagePaths,{
+ mail:'M3 4.5h18a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1ZM2 6l10 8 10-8',
+ addperson:'M15 20v-1a6 6 0 0 0-12 0v1M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM16 11h6M19 8v6',
+ printer:'M6 8V3h12v5M6 17H3a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-3M6 14h12v7H6zM17 11h1M9 17.5h6'
+});
 function garageIcon(name) {
   return `<svg class="g-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${garagePaths[name]||garagePaths.shop}"/></svg>`;
 }
@@ -120,7 +125,7 @@ function garageFilter(input,list,items,renderItem,empty){
 }
 function perksContent(){
   return `${garageSearch('perk-search','Search shops, services or offers')}
-    <div class="g-bar"><b>Member discounts <span class="g-count"></span></b></div>
+    <div class="g-bar"><b>${esc(perkSubtitle||'Member perks')} <span class="g-count"></span></b></div>
     <div class="g-list" id="perk-list" aria-live="polite">Loading offers…</div>`;
 }
 function perksPage(){
@@ -141,6 +146,8 @@ function perkRow(p){
     const url=new URL(p.website);
     if(url.protocol==='https:'&&!url.username&&!url.password)website=`<a class="action secondary g-action" href="${esc(url.href)}">Visit website</a>`;
   }catch{}
+  const contact=[['person','contactName'],['phone','phone'],['mail','email'],['pin','address']].map(([glyph,part])=>
+    p[part]?`<div class="g-info">${garageIcon(glyph)}<span>${esc(p[part])}</span><button data-perk-copy="${esc(p.id)}" data-part="${part}" aria-label="Copy ${part}">${garageIcon('copy')}</button></div>`:'').join('');
   const badge=offerBadge(p.title);
   const sub=typeof p.category==='string'?p.category.trim():'';
   return `<details class="g-entry g-perk" name="tec-perks">
@@ -150,12 +157,13 @@ function perkRow(p){
       ${garageIcon('chevron')}</summary>
     <div class="g-more"><strong>${esc(p.title)}</strong>${image}
       ${p.description?`<p>${esc(p.description)}</p>`:''}
-      <div class="g-claim">${garageIcon('pass')} Mention The Enthusiast Collective to receive your member perk.</div>${website}</div></details>`;
+      ${contact||'<div class="g-claim">Mention The Enthusiast Collective to receive your member perk.</div>'}
+      ${website}<button type="button" class="action secondary g-action g-save-shop" data-add-perk="${esc(p.id)}">${perkShopLabel(p.id)}</button></div></details>`;
 }
 function renderPerks(){
   const search=$('#perk-search'),list=$('#perk-list');
   if(!search||!list)return;
-  garageFilter(search,list,publishedPerks.map(p=>({data:p,search:[p.business,p.category,p.title,p.description].join(' ')})),perkRow,'No published offers at the moment.');
+  garageFilter(search,list,publishedPerks.map(p=>({data:p,search:[p.business,p.category,p.title,p.description,p.contactName,p.phone,p.email,p.address].join(' ')})),perkRow,'No published offers at the moment.');
 }
 async function loadPerks() {
   const list = $('#perk-list');
@@ -170,6 +178,7 @@ async function loadPerks() {
     publishedPerks = data.perks.filter(p => p && p.active && typeof p.business === 'string' && typeof p.title === 'string');
     $('#perk-search').oninput=renderPerks;
     renderPerks();
+    void refreshPerkShops(list);
   } catch {
     if (request === perksRequest && list === $('#perk-list')) {
       list.innerHTML = '<p>Offers could not load. Check your connection and try again.</p><button class="action secondary" data-action="retry-perks">Try again</button>';

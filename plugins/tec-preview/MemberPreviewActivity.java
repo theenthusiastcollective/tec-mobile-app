@@ -155,6 +155,49 @@ public final class MemberPreviewActivity extends ComponentActivity {
         }
     }
 
+    // Never load the private report in the network-enabled member browser.
+    private WebView reportView;
+    private boolean reportLoading;
+    private void installGaragePrint() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
+        WebViewCompat.addWebMessageListener(web, "TecAndroidPrint", Collections.singleton("https://" + CLUB_HOST),
+            (view, message, origin, mainFrame, reply) -> {
+                if (!mainFrame || !isMemberPage(view.getUrl()) || reportLoading || !hasWindowFocus()) return;
+                String html = message.getData();
+                if (html == null || !html.startsWith("<!doctype html>") || html.length() > 5000000) {
+                    Toast.makeText(this, "Could not prepare this service history.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (reportView != null) reportView.destroy();
+                WebView document = new WebView(this);
+                reportView = document;
+                reportLoading = true;
+                document.getSettings().setJavaScriptEnabled(false);
+                document.getSettings().setBlockNetworkLoads(true);
+                document.getSettings().setAllowFileAccess(false);
+                document.getSettings().setAllowContentAccess(false);
+                document.setWebViewClient(new WebViewClient() {
+                    @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest request) {
+                        return true;
+                    }
+                    @Override public void onPageFinished(WebView w, String url) {
+                        if (reportView != w || !reportLoading || isFinishing() || isDestroyed()) return;
+                        reportLoading = false;
+                        try {
+                            android.print.PrintManager manager = (android.print.PrintManager) getSystemService(PRINT_SERVICE);
+                            String title = "TEC Maintenance Log";
+                            android.print.PrintAttributes settings = new android.print.PrintAttributes.Builder()
+                                .setMediaSize(android.print.PrintAttributes.MediaSize.NA_LETTER).build();
+                            manager.print(title, w.createPrintDocumentAdapter(title), settings);
+                        } catch (RuntimeException error) {
+                            Toast.makeText(MemberPreviewActivity.this, "Print service unavailable.", Toast.LENGTH_LONG).show();
+                        }
+                    }
+                });
+                document.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+            });
+    }
+
     private boolean returningFromWeatherSettings;
 
     private void installWeatherSettingsBridge() {
@@ -290,6 +333,7 @@ public final class MemberPreviewActivity extends ComponentActivity {
                 + " TEC-CarClub/1.0 (+https://teccarclub.com)");
         installPushBridge();
         installWeatherSettingsBridge();
+        installGaragePrint();
         installLiveMapBridge();
         installGoogleMapBridge(frame);
         web.setWebViewClient(new WebViewClient() {
@@ -332,6 +376,15 @@ public final class MemberPreviewActivity extends ComponentActivity {
                 if (isMemberPage(uri.toString()) || (MEMBER + "?register").equals(uri.toString())
                         || HOME.equals(uri.toString())
                         || (local(uri) && "/index.html".equals(uri.getPath()))) return false;
+                if (request.isForMainFrame() && request.hasGesture() && "mailto".equals(uri.getScheme())
+                        && uri.getQuery() == null && uri.getFragment() == null
+                        && uri.getSchemeSpecificPart().matches("[^\\s@?#]+@[^\\s@?#]+[.][^\\s@?#]+")) {
+                    try { startActivity(new Intent(Intent.ACTION_SENDTO, uri)); }
+                    catch (ActivityNotFoundException error) {
+                        Toast.makeText(MemberPreviewActivity.this, "No email app available.", Toast.LENGTH_SHORT).show();
+                    }
+                    return true;
+                }
                 if (request.isForMainFrame() && request.hasGesture() && uri.toString().matches("tel:[+]?[0-9]{3,15}")) {
                     try { startActivity(new Intent(Intent.ACTION_DIAL, uri)); }
                     catch (ActivityNotFoundException error) {
@@ -659,6 +712,7 @@ public final class MemberPreviewActivity extends ComponentActivity {
     @Override protected void onDestroy() {
         if (pendingPhotos != null) pendingPhotos.onReceiveValue(null);
         if (googleMap != null) googleMap.onDestroy();
+        if (reportView != null) { reportView.destroy(); reportView = null; }
         web.destroy();
         super.onDestroy();
     }
