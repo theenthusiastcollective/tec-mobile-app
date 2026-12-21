@@ -65,14 +65,98 @@ function cruisePage() {
 let publishedPerks = [];
 let perksRequest = 0;
 
-function perksContent() {
-  return '<p class="page-subtitle"><small>Mention The Enthusiast Collective to receive a discount.</small></p><div class="perk-list" id="perk-list" aria-live="polite">Loading offers…</div>';
+const garagePaths={
+ chevron:'M6 9l6 6 6-6',plus:'M5 12h14M12 5v14',close:'M6 6l12 12M6 18 18 6',
+ copy:'M9 10a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2zM15 5V4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1',
+ check:'M4 12l5 5L20 6',trash:'M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 10v7m4-7v7',
+ oil:'M3 9H2v3l4 2M6 8h8l3 3 4-4 1 2-5 7H6ZM10 8V5M7 5h6M21 14s-1.7 2.3-1.7 3.6a1.7 1.7 0 0 0 3.4 0C22.7 16.3 21 14 21 14Z',
+ plug:'M9 2h6v4h-6zM9 6v4m6-4v4M8 8h8M7 10h10v4H7zM9 14v5h6v-5M8 16h8M8 18h8M12 19v1M9 19v3h4',
+ wheel:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM18.5 12a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM12 5.5V12l6-2M12 12l4 5M12 12l-4 5M12 12l-6-2',
+ brakes:'M20.8 14A9.5 9.5 0 1 1 10 2.7M13 2.5A9.5 9.5 0 0 1 22 11h-5.5a5 5 0 0 0-3.5-3.5ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0ZM5.6 11.9h.2M7.7 7.5h.2M7.7 16.5h.2M12 18.5h.2M16.4 16.4h.2',
+ drop:'M12 2c-1 3-7 8-7 12a7 7 0 1 0 14 0c0-4-6-9-7-12ZM8.5 14a3.5 3.5 0 0 0 3.5 3.5',
+ wrench:'M21 5.8l-4.4 4.4-2.8-2.8L18.2 3a6.3 6.3 0 0 0-7.9 7.7l-7 7a2.2 2.2 0 0 0 3 3l7-7A6.3 6.3 0 0 0 21 5.8Z',
+ person:'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4.5 21a7.5 7.5 0 0 1 15 0',
+ gear:'M3 5v14M12 5v14M21 5v7H3M1.5 4h3M10.5 4h3M19.5 4h3M1.5 20h3M10.5 20h3'
+};
+Object.assign(garagePaths,{
+search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5',
+send:'M14 4l8 7-8 7v-4c-6.5 0-9 1.5-12 6 0-7 3-12 12-12z',
+phone:'M6 3H4a2 2 0 0 0-2 2c1 9 8 16 17 17a2 2 0 0 0 2-2v-3l-5-2-2 2a18 18 0 0 1-7-7l2-2-2-5z',
+pin:'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
+edit:'M14 5l5 5M3 21l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L4 16z',
+nav:'M3 10L21 3l-7 18-3-8Z',
+bubble:'M6 18H4a2 2 0 0 1-2-2V6c0-1 1-2 2-2h16c1 0 2 1 2 2v10c0 1-1 2-2 2h-9l-5 4ZM7 11h.2M12 11h.2M17 11h.2',
+gauge:'M3 18a10 10 0 1 1 18 0H3ZM12 15l5-7M5.5 13h1M7 8l1 1M12 6v1M17.5 13h1M13 15a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
+spark:'M10 4c.6 6.2 2.8 8.5 8 9-5.2.5-7.4 2.8-8 9-.6-6.2-2.8-8.5-8-9 5.2-.5 7.4-2.8 8-9ZM19 2v6M16 5h6M19 18v4M17 20h4',
+bolt:'M14 2 4 14h7l-1 8 10-12h-7Z',
+weld:'M4 18l6-6 3 3-6 6-3-3ZM11 13l3-3 3 1 1-1M18 6V2M21 7l2-2M21 11h2M15 7l-2-2M3 22l2-2',
+shop:'M2 21V8l10-6 10 6v13ZM6 21V10h12v11M6 14h12M6 17.5h12'
+});
+garagePaths.sliders='M3 7h3M10 7h11M3 17h11M18 17h3M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M18 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0';
+garagePaths.tag='M3 3h9l10 10-9 9L3 12ZM9 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0';
+garagePaths.pass='M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4ZM8 5v3M8 11v2M8 16v3';
+function garageIcon(name) {
+  return `<svg class="g-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${garagePaths[name]||garagePaths.shop}"/></svg>`;
 }
-function perksPage() {
-  return `<section class="page"><h1 class="page-title">Member Perks</h1>${perksContent()}</section>`;
+function garageGlyph(label, fallback='shop') {
+  const match=[
+    [/oil change|lubric/i,'oil'],[/spark plug|ignition/i,'plug'],[/brake/i,'brakes'],
+    [/tires?|wheels?|rotation|alignment|balance/i,'wheel'],[/coolant|fluid|flush/i,'drop'],
+    [/transmission|differential|driveline|gearbox/i,'gear'],[/tune|tuning|performance|dyno|upgrade/i,'gauge'],
+    [/fabrication|weld|exhaust/i,'weld'],[/detail|ceramic|paint|wash/i,'spark'],[/electric|battery/i,'bolt'],
+    [/repair|service|install|mechanic/i,'wrench']
+  ].find(([test])=>test.test(label));
+  return garageIcon(match?.[1]||fallback);
 }
-const perkCategory = perk => typeof perk.category==='string' && perk.category.trim()
-  ? `<p class="perk-category">${esc(perk.category)}</p>` : '';
+function garageSearch(id,placeholder) {
+  return `<div class="g-search">${garageIcon('search')}<input id="${id}" type="search" autocomplete="off" placeholder="${placeholder}" aria-label="${placeholder}"></div>`;
+}
+function garageFilter(input,list,items,renderItem,empty){
+  const q=input.value.toLowerCase().trim();
+  const matches=items.filter(item=>item.search.toLowerCase().includes(q));
+  list.parentElement.querySelector('.g-count').textContent=matches.length;
+  list.innerHTML=matches.length?matches.map(item=>renderItem(item.data)).join(''):
+    `<p class="empty-state">${q?'No matches. Try another search.':empty}</p>`;
+}
+function perksContent(){
+  return `${garageSearch('perk-search','Search shops, services or offers')}
+    <div class="g-bar"><b>Member discounts <span class="g-count"></span></b></div>
+    <div class="g-list" id="perk-list" aria-live="polite">Loading offers…</div>`;
+}
+function perksPage(){
+  return `<section class="page"><h1 class="page-title g-title">Member Perks</h1>${perksContent()}</section>`;
+}
+// Only label unambiguous discounts. Keep the full offer text for conditions and all other deals.
+function offerBadge(title){
+  const deal=title.trim().match(/^(?:save\s+)?(\$\d+(?:\.\d{1,2})?|\d+(?:\.\d+)?%)\s+(off|discount|savings)\b/i);
+  if(deal&&deal[1].length<=5)return `<b>${esc(deal[1])}</b><small>OFF</small>`;
+  if(/^free\b/i.test(title.trim()))return '<b class="g-free">FREE</b>';
+  return garageIcon('pass');
+}
+function perkRow(p){
+  const image=/^\/api\/media\/[A-Za-z0-9_-]+$/.test(p.imageUrl||'')?
+    `<img class="perk-photo" loading="lazy" src="${esc(p.imageUrl)}" alt="${esc(p.business)} offer">`:'';
+  let website='';
+  try{
+    const url=new URL(p.website);
+    if(url.protocol==='https:'&&!url.username&&!url.password)website=`<a class="action secondary g-action" href="${esc(url.href)}">Visit website</a>`;
+  }catch{}
+  const badge=offerBadge(p.title);
+  const sub=typeof p.category==='string'?p.category.trim():'';
+  return `<details class="g-entry g-perk" name="tec-perks">
+    <summary><span class="g-ticket">${badge}</span>
+      <span class="g-label"><strong>${esc(p.business)}</strong><span class="g-meta">${garageGlyph(sub||p.business)}${esc(sub||p.title)}</span>
+      ${sub&&badge===garageIcon('pass')?`<span class="g-meta">${esc(p.title)}</span>`:''}</span>
+      ${garageIcon('chevron')}</summary>
+    <div class="g-more"><strong>${esc(p.title)}</strong>${image}
+      ${p.description?`<p>${esc(p.description)}</p>`:''}
+      <div class="g-claim">${garageIcon('pass')} Mention The Enthusiast Collective to receive your member perk.</div>${website}</div></details>`;
+}
+function renderPerks(){
+  const search=$('#perk-search'),list=$('#perk-list');
+  if(!search||!list)return;
+  garageFilter(search,list,publishedPerks.map(p=>({data:p,search:[p.business,p.category,p.title,p.description].join(' ')})),perkRow,'No published offers at the moment.');
+}
 async function loadPerks() {
   const list = $('#perk-list');
   if (!list) return;
@@ -84,26 +168,13 @@ async function loadPerks() {
     if (!Array.isArray(data.perks)) throw new Error('Invalid offer feed');
     if (request !== perksRequest || list !== $('#perk-list')) return;
     publishedPerks = data.perks.filter(p => p && p.active && typeof p.business === 'string' && typeof p.title === 'string');
-    list.innerHTML = publishedPerks.length ? publishedPerks.map(p =>
-      `<article class="event-venue-details"><strong>${esc(p.business)}</strong>${perkCategory(p)}<div style="margin-top:8px"><button type="button" class="action" style="font-size:11px;padding:6px 12px" data-perk="${esc(p.id)}" aria-label="View offer from ${esc(p.business)}" aria-haspopup="dialog">View Offer</button></div></article>`
-    ).join('') : 'No published offers at the moment.';
+    $('#perk-search').oninput=renderPerks;
+    renderPerks();
   } catch {
     if (request === perksRequest && list === $('#perk-list')) {
-      list.innerHTML = '<p>Offers could not load. Check your connection and try again.</p><button class="action" data-action="retry-perks">Try again</button>';
+      list.innerHTML = '<p>Offers could not load. Check your connection and try again.</p><button class="action secondary" data-action="retry-perks">Try again</button>';
     }
   }
-}
-function showPerk(id) {
-  const p = publishedPerks.find(offer => offer.id === id);
-  if (!p) return;
-  const photo = /^\/api\/media\/[A-Za-z0-9_-]+$/.test(p.imageUrl || '') ?
-    `<img class="perk-photo" src="${esc(p.imageUrl)}" alt="${esc(p.business)} offer">` : '';
-  let website = '';
-  try {
-    const url = new URL(p.website);
-    if (url.protocol === 'https:' && !url.username && !url.password) website = `<a class="action secondary" href="${esc(url.href)}">Visit website</a>`;
-  } catch {}
-  sheet(`<div class="media-dialog-tools">${closeButton()}</div><div class="sheet-body perk-details"><p class="eyebrow">${esc(p.business)}</p>${perkCategory(p)}<h2 id="sheet-title">${esc(p.title)}</h2>${photo}<p class="perk-terms">${esc(p.description)}</p>${website}</div>`, true);
 }
 function closeButton(){return '<button class="close" data-action="close-sheet">Close</button>'}
 function sheet(content, centered = false) {

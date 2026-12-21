@@ -332,6 +332,13 @@ public final class MemberPreviewActivity extends ComponentActivity {
                 if (isMemberPage(uri.toString()) || (MEMBER + "?register").equals(uri.toString())
                         || HOME.equals(uri.toString())
                         || (local(uri) && "/index.html".equals(uri.getPath()))) return false;
+                if (request.isForMainFrame() && request.hasGesture() && uri.toString().matches("tel:[+]?[0-9]{3,15}")) {
+                    try { startActivity(new Intent(Intent.ACTION_DIAL, uri)); }
+                    catch (ActivityNotFoundException error) {
+                        Toast.makeText(MemberPreviewActivity.this, "No phone app available.", Toast.LENGTH_SHORT).show();
+                    }
+                    return true;
+                }
                 if (request.isForMainFrame() && request.hasGesture() && "https".equals(uri.getScheme())
                         && !local(uri) && uri.getHost() != null && uri.getUserInfo() == null) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }

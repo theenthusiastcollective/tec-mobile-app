@@ -1072,3 +1072,115 @@ html[data-tec-platform="ios"] #member-app .app-header:has(.tec-conditions){paddi
 .wx-dial .wx-feels-number{font-size:21px;fill:#fff;letter-spacing:-.03em;font-weight:700}
 
 #sheet .tec-weather .weather-settings:not([hidden]) + .weather-update{background:transparent;border:1px solid #626971;margin-top:10px;box-shadow:none}
+
+/* Preserve the owner's line breaks and spacing in both garage cards and vehicle details. */
+.vehicle-copy .garage-description,.sheet-body .garage-description{
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  tab-size:4;
+}
+
+/* Garage and shop surfaces share the app's secondary actions and theme accents. */
+.g-icon{display:block;width:19px;height:19px;flex:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+:is(.g-title,.private-garage-panel #sheet-title):before{content:"";display:inline-block;transform:skew(-24deg);width:14px;height:.9em;margin:0 10px 0 3px;background:repeating-linear-gradient(90deg,var(--red-highlight) 0 3px,transparent 3px 5px)}
+#sheet .private-garage-panel{padding:18px 14px 15px;min-width:0}
+#sheet .private-garage-panel #sheet-title{padding-right:38px;line-height:1.45;font-size:clamp(12px,3.6vw,16px);white-space:normal;overflow-wrap:anywhere;text-transform:uppercase;margin:0 0 16px}
+#sheet .private-garage-panel .close{width:36px;min-width:36px;height:36px;min-height:36px;padding:0;font-size:0;top:10px;right:7px;border:0;box-shadow:none;background:none}
+#sheet .private-garage-panel .close:after{content:'×';font:24px Arial;color:#dee1e7}
+#sheet .private-garage-panel .g-vehicle{background:linear-gradient(120deg,#24283180,#101317b0);padding:10px 14px 5px;margin:0 -14px;border-block:1px solid #ffffff18}
+#sheet .g-vehicle .private-vehicle-picker{margin:0}
+#sheet .g-vehicle select{background:transparent;border:none;padding:0;margin:0;font-weight:bold;font-size:clamp(16px,4.7vw,21px);min-height:34px;text-overflow:ellipsis}
+.g-vin,.g-tools,.g-info,.g-by,.g-meta,.g-claim,.g-head,.g-head button,.g-seller,.g-bar,.g-bar b,.g-sale-tools,.g-search{display:flex;align-items:center;gap:8px;min-width:0}
+.g-vin{gap:5px;flex-wrap:wrap}
+.g-vin code{font:clamp(12px,3.5vw,15px) monospace;letter-spacing:.025em;user-select:text;-webkit-user-select:text}
+.g-vin small,.g-more small,.g-bar b{font:bold 11px Arial;letter-spacing:.08em;color:#bec4d0;text-transform:uppercase}
+.g-count{padding:2px 6px;background:#ffffff0c;border:1px solid #ffffff13;border-radius:6px;letter-spacing:0}
+.g-count:empty{display:none}
+.g-bar,.g-sale-tools{justify-content:space-between;min-height:58px;gap:4px}
+.g-bar{margin:2px 0}
+.g-vin button,.g-by button,.g-info button,.g-head button{padding:0;background:none;border:0;min-height:40px;min-width:34px;justify-content:center;display:flex;align-items:center;color:inherit;font-size:14px;text-align:left}
+.g-vin button:last-child:not(:first-of-type){margin-left:auto;color:#b6bcc5}
+.g-vin button .g-icon,.g-info button .g-icon,.g-by button .g-icon{width:17px}
+:is(#sheet,#member-app) .action.secondary.g-action{display:inline-flex;align-items:center;gap:6px;font-size:13px;letter-spacing:0;text-decoration:none;text-transform:none;min-height:39px;white-space:nowrap;padding:8px 10px;border-radius:8px;background:linear-gradient(150deg,#303640,#181c24 60%,#10141b);border-color:#424b5b}
+.g-action .g-icon{width:16px;height:16px}
+.g-search{padding:0 12px;min-height:44px;border-radius:10px;border:1px solid #41444d;background:#0c0e13;color:#b3bbc6}
+:is(#sheet,#member-app) .g-search input{background:transparent;border:0;margin:0;min-width:0;width:100%;padding:0;outline:none;font-size:16px;color:white}
+.g-search input::placeholder{font-size:13px;color:#abb0ba}
+.g-search:focus-within{outline:1px solid var(--red-highlight)}
+.g-list{display:grid;gap:9px;grid-template-columns:minmax(0,1fr)}
+:is(#member-app,#sheet) .g-entry{background:linear-gradient(106deg,#22252b,#181b20);border:1px solid #ffffff20;border-radius:12px;box-shadow:0 2px 6px #0004;color:#f5f7fb;margin:0;min-width:0;overflow-wrap:anywhere}
+:is(#member-app,#sheet) .g-entry[open]{background:linear-gradient(145deg,var(--theme-wash),#1b1d23 55%,#181a1f);border-color:var(--theme-outline)}
+.g-entry summary{display:grid;grid-template-columns:36px minmax(0,1fr) auto 15px;cursor:pointer;gap:10px;list-style:none;min-height:70px;align-items:center;padding:10px}
+.g-entry summary::-webkit-details-marker{display:none}
+.g-entry summary>.g-icon,.g-head button:last-child .g-icon{width:15px;color:#adb4bf}
+.g-entry[open] summary>.g-icon,.g-entry[open] .g-head button:last-child .g-icon{transform:rotate(180deg);color:var(--red-highlight)}
+.g-symbol{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:10px;background:#ffffff09;color:#d6dbe3;border:1px solid #ffffff15}
+.g-symbol .g-icon{width:23px;height:23px}
+.g-entry[open] .g-symbol,.g-entry[open] [data-private-share-contact]{color:var(--red-highlight)}
+.g-label{display:grid;gap:5px;min-width:0;flex:1}
+.g-label strong,.g-more strong{font:bold 15px/1.24 Arial;letter-spacing:-.01em}
+.g-meta,.g-seller,.g-by{color:#b6bdca;font:12.5px/1.35 Arial;gap:5px}
+.g-meta .g-icon,.g-seller .g-icon,.g-by .g-icon{width:16px;height:16px}
+.g-total{font-size:14px;max-width:27vw;overflow-wrap:anywhere}
+:is(#sheet,#member-app) .g-more{margin:0 12px;border-top:1px solid #ffffff1f;padding:12px 0;color:#e4e7ec;font:14px/1.42 Arial}
+.g-more[hidden]{display:none}
+:is(#sheet,#member-app) .g-more p,.private-garage-panel .private-share-preview{white-space:pre-wrap;overflow-wrap:anywhere;color:#d4dae4;font:14px/1.45 Arial;margin:8px 0 12px;user-select:text;-webkit-user-select:text}
+.g-by{border-top:1px solid #ffffff17;margin-top:10px;padding-top:4px}
+.g-by button,.g-info button,.g-seller .g-icon:last-child{margin-left:auto}
+.g-by b{color:white}
+.g-costs{display:flex;font-weight:bold}
+.g-costs>div{flex:1}
+.g-costs>div+div{border-left:1px solid #ffffff22;padding-left:15px}
+.g-more small{display:block;margin-bottom:5px;font-size:10px}
+.g-head{gap:0;padding-right:3px}
+.g-head button:first-child{justify-content:flex-start;flex:1;padding:11px 0 11px 10px;gap:10px;min-height:68px}
+.g-head button:not(:first-child){height:48px;min-width:36px}
+.g-info{min-height:32px;gap:10px}
+.g-info span{white-space:pre-wrap;user-select:text;-webkit-user-select:text}
+.g-info .g-icon{color:#b9c0cb;width:16px}
+.g-tools{margin-top:10px;flex-wrap:wrap;gap:6px}
+#sheet .g-tools .action.secondary{flex:1;padding:8px 6px}
+#sheet .g-copy-field{position:absolute;left:0;top:0;width:1px;height:1px;opacity:.01}
+.g-perk summary{grid-template-columns:75px minmax(0,1fr) 16px;gap:13px;min-height:84px}
+:is(#member-app,#sheet) .g-ticket{display:grid;align-content:center;justify-items:center;gap:3px;height:60px;background:linear-gradient(150deg,#303640,#181c24 60%,#10141b);color:#eef1f5;border:1px solid #424b5b;border-radius:9px;mask:radial-gradient(circle at 0 50%,transparent 4px,black 4.6px) left/52% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 4px,black 4.6px) right/52% 100% no-repeat}
+#member-app .g-entry[open] .g-ticket{background:linear-gradient(145deg,var(--theme-wash),var(--red-deep));border-color:var(--theme-outline)}
+.g-ticket b{font:bold 21px/1 Arial;letter-spacing:-.03em}
+.g-ticket small{font:bold 10px Arial;letter-spacing:.14em}
+.g-ticket .g-free{font-size:17px}
+.g-claim{padding:11px;border-radius:8px;background:#090b0e88;font-size:13px;margin-top:10px}
+.g-claim .g-icon{color:var(--red-highlight)}
+.g-more a.g-action{margin-top:10px}
+.g-more .perk-photo{display:block;width:100%;max-height:290px;object-fit:contain;margin-top:8px}
+.garage-sale-page .segmented{margin:12px 0 2px}
+.garage-sale-page .segmented button{font-size:14px}
+.g-sale-tools .sale-filter{margin:0;gap:6px;min-width:0;flex:1;font-size:13px;font-weight:400;white-space:nowrap}
+.g-sale-tools .sale-filter select{margin:0;background:none;padding:0 2px;max-width:145px;border:none;font-size:13px;font-weight:700;text-overflow:ellipsis}
+.g-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.g-grid>:not(.g-listing){grid-column:1/-1}
+.g-listing{display:flex;flex-direction:column;overflow:hidden}
+.g-listing [data-sale-listing]{flex:1;background:none;width:100%;border:0;color:inherit;text-align:left;display:flex;flex-direction:column;align-items:flex-start;overflow-wrap:anywhere;padding:0;gap:5px}
+.g-listing [data-sale-listing]:focus-visible{outline-offset:-3px}
+.g-cover{width:100%;display:flex;align-items:center;aspect-ratio:1.52;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;background:#11141a}
+.g-cover::-webkit-scrollbar{display:none}
+.g-cover img{width:100%;height:100%;object-fit:cover;flex:none;scroll-snap-align:start}
+.g-cover .g-icon{margin:auto;width:34px;height:34px;color:#a4acb8}
+.g-ad-title,.g-listing strong,.g-seller{width:100%;padding:0 10px}
+.g-ad-title{font:bold 14px/1.28 Arial;margin-top:5px}
+.g-listing strong{font:bold 19px/1.12 Arial;letter-spacing:-.3px}
+.g-seller{margin-top:auto;padding-block:7px 10px}
+.g-seller .g-icon:last-child{transform:rotate(-90deg)}
+.g-listing [data-sale-edit]{margin:0 9px 9px}
+@media(max-width:375px){
+  .g-entry summary{gap:6px;grid-template-columns:29px minmax(0,1fr) auto 13px;padding:9px 7px}
+  .g-perk summary{grid-template-columns:64px minmax(0,1fr) 14px;gap:9px}
+  .g-ticket b{font-size:18px}
+  .g-symbol{width:29px;height:32px}
+  .g-symbol .g-icon{width:19px}
+  .g-bar b{font-size:10px;letter-spacing:.045em;gap:4px}
+  .g-vin{gap:2px}
+  .g-label strong{font-size:14px}
+  .g-total,.g-meta{font-size:12px}
+  .g-sale-tools .sale-filter span{display:none}
+  .g-grid{gap:8px}
+  #sheet .g-tools .action.secondary{font-size:12px;padding:6px 5px;gap:4px}
+}
