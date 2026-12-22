@@ -212,32 +212,70 @@ function appAppearance() {
   return appAppearanceRequest;
 }
 
-const landingDefaultImage='assets/tec-splash-corvette.webp';
-const landingCacheKey='tec-landing-appearance-v2';
-const landingCustomPath=/^\/api\/app-assets\/landing-[0-9a-f]{16}$/;
-let landingAppearancePending=false;
-let landingCacheRestored=false;
-let landingFreshApplied=false;
+// TEC responsive welcome
+const introIcons={
+  "Calendar": "<svg aria-hidden=\"true\" viewBox=\"-1 -1 34 34\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2\" y=\"5\" width=\"28\" height=\"24\" rx=\"4\" stroke=\"#ffffff\" stroke-width=\"1.7\"/><path d=\"M3 12H29 M9 2V8 M23 2V8\" stroke=\"#ff383c\" stroke-width=\"1.8\"/><path d=\"M9 20L13 24L22 16\" stroke=\"#ff383c\" stroke-width=\"2.3\"/></svg>",
+  "Map": "<svg aria-hidden=\"true\" viewBox=\"-1 -1 34 34\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 8L10 5L21 9L30 6V26L21 29L10 25L2 28Z M10 17V25 M21 23V29\" stroke=\"#ffffff\" stroke-width=\"1.5\"/><path d=\"M24 9C24 -0.5 10 -0.5 10 9Q10 13 17 21Q24 13 24 9Z\" fill=\"#101115\"/><path d=\"M24 9C24 -0.5 10 -0.5 10 9Q10 13 17 21Q24 13 24 9Z\" stroke=\"#ff383c\" stroke-width=\"1.8\"/><path d=\"M19 9A2 2 0 1 1 15 9A2 2 0 1 1 19 9\" fill=\"#ff383c\"/></svg>",
+  "Community": "<svg aria-hidden=\"true\" viewBox=\"-1 -1 34 34\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M22 9C22 2 11 2 11 9S22 16 22 9 M6 28V25Q6 18 16 18T26 25V28\" stroke=\"#ffffff\" stroke-width=\"1.8\"/><path d=\"M6 7Q1 7 2 12Q2 15 6 15M1 25Q0 20 5 19 M27 7Q32 7 31 12Q31 15 27 15 M32 25Q33 20 28 19\" stroke=\"#ff383c\" stroke-width=\"1.8\"/></svg>",
+  "Garage": "<svg aria-hidden=\"true\" viewBox=\"-1 -1 34 34\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 28V10L16 3L30 10V28 M6 12H26\" stroke=\"#ffffff\" stroke-width=\"1.7\"/><path d=\"M6 28V22L8 20L10 16H22L24 20L26 22V28 M6 26H26M9 21H23 M9 23.5H11 M21 23.5H23\" stroke=\"#ff383c\" stroke-width=\"1.65\"/></svg>",
+  "Contacts": "<svg aria-hidden=\"true\" viewBox=\"-1 -1 34 34\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5\" y=\"2\" width=\"24\" height=\"28\" rx=\"3\" stroke=\"#ffffff\" stroke-width=\"1.7\"/><path d=\"M2 8H8 M2 16H8 M2 24H8\" stroke=\"#ffffff\" stroke-width=\"1.7\"/><path d=\"M20.7 12A3.7 3.7 0 1 1 13.3 12A3.7 3.7 0 1 1 20.7 12M10.5 24Q10.5 18.5 17 18.5T23.5 24\" stroke=\"#ff383c\" stroke-width=\"1.9\"/></svg>",
+  "Price tag": "<svg aria-hidden=\"true\" viewBox=\"-1 -1 34 34\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 5Q3 3 5 3H16L30 17L17 30L3 16Z\" stroke=\"#ffffff\" stroke-width=\"1.7\"/><path d=\"M12 9A2.6 2.6 0 1 1 6.8 9A2.6 2.6 0 1 1 12 9 M14 22L22 14\" stroke=\"#ff383c\" stroke-width=\"2\"/></svg>",
+  "Discount": "<svg aria-hidden=\"true\" viewBox=\"-1 -1 34 34\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M16 1L20 4L25 4L26 9L30.5 12L29 16L30.5 21L26 24L25 28L20 28L16 31L12 28L7 28L6 24L1.5 21L3 16L1.5 12L6 9L7 4L12 4Z\" stroke=\"#ffffff\" stroke-width=\"1.6\"/><path d=\"M10 22L22 10 M13 11A2 2 0 1 1 9 11A2 2 0 1 1 13 11M23 21A2 2 0 1 1 19 21A2 2 0 1 1 23 21\" stroke=\"#ff383c\" stroke-width=\"1.9\"/></svg>"
+};
+const introDefaults={
+  "image": "",
+  "x": 50,
+  "y": 50,
+  "zoom": 100,
+  "top": 42,
+  "bottom": 96,
+  "region": "Palm Beach | Treasure Coast",
+  "features": [
+    {
+      "heading": "MEETS & CRUISES",
+      "description": "Discover local meets, shows, cruises and RSVP for reminders.",
+      "icon": "Calendar",
+      "visible": true
+    },
+    {
+      "heading": "LIVE CRUISING CONDITIONS AND MAPPING",
+      "description": "Find other enthusiasts, locate E85, and get current weather conditions including DA.",
+      "icon": "Map",
+      "visible": true
+    },
+    {
+      "heading": "COMMUNITY",
+      "description": "Browse garages, share photos and chat.",
+      "icon": "Community",
+      "visible": true
+    },
+    {
+      "heading": "MY GARAGE",
+      "description": "Keep track of maintenance, parts installations, and parts and labor costs in your personal log.",
+      "icon": "Garage",
+      "visible": true
+    },
+    {
+      "heading": "SHOP CONTACTS",
+      "description": "Build your personal shop directory with shareable contacts.",
+      "icon": "Contacts",
+      "visible": true
+    },
+    {
+      "heading": "GARAGE SALE",
+      "description": "Buy, sell, and trade vehicles and parts.",
+      "icon": "Price tag",
+      "visible": true
+    },
+    {
+      "heading": "MEMBER PERKS",
+      "description": "Get exclusive TEC discounts on local auto services and shop TEC merch.",
+      "icon": "Discount",
+      "visible": true
+    }
+  ]
+};
 
-// Ship the published image for first paint. Keep later organizer uploads dynamic.
-const bundledLanding = document.querySelector('.launch-art img')?.getAttribute('src');
-function landingSource(landing) {
-  if (landingCustomPath.test(landing?.image||'') && 'assets/'+landing.image.split('/').pop()+'.jpg'===bundledLanding) return bundledLanding;
-  return landingCustomPath.test(landing?.image||'')?landing.image:landingDefaultImage;
-}
-function readLandingCache() {
-  try { return JSON.parse(memberStorage.getItem(landingCacheKey)||'null'); } catch { return null; }
-}
-function writeLandingCache(landing) {
-  try { memberStorage.setItem(landingCacheKey,JSON.stringify(landing)); } catch {}
-}
-function landingCrop(image,landing) {
-  const clamp=(n,min,max,fallback)=>Number.isFinite(Number(n))?Math.min(max,Math.max(min,Number(n))):fallback;
-  const x=clamp(landing?.x,0,100,50),y=clamp(landing?.y,0,100,57);
-  const scale=clamp(landing?.zoom,100,250,100)/100;
-  image.style.objectPosition=image.style.transformOrigin=`${x}% ${y}%`;
-  image.style.transform=`scale(${scale})`;
-}
 // Render only plain text and the supported typography properties.
 function drawLandingRuns(node,runs) {
   node.replaceChildren();
@@ -254,74 +292,92 @@ function drawLandingRuns(node,runs) {
   }
   node.hidden=!node.textContent;
 }
-function landingTagline(screen,landing) {
-  const lines=screen.querySelectorAll('.launch-slogan > *');
-  let description=screen.querySelector('.launch-description');
-  const copy=landing?.lettering;
-  if(Array.isArray(copy)&&copy.length===4&&copy.every(Array.isArray)){
-    if(!description){
-      description=document.createElement('p');
-      description.className='launch-description';
-      screen.querySelector('.launch-brand').append(description);
+
+// Shared by the app and the organizer's live device preview.
+function paintIntro(root,config){
+  const list=root.querySelector('.intro-features');
+  const region=root.querySelector('.intro-area');
+  const names=config.region.split('|').map(s=>s.trim()).filter(Boolean);
+  region.replaceChildren();
+  for(const name of names){
+    const part=document.createElement('span');
+    part.textContent=name;
+    region.append(part);
+  }
+  region.hidden=!names.length;
+  const stops=[];
+  for(let i=0;i<=10;i++){
+    const alpha=config.bottom-(config.bottom-config.top)*Math.pow(1-i/10,1.88);
+    stops.push('rgba(0,0,0,'+(alpha/100).toFixed(3)+') '+i*10+'%');
+  }
+  root.style.setProperty('--intro-shade','linear-gradient(180deg,'+stops.join(',')+')');
+  const fragment=document.createDocumentFragment();
+  for(const feature of config.features){
+    if(!feature.visible)continue;
+    const item=document.createElement('li');
+    const icon=document.createElement('div');
+    // The SVG markup always comes from the packaged catalog.
+    icon.innerHTML=introIcons[feature.icon]||introIcons.Calendar;
+    const copy=document.createElement('div');
+    const heading=document.createElement('div');
+    heading.className='intro-name';
+    heading.textContent=feature.heading;
+    copy.append(heading);
+    if(feature.description){
+      const description=document.createElement('div');
+      description.className='intro-info';
+      description.textContent=feature.description;
+      copy.append(description);
     }
-    lines.forEach((line,i)=>drawLandingRuns(line,copy[i]));
-    drawLandingRuns(description,copy[3]);
-    screen.classList.add('launch-formatted');
-  } else if(Array.isArray(landing?.tagline)&&landing.tagline.length===3){
-    screen.classList.remove('launch-formatted');
-    if(description)description.remove();
-    lines.forEach((line,i)=>{line.hidden=false;line.textContent=landing.tagline[i];});
+    item.append(icon,copy);
+    fragment.append(item);
   }
+  list.replaceChildren(fragment);
 }
-async function decodedLanding(screen,landing,stillCurrent) {
-  const source=landingSource(landing);
-  const current=screen.querySelector('.launch-art img');
-  if(!current||!stillCurrent())return false;
-  // Reuse the currently displayed image if it is already decoded.
-  if(current.getAttribute('src')===source&&current.complete&&current.naturalWidth){
-    landingCrop(current,landing);landingTagline(screen,landing);return true;
-  }
-  const candidate=new Image();
-  candidate.alt='';candidate.decoding='async';candidate.fetchPriority='high';
-  candidate.src=source;
-  let timer;
-  try {
-    const ready=await Promise.race([candidate.decode().then(()=>true,()=>false),
-      new Promise(resolve=>{timer=setTimeout(()=>resolve(false),8000);})]);
-    if(!ready||!stillCurrent())return false;
-    const previous=screen.querySelector('.launch-art img');
-    if(!previous)return false;
-    landingCrop(candidate,landing);
-    previous.replaceWith(candidate);
-    landingTagline(screen,landing);
-    return true;
-  } finally {clearTimeout(timer);}
+
+const introPhoto='assets/tec-viper.webp';
+const introCacheKey='tec-responsive-landing-v1';
+let introPending=false;
+let introGeneration=0;
+let appliedIntro='';
+function updateIntro(screen,config) {
+  const version=JSON.stringify(config);
+  if(version===appliedIntro)return;
+  const generation=++introGeneration;
+  paintIntro(screen,config);
+  const runs=config.lettering||[[{text:'Your ride. Your community.'}],[],[],[]];
+  screen.querySelectorAll('.intro-tagline > span, .intro-desc').forEach((node,i)=>drawLandingRuns(node,runs[i]));
+  const img=screen.querySelector('.intro-art img');
+  const custom=/^\/api\/app-assets\/landing-[0-9a-f]{16}$/.test(config.image);
+  const src=custom?config.image:introPhoto;
+  const setCrop=photo=>{
+    photo.style.objectPosition=photo.style.transformOrigin=config.x+'% '+config.y+'%';
+    photo.style.transform='scale('+config.zoom/100+')';
+    appliedIntro=version;
+  };
+  if(img.getAttribute('src')===src){setCrop(img);return;}
+  const next=new Image();
+  next.alt='';
+  next.onload=()=>{if(generation===introGeneration){setCrop(next);img.replaceWith(next);}};
+  next.src=src;
 }
 async function applyLandingAppearance() {
   const screen=$('#tec-splash');
-  const image=screen?.querySelector('.launch-art img');
-  if(!image)return;
-  // The packaged image stays visible until any replacement has decoded.
-  if(screen.hidden||landingAppearancePending)return;
-  landingAppearancePending=true;
-  let timer;
-  try {
-    // Try the last successful published settings immediately, in parallel with refresh.
-    if(!landingCacheRestored){
-      landingCacheRestored=true;
-      const cached=readLandingCache();
-      if(cached&&typeof cached==='object'&&(cached.image===''||landingCustomPath.test(cached.image||'')))void decodedLanding(screen,cached,()=>!landingFreshApplied).catch(()=>{});
-    }
-    const response=await Promise.race([appAppearance(),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),8000);})]);
-    const landing=response?.landing;
-    if(!landing)return;
-    if(await decodedLanding(screen,landing,()=>true)){landingFreshApplied=true;writeLandingCache(landing);}
-  } finally {
-    clearTimeout(timer);
-    landingAppearancePending=false;
-  }
+  if(!screen||screen.hidden||introPending)return;
+  introPending=true;
+  try{
+    const result=await appAppearance();
+    if(!result?.landing)return;
+    const config=result.landing.showcase||introDefaults;
+    updateIntro(screen,config);
+    try{memberStorage.setItem(introCacheKey,JSON.stringify(config));}catch{}
+  }finally{introPending=false;}
 }
-void applyLandingAppearance();
-document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden)void applyLandingAppearance();
-});
+const introRoot=$('#tec-splash');
+if(introRoot){
+  try{updateIntro(introRoot,JSON.parse(memberStorage.getItem(introCacheKey))||introDefaults);}
+  catch{updateIntro(introRoot,introDefaults);}
+  void applyLandingAppearance();
+  new MutationObserver(()=>{if(!introRoot.hidden)void applyLandingAppearance();}).observe(introRoot,{attributes:true,attributeFilter:['hidden']});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void applyLandingAppearance();});
+}

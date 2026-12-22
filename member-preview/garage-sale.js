@@ -1,5 +1,13 @@
 'use strict';
 
+const defaultAdTypes=['For Sale','Wanted to Buy','Trade'];
+function adTypeBar(listing) {
+  return '<span class="sale-type-bar">'+esc(listing.adType||'For Sale')+'</span>';
+}
+function adPrice(listing) {
+  if(listing.priceCents===0 && listing.adType && listing.adType!=='For Sale')return 'Negotiable';
+  return salePrice(listing.priceCents);
+}
 let saleScope = 'available';
 let saleFilter = 'All Ads';
 let saleCategories=[],saleFilters=[];
@@ -28,8 +36,8 @@ function saleCard(listing) {
   const id=esc(listing.id);
   return `<article class="g-entry g-listing">
     <button type="button" data-sale-listing="${id}">
-      <span class="g-cover">${photos.length?photos.map(src=>`<img src="${esc(src)}" loading="lazy" alt="">`).join(''):garageIcon('tag')}</span>
-      <span class="g-ad-title">${esc(listing.title)}</span><strong>${salePrice(listing.priceCents)}</strong>
+      ${adTypeBar(listing)}<span class="g-cover">${photos.length?photos.map(src=>`<img src="${esc(src)}" loading="lazy" alt="">`).join(''):garageIcon('tag')}</span>
+      <span class="g-ad-title">${esc(listing.title)}</span><strong>${adPrice(listing)}</strong>
       <span class="g-seller">${garageIcon('person')}${listing.status==='sold'?'Sold':esc(listing.sellerName)}${garageIcon('chevron')}</span>
     </button>
     ${listing.mine&&saleScope==='mine'?`<button type="button" class="action secondary g-action" data-sale-edit="${id}">${garageIcon('edit')} Edit</button>`:''}</article>`;
@@ -75,10 +83,10 @@ function openSalePhoto(button, listingId) {
 
 function saleListingDetails(listing) {
   const photos=listing.photos.map(clubImage).filter(Boolean);
-  sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">${esc(listing.title)}</h2>
+  sheet(`<div class="form-sheet">${closeButton()}${adTypeBar(listing)}<h2 id="sheet-title">${esc(listing.title)}</h2>
     ${photos.length?`<div class="garage-photo-rail" role="region" aria-label="Listing photos" tabindex="0">${photos.map((src,index)=>`
       <button type="button" class="garage-photo-slide" data-sale-photo="${esc(src)}" data-sale-id="${esc(listing.id)}" aria-label="Open photo ${index+1}"><img src="${esc(src)}" alt=""></button>`).join('')}</div>`:''}
-    <p><strong>${salePrice(listing.priceCents)}</strong> · ${esc(listing.sellerName)}${listing.status==='sold'?' · Sold':''}</p>
+    <p><strong>${adPrice(listing)}</strong> · ${esc(listing.sellerName)}${listing.status==='sold'?' · Sold':''}</p>
     <p class="sale-description">${esc(listing.description)}</p>
     <div class="vehicle-detail-actions">
       ${!listing.mine&&listing.status==='available'?`<button type="button" class="action secondary" data-sale-message="${esc(listing.sellerId)}">Message Seller</button>`:''}
@@ -91,13 +99,16 @@ function saleListingDetails(listing) {
 async function saleListingForm(listing=null) {
   if(listing&&!listing.mine)return;
   const owner=member?.id;
-  try{const config=await request('/api/dropdown-options');if(member?.id!==owner||view!=='garageSale')return;saleCategories=config.garageSale;}catch(error){toast(error.message);return;}
+  let types;
+  try{const config=await request('/api/dropdown-options');if(member?.id!==owner||view!=='garageSale')return;saleCategories=config.garageSale;types=config.adTypes||defaultAdTypes;}catch(error){toast(error.message);return;}
+  const allowedTypes=[...new Set([...types,...(listing?.adType?[listing.adType]:[])])];
   const allowed=[...new Set([...saleCategories,...(listing?.category?[listing.category]:[])])];
   sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">${listing?'Edit Listing':'Add Listing'}</h2>
     <form data-sale-form>
+      <label>Ad type<select name="adType" required>${saleOptions(allowedTypes,listing?.adType||types[0])}</select></label>
       <label>Category<select name="category" required><option value="" disabled${!listing?.category?' selected':''}>Choose Category</option>${saleOptions(allowed,listing?.category)}</select></label>
       <label>Title<input name="title" maxlength="80" value="${esc(listing?.title||'')}" required></label>
-      <label>Price ($)<input name="price" inputmode="decimal" maxlength="10" value="${listing?(listing.priceCents/100).toFixed(2):''}" required></label>
+      <label><span data-price-caption>Price ($)</span><input name="price" inputmode="decimal" maxlength="10" value="${listing?(listing.priceCents/100).toFixed(2):''}" required></label>
       <label>Description<textarea name="description" maxlength="1200" rows="4" required>${esc(listing?.description||'')}</textarea></label>
       <div class="sale-photo-picker"><label>Photos (up to ${saleMaxPhotos})<input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden></label>
       <button type="button" class="action secondary" data-sale-action="choose-photos">Add Photos</button>
@@ -110,6 +121,16 @@ async function saleListingForm(listing=null) {
   form.elements.category.value=listing?.category||'';
   form.saleEditing=listing?.id||null;
   form.saleAllowedCategories=allowed;
+  form.saleAllowedTypes=allowedTypes;
+  const updatePrice=()=>{
+    const type=form.elements.adType.value;
+    form.elements.price.required=type==='For Sale';
+    form.elements.price.placeholder=type==='For Sale'?'':'Negotiable';
+    form.querySelector('[data-price-caption]').textContent=type==='Wanted to Buy'?'Budget ($, optional)':type==='For Sale'?'Price ($)':'Value ($, optional)';
+  };
+  form.elements.adType.onchange=updatePrice;
+  if(listing?.priceCents===0 && listing.adType && listing.adType!=='For Sale')form.elements.price.value='';
+  updatePrice();
   form.salePhotos=listing?listing.photos.map((src,index)=>({src:clubImage(src),id:listing.photoIds?.[index]||src.split('/').at(-1)})):[];
   form.salePhotoUrls=[];
   const cleanup=()=>{form.salePhotoUrls.forEach(url=>URL.revokeObjectURL(url));form.salePhotoUrls=[];};
@@ -189,10 +210,10 @@ document.addEventListener('submit',async event=>{
   const errorLine=form.querySelector('.form-error');
   const fields=form.elements;
   const title=fields.title.value.trim(),description=fields.description.value.trim();
-  const price=fields.price.value.trim(),category=fields.category.value;
+  const adType=fields.adType.value,price=fields.price.value.trim()||(adType==='For Sale'?'':'0'),category=fields.category.value;
   const photos=[...form.salePhotos];
   errorLine.textContent='';
-  if (!form.saleAllowedCategories.includes(category)||!title||!description||!/^\d{1,6}(?:\.\d{1,2})?$/.test(price)||photos.length>saleMaxPhotos) {
+  if (!form.saleAllowedTypes.includes(adType)||!form.saleAllowedCategories.includes(category)||!title||!description||!/^\d{1,6}(?:\.\d{1,2})?$/.test(price)||photos.length>saleMaxPhotos) {
     errorLine.textContent='Choose a category and enter a title, description, and valid price. Choose up to 10 photos.';
     return;
   }
@@ -212,7 +233,7 @@ document.addEventListener('submit',async event=>{
     }
     if (member?.id!==owner||!form.isConnected) return;
     status.textContent=form.saleEditing?'Saving changes…':'Posting listing…';
-    await request('/api/garage-sale/'+form.saleId,form.saleEditing?'PATCH':'PUT',{...(form.saleEditing?{action:'edit'}:{}),title,description,category,priceCents:Math.round(Number(price)*100),photoIds:photos.map(photo=>photo.id)});
+    await request('/api/garage-sale/'+form.saleId,form.saleEditing?'PATCH':'PUT',{...(form.saleEditing?{action:'edit'}:{}),title,description,category,adType,priceCents:Math.round(Number(price)*100),photoIds:photos.map(photo=>photo.id)});
     if (member?.id!==owner) return;
     if (form.isConnected) dialog.close();
     saleScope='mine';
