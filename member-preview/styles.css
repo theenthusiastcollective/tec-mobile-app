@@ -1301,9 +1301,9 @@ html[data-tec-platform="ios"] #tec-splash.tec-intro{height:100%}
  width:100%;max-width:590px;min-width:0;flex-shrink:0;margin:0 auto;padding:0
 }
 .tec-intro .intro-head{text-align:center;padding-top:env(safe-area-inset-top);padding-bottom:clamp(8px,1.65cqh,19px)}
-.tec-intro .intro-logo{display:block;height:auto;width:min(89%,49cqh,435px);min-width:min(196px,85%);margin:0 auto;filter:drop-shadow(0 2px 5px #000d)}
+.tec-intro .intro-logo{display:block;height:auto;width:min(84%,46cqh,410px);min-width:min(196px,85%);margin:0 auto;filter:drop-shadow(0 2px 5px #000d)}
 .tec-intro .intro-tagline,.tec-intro .intro-desc{
- font:400 clamp(.84rem,3.95cqw,1.38rem)/1.35 var(--intro-font);
+ font:400 clamp(.76rem,3.70cqw,1.30rem)/1.35 var(--intro-font);
  color:white;white-space:pre-wrap;overflow-wrap:anywhere;letter-spacing:0;text-transform:none;
  margin:-.56em 0 0;-webkit-text-stroke:.022em currentColor;
 }
@@ -1314,18 +1314,18 @@ html[data-tec-platform="ios"] #tec-splash.tec-intro{height:100%}
 .tec-intro .intro-head:after{position:relative;top:clamp(8px,1.65cqh,19px)}
 .tec-intro .intro-features li{margin:0;list-style:none;position:relative;display:grid;
  flex:1 0 auto;grid-template-columns:clamp(26px,8.9cqw,46px) minmax(0,1fr);gap:clamp(9px,3.65cqw,23px);
- align-items:center;padding:clamp(7px,1.02cqh,14px) 0;overflow-wrap:anywhere}
+ align-items:center;padding:clamp(4px,.72cqh,12px) 0;overflow-wrap:anywhere}
 .tec-intro .intro-features li+li:before{content:"";position:absolute;inset:0 0 auto;height:1px;background:linear-gradient(90deg,transparent,#b9c0d24d 22%,#b9c0d24d 80%,transparent)}
 .tec-intro .intro-features svg{display:block;width:92%;height:auto;margin:auto;filter:drop-shadow(0 2px 2px #000c)}
-.tec-intro .intro-name{font:400 clamp(.77rem,3.38cqw,1.15rem)/1.29 var(--intro-font);letter-spacing:.023em;text-transform:uppercase;-webkit-text-stroke:.025em currentColor;text-wrap:balance;color:white}
-.tec-intro .intro-info{font:400 clamp(.875rem,3.63cqw,1.15rem)/1.23 Arial,Helvetica,sans-serif;color:#e2e4e8;margin-top:3px;white-space:pre-line;text-wrap:pretty}
+.tec-intro .intro-name{font:400 clamp(.68rem,min(3.16cqw,1.85cqh),1.08rem)/1.22 var(--intro-font);letter-spacing:.023em;text-transform:uppercase;-webkit-text-stroke:.025em currentColor;text-wrap:balance;color:white}
+.tec-intro .intro-info{font:400 clamp(.75rem,min(3.4cqw,2.02cqh),1.1rem)/1.20 Arial,Helvetica,sans-serif;color:#e2e4e8;margin-top:2px;white-space:pre-line;text-wrap:pretty}
 .tec-intro .intro-footer{padding:0 max(5.4cqw,env(safe-area-inset-right)) max(clamp(12px,2.6cqh,31px),env(safe-area-inset-bottom)) max(5.4cqw,env(safe-area-inset-left));background:linear-gradient(transparent,#03050988);z-index:1}
-.tec-intro .intro-area{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;row-gap:3px;font:400 clamp(.60rem,2.67cqw,.91rem)/1.4 var(--intro-font);letter-spacing:.11em;text-transform:uppercase;overflow-wrap:anywhere;text-align:center;padding-block:clamp(8px,1.65cqh,20px);color:#f2f3f5}
-.tec-intro .intro-area span+span{padding-left:1em;margin-left:1em;border-left:2px solid #ff3638}
+.tec-intro .intro-area{display:flex;align-items:center;justify-content:center;flex-wrap:nowrap;font:400 min(2.34cqw,13px)/1.35 var(--intro-font);letter-spacing:.065em;text-transform:uppercase;overflow-wrap:anywhere;text-align:center;padding-block:clamp(8px,1.65cqh,20px);color:#f2f3f5}
+.tec-intro .intro-area span+span{padding-left:.85em;margin-left:.85em;border-left:2px solid #ff3638}
 .tec-intro .intro-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(9px,3.2cqw,20px)}
 .tec-intro .intro-area[hidden]+.intro-actions{margin-top:12px}
 .tec-intro .intro-actions a,.tec-intro .intro-actions button{
- display:flex;align-items:center;justify-content:center;min-height:clamp(46px,5.92cqh,62px);min-width:0;padding:9px 3px;border-radius:9px;
+ display:flex;align-items:center;justify-content:center;text-indent:0;min-height:clamp(46px,5.92cqh,62px);min-width:0;padding:9px 3px;border-radius:9px;
  color:white;text-decoration:none;letter-spacing:.062em;text-align:center;overflow-wrap:anywhere;cursor:pointer;
  font:400 clamp(.78rem,3.48cqw,1.1rem)/1.32 var(--intro-font);-webkit-text-stroke:.023em currentColor;
  border:1px solid #884045;background:linear-gradient(#2b282b,#1a171b,#0d0b0e);box-shadow:inset 0 1px #fff3,0 3px 7px #0007;text-shadow:0 2px 3px #000
@@ -1333,28 +1333,42 @@ html[data-tec-platform="ios"] #tec-splash.tec-intro{height:100%}
 .tec-intro .intro-actions :first-child{border-color:#f35353;background:linear-gradient(#e33739,#b41016,#84040a)}
 .tec-intro .intro-actions a:active{filter:brightness(1.3)}
 @container tecwelcome (max-height:760px){
- .tec-intro .intro-logo{width:min(76%,42cqh)}
- .tec-intro .intro-features li{padding-block:6px}
+ .tec-intro .intro-logo{width:min(73%,39cqh)}
+ .tec-intro .intro-features li{padding-block:clamp(2px,calc(2cqh - 9px),5px)}
  .tec-intro .intro-area{padding-block:8px}
+}
+@container tecwelcome (max-height:680px){
+ .tec-intro .intro-head{padding-bottom:7px}
+ .tec-intro .intro-head:after{top:7px}
+ .tec-intro .intro-footer{padding-bottom:max(9px,env(safe-area-inset-bottom))}
+ .tec-intro .intro-features li{grid-template-columns:7.7cqw minmax(0,1fr);gap:2.9cqw}
+ .tec-intro .intro-area{padding-block:6px}
+ .tec-intro .intro-actions a,.tec-intro .intro-actions button{min-height:44px}
 }
 @container tecwelcome (min-width:620px){
  .tec-intro .intro-art img{object-position:50% 58%}
  .tec-intro .intro-logo{max-width:385px}
 }
 @container tecwelcome (orientation:landscape) and (min-width:540px){
- .tec-intro .intro-scroll{grid-row:1/3;padding:0 max(4cqw,env(safe-area-inset-right)) 0 45cqw;display:block}
+ .tec-intro .intro-scroll{grid-row:1/3;padding:0 max(3cqw,env(safe-area-inset-right)) 0 42cqw;display:block}
  .tec-intro .intro-head,.tec-intro .intro-footer{width:42cqw;position:absolute;left:0;padding-inline:max(2.6cqw,env(safe-area-inset-left));margin:0}
- .tec-intro .intro-head{top:0;height:60cqh;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:3cqh;overflow:auto}
+ .tec-intro .intro-head{top:0;height:60cqh;display:flex;flex-direction:column;justify-content:safe flex-end;padding-bottom:3cqh;overflow:auto}
  .tec-intro .intro-head:after{display:none}
  .tec-intro .intro-footer{top:60cqh;max-height:40cqh;overflow:auto}
  .tec-intro .intro-logo{width:min(90%,78cqh);min-width:0;flex:none}
- .tec-intro .intro-tagline{font-size:clamp(.8rem,1.83cqw,1.26rem)}
- .tec-intro .intro-area{font-size:clamp(.56rem,1.15cqw,.85rem);letter-spacing:.04em}
+ .tec-intro .intro-tagline{font-size:clamp(.73rem,1.72cqw,1.2rem)}
+ .tec-intro .intro-area{font-size:min(1.06cqw,12px);letter-spacing:.04em}
  .tec-intro .intro-actions{gap:9px}
  .tec-intro .intro-actions a,.tec-intro .intro-actions button{font-size:clamp(.65rem,1.5cqw,1rem);letter-spacing:.02em}
- .tec-intro .intro-features{min-height:100%;padding-block:max(env(safe-area-inset-top),8px) max(env(safe-area-inset-bottom),8px)}
+ .tec-intro .intro-features{min-height:100%;padding-block:max(env(safe-area-inset-top),4px) max(env(safe-area-inset-bottom),4px)}
  .tec-intro .intro-features li{grid-template-columns:clamp(26px,4.4cqw,42px) 1fr;gap:1.7cqw}
- .tec-intro .intro-name{font-size:clamp(.79rem,1.55cqw,1.09rem)}
- .tec-intro .intro-info{font-size:clamp(.875rem,1.66cqw,1.125rem)}
+ .tec-intro .intro-name{font-size:clamp(.61rem,min(1.45cqw,2.95cqh),1.04rem)}
+ .tec-intro .intro-info{font-size:clamp(.69rem,min(1.58cqw,3.33cqh),1.07rem)}
  .tec-intro .intro-art img{width:60%;object-position:50% 50%;mask-image:linear-gradient(90deg,black 60%,transparent)}
+}
+
+@container tecwelcome (min-width:540px) and (max-height:460px){
+ .tec-intro .intro-features li{padding-block:1px;grid-template-columns:clamp(20px,6.4cqh,30px) minmax(0,1fr);gap:1.3cqw}
+ .tec-intro .intro-info{line-height:1.13;margin-top:1px}
+ .tec-intro .intro-name{line-height:1.16}
 }
