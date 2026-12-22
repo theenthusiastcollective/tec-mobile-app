@@ -1249,7 +1249,7 @@ html[data-tec-platform="ios"] #member-app .app-header:has(.tec-conditions){paddi
 }
 .g-listing .sale-type-bar{margin-bottom:-5px;z-index:1}
 .form-sheet .sale-type-bar{width:fit-content;max-width:calc(100% - 42px);padding-inline:14px;border-radius:5px;margin-bottom:10px}
-/* Welcome screen. Keep sign-in controls independent of the artwork and scrolling content. */
+/* Welcome screen. Keep sign-in controls independent of the artwork and feature list. */
 #tec-splash.tec-intro,.tec-intro{
  --intro-font:Michroma,Arial,sans-serif;
  --intro-shade:linear-gradient(180deg,#0007,#000b 36%,#000f);
@@ -1259,14 +1259,14 @@ html[data-tec-platform="ios"] #member-app .app-header:has(.tec-conditions){paddi
  text-shadow:0 1.5px 1px #000,0 2px 4px #000;
 }
 #tec-splash.tec-intro[hidden],.tec-intro [hidden]{display:none!important}
-html[data-tec-platform="ios"] #tec-splash.tec-intro{height:100%}
+html[data-tec-platform="ios"] #tec-splash.tec-intro{height:var(--tec-viewport-height,100%)}
 .tec-intro *{box-sizing:border-box}
 .tec-intro .intro-art,.tec-intro .intro-art:after{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
 .tec-intro .intro-art img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;object-position:center}
 .tec-intro .intro-art:after{content:"";z-index:1;}
 .tec-intro .intro-art:after{background:repeating-linear-gradient(120deg,rgba(210,214,228,.028) 0px,transparent 1px,transparent 5px),var(--intro-shade)}
 .tec-intro .intro-scroll{
- min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8888 transparent;
+ min-height:0;min-width:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:none;scrollbar-width:thin;scrollbar-color:#8888 transparent;
  padding:0 max(5.4cqw,env(safe-area-inset-right)) 0 max(5.4cqw,env(safe-area-inset-left));
  display:flex;flex-direction:column;align-items:center;touch-action:pan-y;
 }
@@ -1345,3 +1345,27 @@ html[data-tec-platform="ios"] #tec-splash.tec-intro{height:100%}
  .tec-intro .intro-info{line-height:1.13;margin-top:1px}
  .tec-intro .intro-name{line-height:1.16}
 }
+
+/* Keep the document stationary only while the welcome screen is visible. */
+html:has(#tec-splash.tec-intro:not([hidden])),
+body:has(> #tec-splash.tec-intro:not([hidden])){
+ overflow:hidden;overscroll-behavior:none;
+}
+#tec-splash.tec-intro{
+ position:fixed;inset:0;height:auto;overscroll-behavior:none;
+}
+#tec-splash.tec-intro :is(.intro-head,.intro-footer,.intro-scroll){overscroll-behavior:none}
+#tec-splash.tec-intro:not(.intro-overflow) .intro-scroll{
+ overflow:hidden;overflow:clip;touch-action:pinch-zoom;
+}
+#tec-splash.tec-intro.intro-tight .intro-features li{padding-block:1px}
+@container tecwelcome (orientation:portrait){
+ .tec-intro.intro-tight .intro-logo{width:min(73%,36cqh);min-width:0}
+ .tec-intro.intro-tight .intro-area{padding-block:5px}
+ .tec-intro.intro-tight .intro-head{padding-bottom:6px}
+ .tec-intro.intro-tight .intro-head:after{top:6px}
+ .tec-intro.intro-compact .intro-logo{width:min(64%,29cqh)}
+ .tec-intro.intro-compact .intro-features li{grid-template-columns:min(7cqw,5cqh) minmax(0,1fr);gap:2.5cqw}
+}
+.tec-intro.intro-compact .intro-info{margin-top:1px;line-height:1.13}
+.tec-intro.intro-compact .intro-name{line-height:1.16}
