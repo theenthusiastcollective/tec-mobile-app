@@ -234,9 +234,39 @@ function landingCrop(image,landing) {
   image.style.objectPosition=image.style.transformOrigin=`${x}% ${y}%`;
   image.style.transform=`scale(${scale})`;
 }
+// Render only plain text and the supported typography properties.
+function drawLandingRuns(node,runs) {
+  node.replaceChildren();
+  for(const run of runs){
+    const span=document.createElement('span');
+    span.textContent=run.text;
+    if(/^#[0-9a-f]{6}$/i.test(run.color))span.style.color=run.color;
+    if(Number.isInteger(run.size))span.style.fontSize=run.size+'px';
+    if(Number.isInteger(run.spacing))span.style.letterSpacing=run.spacing+'px';
+    if(Number.isInteger(run.wordGap))span.style.wordSpacing=run.wordGap+'px';
+    if(Number.isInteger(run.lineHeight))span.style.lineHeight=String(run.lineHeight/100);
+    if(typeof run.shadow==='boolean')span.style.textShadow=run.shadow?'0 2px 3px #000, 0 2px 9px #000':'none';
+    node.append(span);
+  }
+  node.hidden=!node.textContent;
+}
 function landingTagline(screen,landing) {
-  if(Array.isArray(landing?.tagline)&&landing.tagline.length===3) {
-    screen.querySelectorAll('.launch-slogan > *').forEach((node,i)=>{node.textContent=landing.tagline[i];});
+  const lines=screen.querySelectorAll('.launch-slogan > *');
+  let description=screen.querySelector('.launch-description');
+  const copy=landing?.lettering;
+  if(Array.isArray(copy)&&copy.length===4&&copy.every(Array.isArray)){
+    if(!description){
+      description=document.createElement('p');
+      description.className='launch-description';
+      screen.querySelector('.launch-brand').append(description);
+    }
+    lines.forEach((line,i)=>drawLandingRuns(line,copy[i]));
+    drawLandingRuns(description,copy[3]);
+    screen.classList.add('launch-formatted');
+  } else if(Array.isArray(landing?.tagline)&&landing.tagline.length===3){
+    screen.classList.remove('launch-formatted');
+    if(description)description.remove();
+    lines.forEach((line,i)=>{line.hidden=false;line.textContent=landing.tagline[i];});
   }
 }
 async function decodedLanding(screen,landing,stillCurrent) {
@@ -276,7 +306,7 @@ async function applyLandingAppearance() {
     if(!landingCacheRestored){
       landingCacheRestored=true;
       const cached=readLandingCache();
-      if(cached&&typeof cached==='object'&&landingCustomPath.test(cached.image||''))void decodedLanding(screen,cached,()=>!landingFreshApplied).catch(()=>{});
+      if(cached&&typeof cached==='object'&&(cached.image===''||landingCustomPath.test(cached.image||'')))void decodedLanding(screen,cached,()=>!landingFreshApplied).catch(()=>{});
     }
     const response=await Promise.race([appAppearance(),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),8000);})]);
     const landing=response?.landing;
