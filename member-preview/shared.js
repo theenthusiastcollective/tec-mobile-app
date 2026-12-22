@@ -234,7 +234,7 @@ const introDefaults={
       "visible": true
     },
     {
-      "heading": "LIVE CRUISING CONDITIONS AND MAPPING",
+      "heading": "LIVE CRUISE MAPPING",
       "description": "Find other enthusiasts, locate E85, and get current weather conditions including DA.",
       "icon": "Map",
       "visible": true
@@ -247,7 +247,7 @@ const introDefaults={
     },
     {
       "heading": "MY GARAGE",
-      "description": "Keep track of maintenance, parts installations, and parts and labor costs in your personal log.",
+      "description": "Log maintenance, installations, and costs",
       "icon": "Garage",
       "visible": true
     },
@@ -265,7 +265,7 @@ const introDefaults={
     },
     {
       "heading": "MEMBER PERKS",
-      "description": "Get exclusive TEC discounts on local auto services and shop TEC merch.",
+      "description": "TEC discounts and merch",
       "icon": "Discount",
       "visible": true
     }
@@ -343,6 +343,7 @@ function updateIntro(screen,config) {
   paintIntro(screen,config);
   const runs=config.lettering||[[{text:'Your ride. Your community.'}],[],[],[]];
   screen.querySelectorAll('.intro-tagline > span, .intro-desc').forEach((node,i)=>drawLandingRuns(node,runs[i]));
+  fitWelcome(screen);
   const img=screen.querySelector('.intro-art img');
   const custom=/^\/api\/app-assets\/landing-[0-9a-f]{16}$/.test(config.image);
   const src=custom?config.image:introPhoto;
@@ -369,8 +370,29 @@ async function applyLandingAppearance() {
     try{memberStorage.setItem(introCacheKey,JSON.stringify(config));}catch{}
   }finally{introPending=false;}
 }
+// Prefer a stationary welcome screen. If larger type or custom content
+// needs more room, reclaim padding before allowing the list to scroll.
+function fitWelcome(screen) {
+  if (screen.hidden || !screen.clientHeight) return;
+  const panel = screen.querySelector('.intro-scroll');
+  const features = screen.querySelector('.intro-features');
+  const fits = () => features.getBoundingClientRect().bottom <= panel.getBoundingClientRect().bottom + 0.5;
+  const previousTop = panel.scrollTop;
+  screen.classList.remove('intro-tight', 'intro-compact', 'intro-overflow');
+  if (!fits()) screen.classList.add('intro-tight');
+  if (!fits()) screen.classList.add('intro-compact');
+  const overflow = !fits();
+  screen.classList.toggle('intro-overflow', overflow);
+  panel.tabIndex = overflow ? 0 : -1;
+  panel.scrollTop = overflow ? previousTop : 0;
+}
+
 const introRoot=$('#tec-splash');
 if(introRoot){
+  const refit = () => fitWelcome(introRoot);
+  new ResizeObserver(refit).observe(introRoot);
+  document.fonts.ready.then(refit);
+  document.fonts.addEventListener('loadingdone', refit);
   try{updateIntro(introRoot,JSON.parse(memberStorage.getItem(introCacheKey))||introDefaults);}
   catch{updateIntro(introRoot,introDefaults);}
   void applyLandingAppearance();
