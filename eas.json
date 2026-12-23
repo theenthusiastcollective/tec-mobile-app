@@ -55,6 +55,16 @@
         "buildConfiguration": "Release"
       },
       "channel": "preview"
+    },
+    "solo-ios": {
+      "extends": "ios-simulator",
+      "distribution": "internal",
+      "channel": "tec-solo-ios",
+      "autoIncrement": false,
+      "env": {
+        "TEC_SOLO": "1",
+        "TEC_MEMBER_PREVIEW": "1"
+      }
     }
   },
   "submit": {

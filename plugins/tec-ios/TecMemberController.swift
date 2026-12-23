@@ -1253,7 +1253,16 @@ private final class TecAppleMapControls {
                      recenter, satellite, theme, e85, radar] { tools.addArrangedSubview(item) }
         tools.arrangedSubviews[1].accessibilityLabel = "Zoom in"
         tools.arrangedSubviews[2].accessibilityLabel = "Zoom out"
-        for item in [backup, button("Who’s Live", command: "member-list"), sharing] { actions.addArrangedSubview(item) }
+        let alertButton = button("⚠ ALERT", command: "alert")
+        let amber = UIColor(red: 1, green: 0.77, blue: 0.27, alpha: 1)
+        alertButton.tintColor = amber
+        alertButton.layer.borderColor = amber.cgColor
+        let pair = UIStackView(arrangedSubviews: [button("Who’s Live", command: "member-list"), alertButton])
+        pair.spacing = 8
+        pair.distribution = .fillEqually
+        actions.addArrangedSubview(backup)
+        actions.addArrangedSubview(pair)
+        actions.addArrangedSubview(sharing)
         NSLayoutConstraint.activate([
             header.topAnchor.constraint(equalTo: host.topAnchor, constant: 8),
             header.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: 12),
@@ -1302,7 +1311,16 @@ private final class TecAppleMapControls {
         button.tintColor = .white
         button.titleLabel?.font = .systemFont(ofSize: 15, weight: .semibold)
         button.accessibilityLabel = title
-        panel(button, fill: red ? UIColor(red: 0.66, green: 0.10, blue: 0.15, alpha: 1) : UIColor(white: 0.10, alpha: 0.92))
+        panel(button, fill: UIColor(white: 0.11, alpha: 0.96))
+        button.titleLabel?.adjustsFontSizeToFitWidth = true
+        button.titleLabel?.minimumScaleFactor = 0.75
+        let surface = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 48)).image { renderer in
+            let colors = [UIColor(white: 0.23, alpha: 1).cgColor, UIColor(white: 0.07, alpha: 1).cgColor] as CFArray
+            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: nil) {
+                renderer.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: 48), options: [])
+            }
+        }
+        if !["radar","e85"].contains(command) { button.setBackgroundImage(surface, for: .normal) }
         let height = button.heightAnchor.constraint(equalToConstant: red ? 48 : 44)
         height.priority = .defaultHigh
         height.isActive = true
@@ -1323,7 +1341,7 @@ private final class TecAppleMapControls {
 
     private func panel(_ view: UIView, fill: UIColor) {
         view.backgroundColor = fill
-        view.layer.cornerRadius = 7
+        view.layer.cornerRadius = 11
         view.layer.borderWidth = 1
         view.layer.borderColor = UIColor(white: 0.7, alpha: 0.40).cgColor
         view.clipsToBounds = true
