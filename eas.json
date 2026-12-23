@@ -42,6 +42,17 @@
         "TEC_LIVE_MAP_ANDROID": "1"
       },
       "channel": "tec-android-closed"
+    },
+    "solo-android": {
+      "extends": "live-map",
+      "distribution": "internal",
+      "channel": "tec-solo-android",
+      "autoIncrement": false,
+      "env": {
+        "TEC_SOLO": "1",
+        "TEC_MEMBER_PREVIEW": "1",
+        "TEC_LIVE_MAP_ANDROID": "1"
+      }
     }
   },
   "submit": {

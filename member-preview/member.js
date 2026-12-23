@@ -25,7 +25,7 @@ myGarageShortcut.type='button';
 myGarageShortcut.className='my-garage-shortcut';
 myGarageShortcut.dataset.nav='garage';
 myGarageShortcut.setAttribute('aria-label','My Garage');
-myGarageShortcut.innerHTML=icon('garage');
+myGarageShortcut.innerHTML=icon('garage')+'<small>My Garage</small>';
 shell.querySelector('.app-header').prepend(myGarageShortcut);
 const setWeatherMember = installTecConditions(myGarageShortcut);
 const liveMapSession = document.createElement('div');
@@ -223,7 +223,7 @@ function restoreAccent(memberId) {
       }
     }
   } catch {}
-  applyAccent(saved);
+  applyAccent(saved||'yellow');
 }
 applyAccent('red');
 
@@ -249,6 +249,7 @@ function showSettings() {
     </fieldset>
     <div class="settings-actions">
       <button type="button" data-action="map-icons">Map Icons</button>
+      ${alertPreferences()}
       ${window.TecAndroidPush ? '<button type="button" data-action="push-enable" disabled>Push Notifications</button>' : ''}
       <button type="button" data-action="recover">Reset Password</button>
       <button type="button" data-action="delete-account">Delete Account</button>
@@ -257,7 +258,7 @@ function showSettings() {
       <a class="settings-privacy" href="https://teccarclub.com/privacy.html">Privacy Policy</a>
     </div>
     <p class="form-error" data-settings-status role="status"></p>
-    <p class="settings-version">${esc($('#tec-app-version')?.textContent?.trim()||'')}</p></div>`,true);
+    <p class="settings-version">TEC Test · ${esc($('#tec-app-version')?.textContent?.trim()||'')}</p></div>`,true);
   const button = dialog.querySelector('[data-action="push-enable"]');
   if (button) void refreshSettingsPush(button,owner);
 }
@@ -355,7 +356,7 @@ whatsappLink.hidden = true;
 whatsappLink.rel = 'noreferrer';
 whatsappLink.setAttribute('aria-label','Request to join TEC on WhatsApp');
 whatsappLink.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>';
-chatBubble.before(whatsappLink);
+// Keep the validated anchor off the header until the chooser opens.
 function setWhatsAppInvite(invite) {
   if (typeof invite === 'string' && /^https:\/\/chat\.whatsapp\.com\/[a-zA-Z0-9_-]{16,64}$/.test(invite)) {
     whatsappLink.href = invite;
@@ -368,8 +369,20 @@ function setWhatsAppInvite(invite) {
 let chatRequest = 0;
 chatBubble.addEventListener('click',()=>{
   if(!member)return;
-  if (directUnread) openDirectInbox();
-  else openGroupChat();
+  modalRequest++;
+  const invite=whatsappLink.getAttribute('href');
+  const choice=invite?`<a class="metal-choice group-whatsapp" href="${esc(invite)}" rel="noreferrer">
+    ${whatsappLink.innerHTML}<span>Group WhatsApp<small>Open the TEC group</small></span><b>›</b></a>`:
+    '<button class="metal-choice" disabled>Group WhatsApp<small>Invite unavailable</small></button>';
+  sheet(`<div class="form-sheet chat-choice">${closeButton()}<h2 id="sheet-title">Messages</h2>
+    ${choice}
+    <button type="button" class="metal-choice" data-inbox-choice>
+      ${chatBubble.querySelector('svg').outerHTML}<span>In-App Messaging<small>${directUnread?directUnread+' unread direct messages':groupUnread?'New club messages':'Club chat and direct messages'}</small></span><b>›</b>
+    </button></div>`,true);
+  dialog.querySelector('[data-inbox-choice]').onclick=()=>{
+    if(!member)return;
+    if(directUnread)openDirectInbox();else openGroupChat();
+  };
 });
 function moderationMenu(label, type, target, blockAction = '') {
   return `<details class="moderation-menu">
@@ -832,7 +845,7 @@ function buildSpecs(v){
  const rows=buildFields.map(([k,glyph,title])=>{
    const value=k==='mods'?v.mods:data[k];
    if(!value)return '';
-   const markup=`<details ${first?'open':''}><summary>${garageIcon(glyph)}${title}${garageIcon('chevron')}</summary><p>${esc(value)}</p></details>`;
+   const markup=`<details ${first?'open':''}><summary>${motorArt({engine:3,drive:10,suspension:14,wheels:15,mods:2}[k])}${title}${garageIcon('chevron')}</summary><p>${esc(value)}</p></details>`;
    first=false;return markup;
  }).join('');
  return (gauges.length?`<div class="stats ${gauges.length===1?'single':''}">${gauges.join('')}</div>`:'')+
@@ -900,7 +913,7 @@ function galleryPage() {
   return `<section class="page"><h1 class="page-title">Photo Gallery</h1>
     <div class="upload-row">
       <select id="gallery-event-filter" class="gallery-event-select" aria-label="Filter photos by event">${galleryEventOptions('All Photos')}</select>
-      <button class="action secondary" data-action="photo-upload">Add photos</button>
+      <button class="action secondary" data-action="photo-upload">${garageIcon('camera')} Add Photos</button>
     </div>
     <div id="gallery-results">${galleryResults()}</div>
   </section>`;
@@ -910,8 +923,8 @@ function shopPage() {
   const categories=[['perks','Member Perks','memberPerks',perkSubtitle],['garageSale','Garage Sale','garageSale','Buy and Sell Vehicles and Parts']];
   return `<section class="page shop-page"><h1 class="page-title">Shop</h1>
     <div class="shop-category-list">
-      ${categories.map(([id,label,glyph,subtext])=>`<button type="button" class="action secondary shop-category-button" data-nav="${id}">${icon(glyph)}<span class="shop-category-copy"><span>${label}</span><small>${esc(subtext)}</small></span></button>`).join('')}
-    </div><h2 class="page-title shop-merch-heading">TEC Merch</h2><a class="shop-merch-card" href="https://theenthusiastcollective.printify.me/" aria-label="Shop TEC merch on Printify">
+      ${categories.map(([id,label,glyph,subtext])=>`<button type="button" class="action secondary shop-category-button" data-nav="${id}">${motorArt(id==='perks'?9:10)}<span class="shop-category-copy"><span>${label}</span><small>${esc(subtext)}</small></span></button>`).join('')}
+    <a class="action secondary shop-category-button" href="https://theenthusiastcollective.printify.me/">${motorArt(11)}<span class="shop-category-copy"><span>TEC Merch</span><small>Club apparel</small></span></a></div><a class="shop-merch-card" href="https://theenthusiastcollective.printify.me/" aria-label="Shop TEC merch on Printify">
         <img src="assets/tec-merch-shirts.webp" width="1536" height="1152" alt="Black TEC logo and Break the Warranty T-shirts">
         <span class="shop-merch-button">Shop</span>
       </a>
@@ -922,7 +935,7 @@ const views={home,events:eventPage,garage:garagePage,members:membersPage,photos:
 function homeFeature(slot, className, title, card) {
   const isOpen = slot.firstElementChild?.open;
   return `<details class="home-feature ${className}"${isOpen ? ' open' : ''}>
-    <summary><h2 class="events-glance">${title}</h2></summary>
+    <summary>${motorArt({'news-flash':0,'tec-challenge':1,'member-spotlight':2}[className])}<h2 class="events-glance">${className==='member-spotlight'?'Friends in Fuel<small>Member Spotlight</small>':title}</h2></summary>
     ${card}
   </details>`;
 }
@@ -1039,6 +1052,8 @@ async function revealChallengeAnswer(button) {
 function render() {
   if (!member) return;
   nav();
+  shell.dataset.section=view;
+  if(view!=='liveMap')dismissRoadBanner();
   if(view==='garage')myGarageShortcut.setAttribute('aria-current','page');
   else myGarageShortcut.removeAttribute('aria-current');
   const status=dataError?`<p class="empty-state" role="alert">${esc(dataError)} <button class="action" data-action="refresh">Retry</button></p>`:'';

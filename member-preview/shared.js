@@ -12,17 +12,21 @@ icons.cruise='<path d="m7 21 3-18m7 18L14 3m-2 15v-3m0-4V8"/>';
 icons.perks='<path d="M3 4h9l9 9-8 8-10-10z"/><circle cx="8" cy="8" r="1.2"/>';
 const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name]||''}</svg>`;
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function motorArt(index) {
+  return `<span aria-hidden="true" class="motor-art art-${index}"></span>`;
+}
+icons.shop='<path d="M2 4h3l3 12h11l3-9H7"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/>';
 function nav(){
   const tabbar=$('.tabbar');
   const labels=isMemberApp
     ? {home:'Home',events:'Events',liveMap:'Live',members:'Members',photos:'Gallery',shop:'Shop'}
     : {home:'Home',events:'Events',cruise:'Cruise',perks:'Perks',garage:'Garage',photos:'Photos'};
-  const current=isMemberApp&&['perks','garageSale','merch'].includes(view)?'shop':view;
-  tabbar.classList.toggle('dashboard-nav',isMemberApp);
+  const current=view==='garage'?'members':isMemberApp&&['perks','garageSale','merch'].includes(view)?'shop':view;
+  tabbar.classList.toggle('metal-nav',isMemberApp);
   tabbar.dataset.current=current;
   if (!tabbar.firstElementChild) {
     tabbar.innerHTML=Object.entries(labels).map(([id,label])=>
-      `<button type="button" class="tab" data-nav="${id}">${isMemberApp?'':icon(id)}<span>${label}</span></button>`
+      `<button type="button" class="tab" data-nav="${id}">${id==='liveMap'?'<i class="ignition"></i>':icon(id)}<span>${label}</span></button>`
     ).join('');
   }
   for (const tab of tabbar.children) {
@@ -111,7 +115,8 @@ function garageGlyph(label, fallback='shop') {
     [/fabrication|weld|exhaust/i,'weld'],[/detail|ceramic|paint|wash/i,'spark'],[/electric|battery/i,'bolt'],
     [/repair|service|install|mechanic/i,'wrench']
   ].find(([test])=>test.test(label));
-  return garageIcon(match?.[1]||fallback);
+  const art={oil:12,plug:13,brakes:14,wheel:15,gauge:3,wrench:10}[match?.[1]];
+  return art===undefined?garageIcon(match?.[1]||fallback):motorArt(art);
 }
 function garageSearch(id,placeholder) {
   return `<div class="g-search">${garageIcon('search')}<input id="${id}" type="search" autocomplete="off" placeholder="${placeholder}" aria-label="${placeholder}"></div>`;

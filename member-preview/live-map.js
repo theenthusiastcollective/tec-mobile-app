@@ -118,6 +118,7 @@ async function prepareLiveMap(owner) {
 }
 
 function clearLiveMap(owner) {
+  dismissRoadBanner();
   if(owner&&window.TecAndroidLiveMap) void liveBridge('stop',owner).catch(()=>{});
   liveStatusToken++;
   liveOwner=null;
@@ -357,8 +358,12 @@ function liveMapPage() {
     <div class="live-map" aria-label="Live street map">
       <div class="live-map-native-surface"></div>
       <div class="live-map-tiles"></div><div class="live-map-tiles live-radar-tiles" aria-hidden="true"></div><div class="live-map-pins"></div>
+      <div class="road-actions">
+        <button type="button" class="live-map-member-list" data-live-map="member-list">${icon('members')} Who’s Live</button>
+        <button type="button" class="alert-trigger" data-live-map="alert">⚠ ALERT</button>
+      </div>
       <div class="live-map-tools" aria-label="Map controls">
-        <button type="button" class="live-map-member-list" data-live-map="member-list">Who’s Live</button>
+
         <button type="button" class="live-map-size" data-live-map="toggle-size" aria-label="Expand map">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path class="live-map-expand-icon" d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/></svg>
           <span class="live-map-return" aria-hidden="true">RETURN</span>
@@ -438,6 +443,11 @@ function updateGoogleMap() {
   if(surface && clip && member && !dialog.open && !document.hidden){
     const area=surface.getBoundingClientRect().toJSON();
     const bounds=clip.getBoundingClientRect().toJSON();
+    const alertEnd=document.querySelector('.road-banner')?.getBoundingClientRect().bottom;
+    if(alertEnd>bounds.top){
+      bounds.top=bounds.y=alertEnd+4;
+      bounds.height=Math.max(0,bounds.bottom-bounds.top);
+    }
     if(area.width>0 && area.height>0 && area.bottom>bounds.top && area.top<bounds.bottom){
       const pins=livePins().map(pin=>({id:pin.id,lat:pin.lat,lng:pin.lng,own:pin.id===member.id,
           icon:mapIcons.has(pin.icon)?pin.icon:null,
@@ -643,6 +653,7 @@ function syncLiveMap() {
 
 async function handleLiveMapClick(button) {
   const action=button.dataset.liveMap;
+  if(action==='alert'){showRoadPicker();return;}
   if(action==='member-list'){showLiveMemberList();return;}
   if(action==='toggle-size'){setLiveMapExpanded(!liveMapExpanded);return;}
   if(action==='backup'){
@@ -768,3 +779,87 @@ document.addEventListener('visibilitychange',()=>{
 setInterval(()=>{void readLiveState();},1000);
 
 setInterval(()=>{if(view==='liveMap' && !document.hidden)refreshCruisePins();},30000);
+
+
+// PRIVATE TEST: this picker previews an incoming alert on this device only.
+const roadAlerts = [
+  'Police Activity Ahead', 'We Split Up', 'I’m stopping for gas',
+  'Construction Delay Ahead', 'Be Right There'
+];
+const soundKey = () => 'tec-alert-audio:' + member.id;
+function roadAudioEnabled() {
+  try { return memberStorage.getItem(soundKey()) !== 'off'; } catch { return true; }
+}
+let alertAudio;
+function playRoadTone() {
+  if (!roadAudioEnabled()) return;
+  try {
+    const context = alertAudio ||= new (window.AudioContext || window.webkitAudioContext)();
+    context.resume().catch(()=>{});
+    for (const delay of [0.02,0.215,0.41]) {
+      const start = context.currentTime + delay, vol = context.createGain();
+      vol.gain.setValueAtTime(0,start);
+      vol.gain.linearRampToValueAtTime(0.43,start+.006);
+      vol.gain.linearRampToValueAtTime(0.32,start+.091);
+      vol.gain.linearRampToValueAtTime(0,start+.123);
+      vol.connect(context.destination);
+      for(const [multiple,level] of [[1,1],[2,.127],[3,.04]]){
+        const wave = context.createOscillator(), gain=context.createGain();
+        gain.gain.value=level;
+        wave.frequency.value=988*multiple;
+        wave.connect(gain).connect(vol);
+        wave.start(start); wave.stop(start+.124);
+      }
+    }
+  } catch { toast('Sound unavailable on this device.'); }
+}
+function alertPreferences(){
+  return `<div class="solo-label">Live Map</div>
+    <button class="sound-setting" type="button" role="switch" aria-checked="${roadAudioEnabled()}" data-audio-toggle>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
+      <span>Audible Alerts<small>Play three beeps with each alert.</small></span><i></i>
+    </button>
+    <button type="button" data-live-map="alert">Preview an alert on this device</button>`;
+}
+function showRoadPicker() {
+  if(!member)return;
+  dismissRoadBanner();
+  modalRequest++;
+  sheet(`<div class="form-sheet road-menu">${closeButton()}<h2 id="sheet-title">⚠ Send Alert</h2>
+    <p>Test only · Visible on this device</p>
+    ${roadAlerts.map((label,i)=>`<button type="button" data-road-test="${i}" class="metal-choice">${motorArt(i+4)}<span>${label}</span><b>›</b></button>`).join('')}
+    <button type="button" class="small-link" data-action="close-sheet">Cancel</button></div>`,true);
+}
+let bannerTimer;
+function dismissRoadBanner(){
+  clearTimeout(bannerTimer);
+  document.querySelector('.road-banner')?.remove();
+  scheduleGoogleMap();
+}
+function showRoadBanner(i){
+  if(!member||!Number.isInteger(i)||!roadAlerts[i]||document.hidden)return;
+  dismissRoadBanner();
+  const node=document.createElement('div');
+  node.className='road-banner';
+  node.setAttribute('role','alert');
+  node.innerHTML=`${motorArt(i+4)}<div><small>LIVE ALERT · TEST</small>${roadAlerts[i]}</div><button aria-label="Dismiss alert">×</button>`;
+  node.querySelector('button').onclick=dismissRoadBanner;
+  document.body.appendChild(node);
+  playRoadTone();
+  scheduleGoogleMap();
+  bannerTimer=setTimeout(dismissRoadBanner,6000);
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)dismissRoadBanner()});
+document.addEventListener('click',event=>{
+  const button=event.target.closest('button');
+  if(!member||!button||!dialog.contains(button))return;
+  if(button.hasAttribute('data-audio-toggle')){
+    const on=!roadAudioEnabled();
+    try { memberStorage.setItem(soundKey(),on?'on':'off'); }
+    catch {toast('Unable to save your sound setting.');return;}
+    button.setAttribute('aria-checked',String(on));
+  } else if(button.hasAttribute('data-road-test')) {
+    dialog.close();
+    showRoadBanner(Number(button.dataset.roadTest));
+  }
+});

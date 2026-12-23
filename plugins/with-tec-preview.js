@@ -7,8 +7,16 @@ module.exports = function withTecPreview(config) {
 
   const activityName = 'com.teccarclub.preview.MemberPreviewActivity';
   const messagingService = 'com.teccarclub.preview.AnnouncementMessagingService';
-  const mapsKey = process.env.TEC_LIVE_MAP_ANDROID === '1' && process.env.TEC_GOOGLE_MAPS_ANDROID_KEY?.trim();
+  const solo = process.env.TEC_SOLO === '1';
+  const mapsKey = !solo && process.env.TEC_LIVE_MAP_ANDROID === '1' && process.env.TEC_GOOGLE_MAPS_ANDROID_KEY?.trim();
   config = withAppBuildGradle(config, mod => {
+    // Separate install and app storage while keeping the R class in the original namespace.
+    if (solo) {
+      const block = /defaultConfig\s*\{/;
+      if (!block.test(mod.modResults.contents)) throw new Error('Missing Android defaultConfig');
+      mod.modResults.contents = mod.modResults.contents.replace(block, match =>
+        match + '\n        applicationIdSuffix ".solo"');
+    }
     const libraries = [
       'com.google.firebase:firebase-messaging:26.0.2',
       'androidx.webkit:webkit:1.14.0',
@@ -39,7 +47,7 @@ module.exports = function withTecPreview(config) {
         app.service.push({$: {'android:name':liveService,'android:exported':'false','android:foregroundServiceType':'location'}});
       }
     }
-    if (!app.service.some(item => item.$['android:name'] === messagingService)) {
+    if (!solo && !app.service.some(item => item.$['android:name'] === messagingService)) {
       app.service.push({
         $: {'android:name':messagingService,'android:exported':'false'},
         'intent-filter': [{action:[{$:{'android:name':'com.google.firebase.MESSAGING_EVENT'}}]}]
@@ -73,6 +81,7 @@ module.exports = function withTecPreview(config) {
         }]
       }]
     });
+    if (solo) app.activity.find(a => a.$["android:name"] === activityName)["intent-filter"] = filters.filter(launches);
     return mod;
   });
 
