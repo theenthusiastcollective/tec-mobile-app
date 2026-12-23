@@ -1671,7 +1671,7 @@ html[data-tec-accent] :is(#member-app,#sheet) :is(.segmented button,.chat-tabs b
 #member-app .live-map:not(.apple-live-map,.google-live-map) .live-map-tools{
  bottom:85px;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y;align-content:start;
 }
-#member-app .live-map-expanded .live-map-tools{bottom:148px}
+#member-app .live-map-expanded .live-map:not(.apple-live-map,.google-live-map) .live-map-tools{bottom:148px}
 #member-app .live-map:not(.apple-live-map,.google-live-map) {min-height:390px}
 #sheet .road-menu p{color:#ced2d6;margin:4px 0 12px}
 #sheet .road-menu .metal-choice{padding:4px 11px;min-height:58px}
