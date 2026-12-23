@@ -793,7 +793,7 @@ function buildInitial(name){
 }
 function buildName(v){
  const {make,model,trim}=v.identity;
- return `<span class="coverHead"><span class="kicker">${esc(v.year)} ${esc(make)}</span><strong class="vehicleName">${esc(model)}<span class="trim">${esc(trim?(trim.startsWith('-')?'':' ')+trim:'')}</span></strong></span>`;
+ return `<span class="coverHead"><span class="kicker">${esc(v.year)} ${esc(make)}</span><strong class="vehicleName${(model.length+trim.length)>19?' extended':''}">${esc(model)}<span class="trim">${esc(trim?(trim.startsWith('-')?'':' ')+trim:'')}</span></strong></span>`;
 }
 function membersPage(){
  const control=k=>`<button type="button" class="filter ${garageChoice[k]?'chosen':''}" data-catalog-filter="${k}" ${k==='model'&&!garageChoice.make?'disabled':''}><span><span class="mini">${k}</span><strong>${esc(garageChoice[k]||'All '+k+'s')}</strong></span>${garageIcon('chevron')}</button>`;
@@ -810,7 +810,7 @@ function membersPage(){
    ${buildName(v)}${photos.length>1?`<span class="count">${garageIcon('camera')} ${photos.length}</span>`:''}</button>
    <div class="caption"><button class="open-owner" data-member-garage="${esc(g.id)}" data-first-car="${esc(v.id)}">${buildInitial(g.owner)}<strong>${esc(g.owner)}</strong><span class="tail">${n>1?n+' vehicles':'View garage'}${garageIcon('chevron')}</span></button>${directMessageButton(g.id,g.owner)}</div></article>`;
  }).join('');
- return `<section class="page tec-build"><div class="titlebar"><h1>Member garages</h1><button class="ico" data-action="add-vehicle" aria-label="Add vehicle">${garageIcon('plus')}</button></div>
+ return `<section class="page tec-build"><div class="titlebar"><h1>Member garages</h1></div>
  <div class="filters metal">${control('make')}${control('model')}<button class="ico" aria-label="Clear filters" data-catalog-filter="reset">${garageIcon('reset')}</button></div>
  <div role="status" class="counter">${owners} member${owners===1?'':'s'} <span class="dot"></span> ${count} vehicle${count===1?'':'s'}</div>
  <div class="grid">${cards||'<p class="empty-state">No matching garages. Clear the filters to see all members.</p>'}</div></section>`;
@@ -819,9 +819,11 @@ garagePaths.camera='M3 6h5l2-3h4l2 3h5v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z'
 garagePaths.reset='M4 11a8 8 0 1 1 2 7M4 5v6h6';
 garagePaths.engine='M1 10v6M4 13H1M4 9h3l2-3h7v3h3v3h2V9h2v10h-2v-3h-2v3H9l-3-3H4zM12 6V3M9 3h6';
 function buildDial(n,unit){
+ const reading=Number(n).toLocaleString('en-US');
+ const size=reading.length>7?' long':reading.includes(',')?' compact':'';
  let frac=Math.min(1,n/(unit==='WHP'?2000:1500)),ticks='';
  for(let i=0;i<=36;i++){let a=(i*180/36)-90;ticks+='<path d="M80 8V'+(i%6?13:17)+'" transform="rotate('+a+' 80 78)" stroke="'+(i/36<=frac?'var(--hot)':'#707683')+'" stroke-width="'+(i%6?1:1.7)+'"/>'}
- return '<div class="dial"><svg viewBox="0 0 160 84" aria-hidden="true">'+ticks+'<path d="M22 78a58 58 0 0 1 116 0" stroke="#373d48" stroke-width="5"/><path d="M22 78a58 58 0 0 1 116 0" pathLength="100" stroke-dasharray="'+(100*frac)+' 100" stroke-width="5" class="lit"/></svg><div class="reading"><b>'+Number(n).toLocaleString('en-US')+'</b><small>'+unit+'</small></div></div>'
+ return '<div class="dial"><svg viewBox="0 0 160 84" aria-hidden="true">'+ticks+'<path d="M22 78a58 58 0 0 1 116 0" stroke="#373d48" stroke-width="5"/><path d="M22 78a58 58 0 0 1 116 0" pathLength="100" stroke-dasharray="'+(100*frac)+' 100" stroke-width="5" class="lit"/></svg><div class="reading'+size+'"><b>'+reading+'</b><small>'+unit+'</small></div></div>'
 }
 function buildSpecs(v){
  const data=v.build||{};
@@ -1612,7 +1614,7 @@ document.addEventListener('click',async event=>{
   else if(d.challengeRevision)await revealChallengeAnswer(button);
   else if(d.action==='retry-perks')await loadPerks();
   else if(d.action==='refresh')await refresh();
-  else if(d.action==='add-vehicle')vehicleForm();
+  else if(d.action==='add-vehicle'&&view==='garage')vehicleForm();
   else if(d.action==='retry-gallery-event')await loadGalleryEvent(galleryEventId);
   else if(d.action==='photo-upload')sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Add photos</h2>
     <form data-form="photos">
