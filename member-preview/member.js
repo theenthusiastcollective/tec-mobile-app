@@ -809,7 +809,7 @@ function buildName(v){
  return `<span class="coverHead"><span class="kicker">${esc(v.year)} ${esc(make)}</span><strong class="vehicleName${(model.length+trim.length)>19?' extended':''}">${esc(model)}<span class="trim">${esc(trim?(trim.startsWith('-')?'':' ')+trim:'')}</span></strong></span>`;
 }
 function membersPage(){
- const control=k=>`<button type="button" class="filter ${garageChoice[k]?'chosen':''}" data-catalog-filter="${k}" ${k==='model'&&!garageChoice.make?'disabled':''}><span><span class="mini">${k}</span><strong>${esc(garageChoice[k]||'All '+k+'s')}</strong></span>${garageIcon('chevron')}</button>`;
+ const control=k=>`<button type="button" class="filter ${garageChoice[k]?'chosen':''}" data-catalog-filter="${k}" ${k==='model'&&!garageChoice.make?'disabled':''}><span><span class="mini">${k}</span><strong>${esc(garageChoice[k]||'All '+(k==='make'?'Makes':'Models'))}</strong></span>${garageIcon('chevron')}</button>`;
  let count=0,owners=0;
  const cards=memberGarages.map(g=>{
    const matches=g.vehicles.filter(v=>garageMatches(v));
@@ -823,7 +823,7 @@ function membersPage(){
    ${buildName(v)}${photos.length>1?`<span class="count">${garageIcon('camera')} ${photos.length}</span>`:''}</button>
    <div class="caption"><button class="open-owner" data-member-garage="${esc(g.id)}" data-first-car="${esc(v.id)}">${buildInitial(g.owner)}<strong>${esc(g.owner)}</strong><span class="tail">${n>1?n+' vehicles':'View garage'}${garageIcon('chevron')}</span></button>${directMessageButton(g.id,g.owner)}</div></article>`;
  }).join('');
- return `<section class="page tec-build"><div class="titlebar"><h1>Member garages</h1></div>
+ return `<section class="page tec-build"><div class="titlebar"><h1>Member Garages</h1></div>
  <div class="filters metal">${control('make')}${control('model')}<button class="ico" aria-label="Clear filters" data-catalog-filter="reset">${garageIcon('reset')}</button></div>
  <div role="status" class="counter">${owners} member${owners===1?'':'s'} <span class="dot"></span> ${count} vehicle${count===1?'':'s'}</div>
  <div class="grid">${cards||'<p class="empty-state">No matching garages. Clear the filters to see all members.</p>'}</div></section>`;
@@ -833,23 +833,25 @@ garagePaths.reset='M4 11a8 8 0 1 1 2 7M4 5v6h6';
 garagePaths.engine='M1 10v6M4 13H1M4 9h3l2-3h7v3h3v3h2V9h2v10h-2v-3h-2v3H9l-3-3H4zM12 6V3M9 3h6';
 function buildDial(n,unit){
  const reading=Number(n).toLocaleString('en-US');
- const size=reading.length>7?' long':reading.includes(',')?' compact':'';
- let frac=Math.min(1,n/(unit==='WHP'?2000:1500)),ticks='';
- for(let i=0;i<=36;i++){let a=(i*180/36)-90;ticks+='<path d="M80 8V'+(i%6?13:17)+'" transform="rotate('+a+' 80 78)" stroke="'+(i/36<=frac?'var(--hot)':'#707683')+'" stroke-width="'+(i%6?1:1.7)+'"/>'}
- return '<div class="dial"><svg viewBox="0 0 160 84" aria-hidden="true">'+ticks+'<path d="M22 78a58 58 0 0 1 116 0" stroke="#373d48" stroke-width="5"/><path d="M22 78a58 58 0 0 1 116 0" pathLength="100" stroke-dasharray="'+(100*frac)+' 100" stroke-width="5" class="lit"/></svg><div class="reading'+size+'"><b>'+reading+'</b><small>'+unit+'</small></div></div>'
+ const size=reading.length>7?' long':reading.length>5?' decimal':reading.includes(',')?' compact':'';
+ let ticks='';
+ for(let i=0;i<=20;i++){
+   const major=i%2===0;
+   ticks+='<path d="M80 11V'+(major?21:16)+'" transform="rotate('+(i*9-90)+' 80 79)" stroke="'+(major?'var(--hot)':'#e0e2e5')+'" stroke-width="'+(major?2.25:1.05)+'"/>';
+ }
+ return '<div class="dial"><svg viewBox="0 0 160 90" aria-hidden="true">'+ticks+'</svg><div class="reading'+size+'"><b>'+reading+'</b><small>'+unit+'</small></div></div>'
 }
 function buildSpecs(v){
  const data=v.build||{};
  const gauges=[data.power!=null?buildDial(data.power,'WHP'):'',data.torque!=null?buildDial(data.torque,'LB-FT'):''].filter(Boolean);
- let first=true;
  const rows=buildFields.map(([k,glyph,title])=>{
    const value=k==='mods'?v.mods:data[k];
    if(!value)return '';
-   const markup=`<details ${first?'open':''}><summary>${motorArt({engine:3,drive:10,suspension:14,wheels:15,mods:2}[k])}${title}${garageIcon('chevron')}</summary><p>${esc(value)}</p></details>`;
-   first=false;return markup;
+   const markup=`<details><summary>${motorArt({engine:3,drive:10,suspension:14,wheels:15,mods:2}[k])}${title}${garageIcon('chevron')}</summary><p>${esc(value)}</p></details>`;
+   return markup;
  }).join('');
  return (gauges.length?`<div class="stats ${gauges.length===1?'single':''}">${gauges.join('')}</div>`:'')+
-   (rows?`<div class="section"><h2>Build details</h2></div><div class="metal rows">${rows}</div>`:'');
+   (rows?`<div class="metal rows" aria-label="Build details">${rows}</div>`:'');
 }
 function showMemberGarage(id,firstId){
  const g=memberGarages.find(item=>item.id===id);if(!g)return;
@@ -857,9 +859,9 @@ function showMemberGarage(id,firstId){
  const mine=g.id===member?.id;
  const tabs=g.vehicles.map(item=>`<button data-member-garage="${esc(g.id)}" data-first-car="${esc(item.id)}" class="${v===item?'selected':''}" aria-pressed="${item===v}">${esc(item.title)}</button>`).join('');
  sheet(`<div class="tec-build member-garage-body" data-garage-id="${esc(id)}" data-car="${esc(v.id)}">
- <div class="pickhead"><h2 id="sheet-title">${esc(g.owner)}’s Garage</h2>${closeButton()}</div>
+ <div class="pickhead"><h2 id="sheet-title">Member Garages</h2>${closeButton()}</div>
  ${g.vehicles.length>1?'<div class="tabs">'+tabs+'</div>':''}
- <article class="detail"><div class="car"><div class="cover photo-stage">${vehicleCover(v)}${buildName(v)}</div>
+ <article class="detail"><div class="car"><div class="cover photo-stage">${vehicleCover(v)}</div>${buildName(v)}
  <div class="caption">${buildInitial(g.owner)}<strong>${esc(g.owner)}</strong><span class="subtle">${esc(v.color)}</span>${directMessageButton(g.id,g.owner)}</div></div>
  ${buildSpecs(v)}${vehiclePhotoGallery(v)}</article>
  ${mine?`<button type="button" class="dark save" data-edit="${esc(v.id)}">${garageIcon('edit')} Edit vehicle</button>`:
@@ -1060,6 +1062,19 @@ function render() {
   $('#app-main').innerHTML=status+(loading&&!events.length&&!vehicles.length?'<p class="empty-state" role="status">Loading your membership…</p>':views[view]());
   syncLiveMap();
   if(view==='home') {
+    const rail=$('.event-rail');
+    if(rail && rail.children.length>1){
+      const marks=document.createElement('div');
+      marks.className='rail-marks'; marks.setAttribute('aria-hidden','true');
+      const count=Math.min(rail.children.length,7);
+      marks.innerHTML='<i></i>'.repeat(count);
+      rail.after(marks);
+      const indicate=()=>{
+        const active=Math.round((count-1)*rail.scrollLeft/Math.max(1,rail.scrollWidth-rail.clientWidth));
+        Array.from(marks.children).forEach((el,i)=>el.classList.toggle('current',i===active));
+      };
+      rail.addEventListener('scroll',indicate,{passive:true}); indicate();
+    }
     void loadNewsFlash();
     void loadChallenge();
     void loadSpotlight();
@@ -1969,10 +1984,10 @@ async function openPrivateMaintenance(vehicleId){
   const vehicle=vehicles.find(v=>v.id===vehicleId)||vehicles.find(v=>v.id===privateLastVehicleId)||vehicles[0];
   if(!vehicle){privateSheet('Maintenance Log','<p class="empty-state">Add a vehicle to My Garage before recording maintenance.</p>');return;}
   vehicleId=vehicle.id;privateLastVehicleId=vehicleId;
-  const panel=privateSheet('Maintenance Log',`<div class="g-vehicle"><label class="private-vehicle-picker"><select data-private-vehicle-picker aria-label="Choose vehicle">${vehicles.map(v=>`<option value="${esc(v.id)}"${v.id===vehicleId?' selected':''}>${esc(v.title)}</option>`).join('')}</select></label>${vinLine(vehicleId)}
-    <button class="action secondary g-action g-print" type="button" data-print-log disabled>${garageIcon('printer')} Print PDF</button></div>
-    <div class="g-bar"><b>Service history <span class="g-count"></span></b>
+  const panel=privateSheet('Maintenance Log',`<div class="g-vehicle">${vehicle.image?`<img class="log-photo" alt="" src="${esc(vehicle.image)}">`:''}<label class="private-vehicle-picker"><span aria-hidden="true">${esc(vehicle.title)}</span><select data-private-vehicle-picker aria-label="Choose vehicle">${vehicles.map(v=>`<option value="${esc(v.id)}"${v.id===vehicleId?' selected':''}>${esc(v.title)}</option>`).join('')}</select></label>${vinLine(vehicleId)}
+    </div><div class="log-buttons"><button class="action secondary g-action g-print" type="button" data-print-log disabled>${garageIcon('printer')} Print PDF</button>
       <button type="button" class="action secondary g-action" data-private-add-record disabled>${garageIcon('plus')} Add Record</button></div>
+      <div class="log-heading">Service History <span class="g-count"></span></div>
       <div class="g-list" data-private-maintenance-content><p class="empty-state">Loading records…</p></div>`);
   if(!panel)return;
   panel.querySelector('#sheet-title').classList.add('maintenance-log-heading');

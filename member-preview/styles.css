@@ -1606,7 +1606,7 @@ body:has(> #tec-splash.tec-intro:not([hidden])){
 #member-app .page>.events-glance,.solo-label{display:flex;align-items:center;gap:10px;margin:21px 0 12px;color:#fff;font:900 clamp(14px,4vw,19px) var(--heading)}
 #member-app .page>.events-glance:after,.solo-label:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,#bfc4c9,#ffffff26)}
 html[data-tec-accent] :is(#member-app,#sheet) :is(.action:not(.accent-options *),.metal-choice,.shop-category-button,.home-feature summary,.settings-actions>button,.segmented button,.road-actions button,.live-map-tools button,.g-entry,.chat-tabs button,.tec-build .metal,.tec-build .rows details,.sale-card,.event-ticket,.build-tile,.gallery-photo,.gallery-event-select,.g-action,.g-search,.sale-filter select,.challenge-reveal-button,.spotlight-read-more){
- background:var(--steel)!important;border:1px solid var(--edge)!important;box-shadow:var(--trim)!important;color:#f5f6f7!important;border-radius:13px;
+ background:var(--steel)!important;border:1px solid var(--edge)!important;border-color:#b8bec6 #777d85 #696e76!important;box-shadow:var(--trim)!important;color:#f5f6f7!important;border-radius:13px;
 }
 html[data-tec-accent] :is(#member-app,#sheet) :is(.segmented button,.chat-tabs button,.live-map-tools button):is([aria-pressed=true],.active,[aria-selected=true]),#member-app .road-actions button.alert-trigger{
  color:var(--lit)!important;border-color:var(--lit)!important;box-shadow:inset 0 0 8px #ffffff15,0 1px 4px #000!important;
@@ -1715,6 +1715,229 @@ html[data-tec-accent] #member-app .road-actions button.alert-trigger{color:#ffca
 #member-app :is(.event-card,.event-hero):has(.ticket-flyer) .ticket-type{position:static;display:inline-block;margin:0 0 5px;padding:0;background:none;border:0;box-shadow:none;color:var(--lit);font:bold 10px Arial;letter-spacing:1px}
 #member-app .ticket-body .ticket-time,#member-app .ticket-body .ticket-venue{font:500 13px/1.4 Arial;margin:4px 0 0;color:white}
 #member-app :is(.event-card,.event-hero):has(.ticket-flyer) .ticket-address{display:none}
+
+/* Shared lighting and type for the solo preview. */
+@font-face{font-family:TECDisplay;src:url(assets/display.woff) format('woff');font-style:normal;font-weight:400 900;font-display:swap}
+:root{
+ --heading:TECDisplay,Arial,sans-serif;
+ --edge:#80848b;
+ --steel:linear-gradient(180deg,#ffffff19,transparent 7%,#0001 75%,#0003),radial-gradient(ellipse at 29% -75%,#484b51 0%,#26292f 49%,#14171c 90%);
+ --trim:inset 0 1px 1px #ffffff59,inset 1px 0 2px #ffffff12,inset 0 -1px 3px #0008,0 4px 6px #000b;
+ --wire:linear-gradient(90deg,#ebedf0,#62666d);
+ --graphite:repeating-linear-gradient(132deg,#fff0 0 2px,#ffffff07 2.5px 3px,transparent 3.5px 5px),repeating-linear-gradient(43deg,#0002 0 1px,transparent 1.5px 3px),radial-gradient(ellipse at 50% 28%,#1b1e23,#101216 69%,#0a0c10);
+}
+html[data-tec-accent] :is(#member-app,#sheet){--theme-outline:#70747a;--head:var(--heading)}
+#member-app :is(.app-frame,#app-scroll),dialog#sheet{background:var(--graphite)}
+#member-app .app-header:has(.tec-conditions){background:none;box-shadow:none;padding:0 2.7% 8px}
+#member-app .app-header:after{left:3%;right:3%;background:linear-gradient(90deg,#7d8289,#ebedf0,#787d84)}
+#member-app .app-header:has(.tec-conditions) .brand-button{width:min(80%,342px);margin:15px 0 6px}
+#member-app .brand-button img{mix-blend-mode:screen}
+#member-app .app-header:has(.tec-conditions) :is(.header-actions button,.tec-conditions,.my-garage-shortcut){height:42px;border-left-color:#a9adb4!important}
+#member-app .app-header :is(.header-actions button,.tec-conditions,.my-garage-shortcut)>svg{width:30px;height:29px;filter:drop-shadow(0 1px 2px #000)}
+#member-app .app-header .my-garage-shortcut small{font-size:clamp(10px,3vw,14px)}
+#member-app .app-footer{padding:0;background:#090a0c}
+#member-app .metal-nav{background:linear-gradient(#292c31,#111317 68%,#0c0e11);padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom));border-color:#afafb4 #565b62 #101216!important}
+#member-app .metal-nav button.tab{font-size:clamp(10px,3vw,14px);gap:4px;text-shadow:0 2px 3px #000}
+#member-app .metal-nav button.tab+.tab{border-left-color:#81848a!important}
+#member-app .metal-nav .tab svg,#member-app .metal-nav .ignition{width:28px;height:28px}
+#member-app .page{padding:12px 2.4% 24px}
+#member-app :is(.page-title,.greeting,.home-feature summary h2,.events-glance,.shop-category-copy>span,.titlebar h1,.event-day-heading,.section-head h2),#sheet :is(#sheet-title,.metal-choice),.road-banner div{
+ font-family:var(--heading);font-weight:400;text-shadow:0 2px 3px #000a;letter-spacing:0;line-height:1.13;-webkit-text-stroke:.012em currentColor;text-transform:none;
+}
+#member-app :is(.page-title,.greeting,.titlebar h1),#sheet #sheet-title{font-size:clamp(20px,6.1vw,29px);margin:2px 1.7% 14px}
+#member-app .page>.events-glance,#member-app .event-day-heading,#member-app .section-head h2{font-size:clamp(17px,5.2vw,24px);margin:20px 1.7% 10px}
+#member-app :is(.page>.events-glance,.event-day-heading),#member-app[data-section=shop] .page-title{display:flex;gap:10px;align-items:center}
+#member-app :is(.page>.events-glance,.event-day-heading):after,#member-app[data-section=shop] .page-title:after{content:'';flex:1;background:var(--wire);height:1px}
+#member-app .home-feature summary,#member-app .shop-category-button,#sheet .road-menu .metal-choice{
+ display:grid;grid-template-columns:32% minmax(0,1fr) auto;gap:3%;padding:0 4% 0 1%;min-height:clamp(64px,19vw,96px)
+}
+#member-app .home-feature summary h2,#member-app .shop-category-copy>span,#sheet .metal-choice{font-size:clamp(16px,5.05vw,24px)}
+#member-app .home-feature summary h2 small,#member-app .shop-category-copy small{margin-top:1px;font:500 clamp(13px,3.85vw,17px)/1.16 Arial,sans-serif;color:#e1e2e7}
+:is(#member-app .home-feature summary,#member-app .shop-category-button,#sheet .road-menu .metal-choice) .motor-art{justify-self:center;width:min(100%,26vw,132px);height:clamp(62px,18.8vw,94px);aspect-ratio:auto;background-size:400% auto;background-repeat:no-repeat;filter:drop-shadow(0 4px 3px #000a)}
+#member-app .home-feature summary,#member-app .shop-category-button,#sheet .road-menu .metal-choice{overflow:hidden}
+#member-app .shop-category-button{grid-template-columns:38% minmax(0,1fr) auto;min-height:clamp(80px,23vw,110px)}
+#member-app .shop-category-button .motor-art{height:clamp(78px,22.8vw,108px);width:min(31vw,145px)}
+#member-app .shop-category-list{gap:9px;margin-bottom:9px}
+#member-app .shop-merch-card{margin:0 -2.6%;width:105%;max-width:105%!important;border:0;border-radius:0}
+:is(#member-app .home-feature summary,#member-app .shop-category-button,#sheet .road-menu .metal-choice) .motor-art{height:auto;aspect-ratio:1;margin-block:-20%;width:min(100%,23vw,112px)}
+#member-app .home-feature .art-2{width:min(100%,26vw,122px)}
+#member-app .shop-category-button .motor-art{width:min(100%,27vw,127px)}
+#member-app .event-rail{gap:12px;padding:0;margin:0;scroll-padding:0}
+#member-app .event-rail-hint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.rail-marks{display:flex;gap:7px;justify-content:center;padding:8px 0}
+.rail-marks i{background:#878b91;box-shadow:inset 0 1px 1px #fffa,0 1px 2px #000;width:8px;height:8px;border-radius:50%}
+.rail-marks i.current{background:var(--lit);transform:scale(1.14)}
+#member-app :is(.event-hero,.event-card):has(.ticket-flyer){flex-basis:100%;width:100%;margin:0;display:grid;grid-template:1fr / 1fr;isolation:isolate}
+#member-app :is(.event-hero,.event-card) .ticket-stub:has(.ticket-flyer){grid-area:1/1;position:absolute;inset:0;height:100%;box-shadow:none}
+#member-app :is(.event-card,.event-hero):has(.ticket-flyer) .ticket-body{
+ grid-area:1/1;align-self:end;background:linear-gradient(transparent,#07090cd6 29%,#07090cf5);min-height:0;
+ margin-top:clamp(96px,30vw,177px);padding:30px 58px 12px 20%;text-align:left;pointer-events:none;
+}
+#member-app :is(.event-card,.event-hero):has(.ticket-flyer) .ticket-body :is(h2,h3){font:400 clamp(14px,4.1vw,21px)/1.15 var(--heading);letter-spacing:0;-webkit-text-stroke:0;margin:0 0 2px;overflow-wrap:anywhere;text-shadow:0 1px 2px #000}
+#member-app :is(.event-card,.event-hero):has(.ticket-flyer) .ticket-type{display:none}
+#member-app :is(.event-card,.event-hero):has(.ticket-flyer) .event-view-icon{top:calc(50% + 8px);width:39px;height:39px;border-radius:8px;pointer-events:auto}
+#member-app .event-view-icon svg{width:21px;height:21px}
+#member-app :is(.event-card,.event-hero):has(.ticket-flyer) :is(.ticket-time,.ticket-venue){display:inline;font-size:clamp(12px,3.35vw,15px);margin:0;white-space:normal}
+#member-app :is(.event-card,.event-hero):has(.ticket-flyer) .ticket-venue:before{content:' • ';white-space:pre}
+#member-app .ticket-flyer+.ticket-date{width:14%;min-width:42px;top:auto;bottom:7px;left:3%;padding:0;gap:0;background:linear-gradient(#f4f5f7,#bdbfc3);border-radius:7px;overflow:hidden}
+#member-app .ticket-flyer+.ticket-date span:first-child{display:none}
+#member-app .ticket-flyer+.ticket-date b{font:400 clamp(21px,5.95vw,29px)/1.17 var(--heading);color:#111;letter-spacing:0}
+#member-app .ticket-flyer+.ticket-date span:nth-of-type(2){background:linear-gradient(#383a40,#111);width:100%;font:400 clamp(12px,3.45vw,16px)/1.4 var(--heading);text-align:center;color:white}
+#member-app :is(.event-hero,.event-card):has(.ticket-flyer) .ticket-body:before{content:'';position:absolute;left:18.3%;width:2px;bottom:12px;top:30px;background:var(--lit)}
+#member-app .event-day{margin:0 0 10px}
+#member-app .event-card:has(.ticket-flyer) .ticket-body{margin-top:clamp(124px,52vw,257px);background:var(--steel);border-top:1px solid #888d96;border-radius:12px 12px 0 0;padding:12px 59px 12px 6%}
+#member-app .event-card:has(.ticket-flyer) .ticket-body:before{left:3%;top:12px}
+#member-app .event-card:has(.ticket-flyer) .event-view-icon{top:50%}
+#member-app .event-card .ticket-flyer+.ticket-date{bottom:auto;top:12px;width:16%}
+#member-app .event-card .ticket-flyer{height:calc(100% - 49px)}
+html[data-tec-accent] #member-app .segmented{background:none;border:none;box-shadow:none;padding:0;gap:8px}
+#member-app .segmented button{min-height:46px;font:400 clamp(13px,3.83vw,19px)/1.12 var(--heading);letter-spacing:0;text-transform:none}
+html[data-tec-accent] #member-app .segmented button[aria-pressed=true]{color:white!important;box-shadow:inset 0 -3px 0 var(--lit),var(--trim)!important}
+#member-app .event-hero:has(.ticket-flyer) .ticket-body{background:none}
+#member-app .event-hero .ticket-flyer:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 50%,#06080b26 64%,#08090ce6 84%,#07080bf7)}
+#member-app .event-hero .ticket-flyer+.ticket-date{z-index:1}
+#member-app .event-hero:has(.ticket-flyer) .ticket-body{background:linear-gradient(transparent,#06080a77 30%,#06080ac9);padding-left:20.5%}
+#member-app .brand-button{mix-blend-mode:screen}
+#member-app .app-header:has(.tec-conditions){grid-template-columns:1.42fr repeat(4,1fr);padding-inline:2%}
+#member-app .app-header:has(.tec-conditions) .brand-button{grid-column:1/-1}
+#member-app .tec-build h1:before,#sheet .tec-build .pickhead h2:before,#sheet .detail .kicker:before{display:none}
+#member-app .tec-build .titlebar{margin:0}
+html[data-tec-accent] #member-app .tec-build .filters.metal{gap:8px;background:none!important;border:0!important;box-shadow:none!important;padding:0}
+html[data-tec-accent] #member-app .tec-build .filters :is(.filter,.ico){border:1px solid #858a92;background:var(--steel);box-shadow:var(--trim);border-radius:10px;height:44px;min-height:44px}
+#member-app .tec-build .filters .ico{width:44px}
+#member-app .tec-build .filter strong{font:400 clamp(13px,3.9vw,19px) var(--heading)}
+#member-app .tec-build .filter .mini{display:none}
+#member-app .tec-build .filter svg{width:19px;flex:none}
+#member-app .tec-build .car .vehicleName,#member-app .tec-build .caption strong{font-family:var(--heading);font-weight:400}
+#sheet:has(.member-garage-body.tec-build){
+ width:min(100%,520px);max-width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0;background:var(--graphite);
+}
+#sheet .tec-build.member-garage-body{padding:calc(6px + env(safe-area-inset-top)) 2.5% calc(22px + env(safe-area-inset-bottom))}
+#sheet .member-garage-body .pickhead{position:relative;border-bottom:1px solid #91959c;justify-content:center;margin:0 0 14px;padding:8px 36px 12px}
+#sheet .member-garage-body .pickhead #sheet-title{font:400 clamp(18px,5.45vw,26px)/1.2 var(--heading);text-align:center}
+#sheet .member-garage-body .pickhead .close,#sheet :is(.road-menu,.chat-choice) .close{
+ position:absolute;inset:0 auto auto 0;display:grid;place-items:center;min-width:42px;width:42px;height:42px;border:0;border-radius:50%;box-shadow:none;background:none;padding:0;color:white;font-size:0;
+}
+#sheet .member-garage-body .pickhead .close:before{content:"";width:12px;height:12px;transform:rotate(45deg);border:solid white;border-width:0 0 3px 3px}
+#sheet .detail .car{background:none;box-shadow:none;border:0;border-radius:0}
+#sheet .detail .car .cover{min-height:0;padding:0;aspect-ratio:1.82;border:1px solid #a4a8b1;border-radius:15px;box-shadow:var(--trim)}
+#sheet .detail .cover:after{display:none}
+#sheet .detail .cover img{height:100%;object-fit:cover}
+#sheet .detail .cover button[data-step]{background:var(--steel);border:1px solid #a6a7ad;border-radius:8px;height:43px;width:28px;min-width:28px;padding:0}
+#sheet .detail .coverHead{padding:12px 3.5% 0;font:400 clamp(17px,5.85vw,28px)/1.15 var(--heading);letter-spacing:0}
+#sheet .detail .coverHead :is(.kicker,.vehicleName,.trim){display:inline;font:inherit;letter-spacing:0;text-transform:none;color:white}
+#sheet .detail .coverHead .kicker:after{content:" "}
+#sheet .detail .caption{background:none;padding:6px 3.5% 11px}
+#sheet .detail .caption .initial{display:none}
+#sheet .detail .caption strong{font:400 clamp(15px,4.1vw,19px) var(--heading)}
+#sheet .tec-build .stats{margin:0 2.5% 14px;padding:11px 0 0;border-radius:0;gap:3%;background:none;border-top:1px solid #9b9da3}
+#sheet .tec-build .stats:before{display:none}
+#sheet .tec-build .dial{background:none;isolation:isolate;overflow:hidden;filter:drop-shadow(0 2px 2px #000a);width:100%;max-width:245px;align-self:end}
+#sheet .tec-build .dial:before,#sheet .tec-build .dial:after{content:'';position:absolute;z-index:-1;aspect-ratio:1;inset:0 1% auto;border-radius:50%;background:conic-gradient(#f2f4f9,#63656b 12%,#f3f4f8 17%,#3e4146 27%,#9c9fa8 48%,#202328 71%,#eff1f5 82%,#57595d 89%,#f1f4f8);box-shadow:inset 0 1px 2px white,inset 0 0 0 1px #333}
+#sheet .tec-build .dial:after{inset:5.5% 4% auto;background:radial-gradient(ellipse at 48% 24%,#292c30,#121519 42%,#080a0d 69%);box-shadow:inset 0 0 0 1px #131416,inset 0 0 0 2px #696c72,inset 0 4px 7px 3px #000}
+#sheet .tec-build .dial svg{width:100%;height:auto;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--lit) 60%,transparent))}
+#sheet .tec-build .reading{bottom:8%;line-height:1.06}
+#sheet .tec-build .reading b{font:400 min(18cqw,36px)/1.05 var(--heading);letter-spacing:-.025em;text-shadow:0 2px 3px #000}
+#sheet .tec-build .reading.compact b{font-size:min(15.6cqw,31px)}
+#sheet .tec-build .reading.decimal b{font-size:min(11.6cqw,25px)}
+#sheet .tec-build .reading.long b{font-size:min(9.1cqw,20px)}
+#sheet .tec-build .reading small{font:400 min(8.6cqw,16px) var(--heading);letter-spacing:.03em;color:#eeeff1}
+html[data-tec-accent] #sheet .tec-build .rows.metal{background:none!important;border:0!important;box-shadow:none!important;margin-top:10px}
+#sheet .tec-build .rows summary{font:400 clamp(15px,4.55vw,22px)/1.2 var(--heading);min-height:clamp(60px,19vw,94px);gap:5%;padding:0 3%;overflow:hidden}
+#sheet .tec-build .rows summary .motor-art{width:min(24vw,110px);margin-block:-4%}
+#sheet .tec-build .rows details:not([open]) summary svg{transform:rotate(-90deg)}
+#sheet .tec-build .rows details p{margin:0;padding:10px 16px 16px;font-size:15px}
+#sheet:has(.road-menu,.chat-choice){inset:auto 0 0;margin:0 auto;width:min(100%,520px);max-width:100%;max-height:calc(100dvh - env(safe-area-inset-top) - 8px);padding:0;border-radius:24px 24px 0 0;border:1px solid #777e87;border-top-color:#d7dade;background:linear-gradient(147deg,#2a2d32,#15181c 36%,#0c0f12);box-shadow:0 -5px 22px #0009,inset 0 2px 2px #fff2}
+#sheet:has(.road-menu,.chat-choice)::backdrop{background:#04060955;backdrop-filter:blur(2px)}
+#sheet :is(.road-menu,.chat-choice){position:relative;padding:25px 4% calc(12px + env(safe-area-inset-bottom))}
+#sheet :is(.road-menu,.chat-choice):before{content:'';position:absolute;top:11px;left:46%;width:8%;height:4px;border-radius:9px;background:#bfc0c2}
+#sheet :is(.road-menu,.chat-choice) .close{inset:20px 2% auto auto}
+#sheet :is(.road-menu,.chat-choice) .close:before{content:'×';font:28px Arial}
+#sheet :is(.road-menu,.chat-choice) #sheet-title{margin:0 38px 2px 2%}
+#sheet .road-menu p{margin:0 0 14px 14%;font-size:14px}
+#sheet .road-menu .metal-choice .motor-art{width:min(21vw,102px)}
+#sheet .road-menu .metal-choice{font-size:clamp(16px,4.65vw,22px);grid-template-columns:35% minmax(0,1fr) auto;gap:3%;min-height:clamp(66px,19vw,100px)}
+#sheet .road-menu .metal-choice .art-4{width:min(26vw,126px)}
+#sheet .road-menu .small-link{font-size:16px;width:96%;margin:17px auto 0;text-align:center;padding:14px 0 8px;border-top:1px solid #676b70;color:#eee}
+#sheet .chat-choice #sheet-title{margin-bottom:16px}
+#sheet .chat-choice .metal-choice{font-size:clamp(15px,4.35vw,22px)}
+#sheet .g-record .g-symbol:has(.motor-art){width:clamp(60px,20vw,92px)}
+#sheet .g-record summary:has(.motor-art){padding:2px 9px;gap:7px}
+#sheet .g-record .g-label strong{font:400 clamp(15px,4.45vw,22px) var(--heading)}
+#sheet .g-record .g-meta{font-size:clamp(12px,3.5vw,16px);color:#dae0e8}
+#member-app .road-actions button{min-height:50px;font:400 clamp(15px,4.5vw,21px) var(--heading)}
+#member-app .road-actions button svg{width:25px}
+#member-app .live-map-tools button{border-radius:8px}
+.road-banner .motor-art{width:35%;margin-block:-4%}
+.road-banner small{font:bold 14px Arial}
+.road-banner:after{bottom:6px;height:5px}
+#sheet .tec-build .rows.metal:before,#member-app .tec-build .filters.metal:before{display:none}
+#sheet .tec-build .rows summary .motor-art{width:min(21vw,104px);margin-inline:1.5%}
+#sheet .tec-build .rows summary{min-height:clamp(68px,20.8vw,104px)}
+#sheet .member-garage-body .pickhead{min-height:0;height:auto;padding:9px 38px 13px}
+#sheet .member-garage-body .pickhead .close{top:calc(50% - 24px)}
+#sheet .road-menu .metal-choice{min-height:clamp(66px,19.8vw,98px)}
+#sheet .road-menu .metal-choice .art-4{width:min(25vw,118px)}
+#sheet .road-menu .metal-choice :is(.art-5,.art-6,.art-8){width:min(19.3vw,94px)}
+#sheet .road-menu .metal-choice>span:nth-child(2){text-wrap:balance}
+#sheet .road-menu #sheet-title{display:flex;align-items:center;gap:12px}
+#sheet .road-menu #sheet-title svg{width:9%;height:auto;stroke:var(--gold);stroke-width:1.9;fill:none}
+#member-app .app-header .my-garage-shortcut small{font-size:clamp(10px,2.9vw,13px)}
+#member-app .app-header:has(.tec-conditions) .tec-conditions{color:#ffcc59!important}
+#member-app .app-header .tec-conditions svg{width:33px!important;height:30px!important}
+#member-app .live-map:not(.apple-live-map,.google-live-map) .live-map-tools{justify-items:end}
+#member-app .live-map:not(.apple-live-map,.google-live-map) .live-map-tools button:not(.live-map-size){min-width:44px;width:44px;font:400 11px var(--heading);padding:1px}
+#member-app .live-map:not(.apple-live-map,.google-live-map) .live-map-tools button:is([data-live-map^=zoom],.live-map-theme){font:24px Arial}
+#member-app .live-map:not(.apple-live-map,.google-live-map) .live-map-tools button.live-map-satellite{width:auto;padding-inline:6px}
+#member-app .live-map-tools [data-live-map=recenter] svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.6}
+#member-app .live-map-page [data-live-map=share]{font:400 clamp(15px,4.45vw,20px) var(--heading);text-transform:none;letter-spacing:0}
+#member-app .metal-nav button.tab[aria-current]{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--lit) 55%,transparent))}
+#member-app :is(.event-card,.event-hero) .ticket-flyer img{object-position:center 43%}
+#member-app .home-feature summary h2{font-size:clamp(15px,5.32vw,25px)}
+#member-app .home-feature summary .art-0{width:min(24vw,110px)}
+#member-app .home-feature summary .art-1{width:min(22vw,105px)}
+#member-app .shop-category-button .motor-art{width:min(100%,30vw,145px)}
+#member-app .shop-category-button .art-10{width:min(100%,25.5vw,128px)}
+@media(max-width:360px){
+ #member-app .home-feature summary h2,#member-app .shop-category-copy>span{font-size:5vw}
+ #member-app .metal-nav button.tab{font-size:2.9vw}
+ #sheet .road-menu .metal-choice{font-size:4.6vw}
+ #member-app .event-hero:has(.ticket-flyer) .ticket-body{padding-right:51px}
+}
+#sheet:has(.maintenance-log-heading){width:min(100%,510px);max-width:100%;max-height:100dvh;height:100dvh;padding:0;border:0;border-radius:0;background:var(--graphite)}
+#sheet .private-garage-panel:has(.maintenance-log-heading){padding:calc(14px + env(safe-area-inset-top)) 3% calc(20px + env(safe-area-inset-bottom))}
+#sheet .private-garage-panel .maintenance-log-heading#sheet-title{margin:0 0 14px;padding:0 31px 14px;border-bottom:1px solid #888;font-size:clamp(17px,5.4vw,26px);text-align:center}
+#sheet .private-garage-panel:has(.maintenance-log-heading) .close{position:absolute;inset:calc(4px + env(safe-area-inset-top)) auto auto 1%;font-size:0;background:none;border:0;box-shadow:none;min-width:42px;width:42px;height:42px;padding:0;display:grid;place-items:center}
+#sheet .private-garage-panel:has(.maintenance-log-heading) .close:before{content:'';width:12px;height:12px;transform:rotate(45deg);border:solid white;border-width:0 0 3px 3px}
+#sheet .private-garage-panel .g-vehicle{background:none;margin:0;border:0;padding:0 0 12px}
+#sheet .g-vehicle:has(.log-photo){display:grid;grid-template-columns:33% minmax(0,1fr);gap:0 12px;align-items:center}
+#sheet .log-photo{grid-row:1/3;width:100%;height:100%;min-height:80px;object-fit:cover;border:1px solid #9399a2;border-radius:11px}
+#sheet .g-vehicle select{font:400 clamp(15px,4.45vw,21px) var(--heading);width:100%;white-space:normal}
+#sheet .log-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#sheet .log-buttons button{font:400 clamp(13px,4vw,18px) var(--heading);min-height:46px;text-transform:none;justify-content:center;letter-spacing:0}
+#sheet .log-heading{display:flex;align-items:center;gap:10px;font:400 clamp(18px,5.2vw,24px) var(--heading);margin:16px 4px 12px}
+#sheet .log-heading:after{content:'';flex:1;height:1px;background:var(--wire)}
+#sheet .g-record .g-total{font-size:clamp(12px,3.35vw,15px)}
+#sheet .g-record{overflow:hidden}
+#sheet .private-garage-panel:has(.maintenance-log-heading) .close:after,#sheet .private-garage-panel .maintenance-log-heading#sheet-title:before{display:none}
+#sheet .private-garage-panel .maintenance-log-heading#sheet-title{line-height:1.15;text-transform:none;letter-spacing:0}
+#sheet .private-garage-panel .g-vehicle .private-vehicle-picker{display:flex;position:relative;min-height:44px;align-items:center;justify-content:space-between;gap:8px;padding:3px 6px 3px 0;font:400 clamp(15px,4.65vw,23px)/1.1 var(--heading);text-wrap:balance;overflow-wrap:anywhere;text-transform:none;color:white;letter-spacing:0}
+#sheet .g-vehicle .private-vehicle-picker:after{content:'';display:block;border:solid #ccc;border-width:0 2px 2px 0;width:9px;height:9px;flex:none;transform:rotate(45deg)}
+#sheet .g-vehicle .private-vehicle-picker:focus-within{outline:2px solid var(--lit)}
+#sheet .g-vehicle .private-vehicle-picker select{position:absolute;inset:0;opacity:0;height:100%;cursor:pointer}
+#sheet .g-vehicle .g-vin{gap:1px;justify-content:space-between;position:relative}
+#sheet .g-vehicle .g-vin code{font-size:clamp(11px,3.1vw,15px);letter-spacing:0}
+#sheet .g-vehicle .g-vin button{min-width:32px}
+#sheet .log-heading .g-count{font:700 13px Arial;color:#ddd}
+#sheet .log-buttons .action.secondary.g-action{font-size:clamp(13px,3.8vw,18px);min-height:45px}
+#sheet .member-garage-body .pickhead #sheet-title{padding:0;margin:0}
+#sheet .g-vehicle .log-photo{object-position:52% center;max-height:110px}
+#sheet .g-record .g-label strong{letter-spacing:0}
+#sheet .g-record .g-total{white-space:normal}
+@media(max-width:380px){
+ #sheet .g-vehicle:has(.log-photo){grid-template-columns:29% minmax(0,1fr);gap:0 7px}
+ #sheet .g-record .g-symbol:has(.motor-art){width:17vw}
+}
 
 .art-0{background-position:0.000000% 0.000000%}
 .art-1{background-position:33.333333% 0.000000%}

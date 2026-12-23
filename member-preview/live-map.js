@@ -370,7 +370,7 @@ function liveMapPage() {
         </button>
         <button type="button" data-live-map="zoom-in" aria-label="Zoom in">+</button>
         <button type="button" data-live-map="zoom-out" aria-label="Zoom out">−</button>
-        <button type="button" data-live-map="recenter">Recenter</button>
+        <button type="button" data-live-map="recenter" aria-label="Recenter" title="Recenter"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></svg></button>
         <button type="button" class="live-map-satellite" data-live-map="satellite" aria-pressed="false">Satellite</button>
         <button type="button" class="live-map-theme" data-live-map="theme" aria-label="Switch to Daylight">☀</button>
         <button type="button" class="live-map-e85" data-live-map="e85" aria-pressed="false">E85</button>
@@ -825,7 +825,7 @@ function showRoadPicker() {
   if(!member)return;
   dismissRoadBanner();
   modalRequest++;
-  sheet(`<div class="form-sheet road-menu">${closeButton()}<h2 id="sheet-title">⚠ Send Alert</h2>
+  sheet(`<div class="form-sheet road-menu">${closeButton()}<h2 id="sheet-title"><svg viewBox="0 0 24 22" aria-hidden="true"><path d="M10 3Q12 0 14 3L22 17Q23 20 20 20H4Q1 20 2 17Z" stroke-linejoin="round"/><path d="M12 8v5m0 2v2"/></svg> Send Alert</h2>
     <p>Test only · Visible on this device</p>
     ${roadAlerts.map((label,i)=>`<button type="button" data-road-test="${i}" class="metal-choice">${motorArt(i+4)}<span>${label}</span><b>›</b></button>`).join('')}
     <button type="button" class="small-link" data-action="close-sheet">Cancel</button></div>`,true);
