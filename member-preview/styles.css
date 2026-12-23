@@ -1519,11 +1519,11 @@ body:has(> #tec-splash.tec-intro:not([hidden])){
 .tec-build .caption .subtle{max-width:40%;text-align:right}
 .tec-build .caption .member-message-button{background:linear-gradient(#30343c,#14171c);border:1px solid var(--theme-outline);border-radius:9px;flex-basis:38px;width:38px;height:38px}
 .tec-build .member-message-button svg{width:22px;height:22px}
-.tec-build .titlebar .ico,.tec-build .filters .ico{padding:0}
+.tec-build .filters .ico{padding:0}
 .tec-build button:disabled{opacity:.45}
 .tec-build .grid{grid-template-columns:minmax(0,1fr)}
 .tec-build .coverHead{position:relative;display:block;pointer-events:none}
-.tec-build .detail .coverHead{position:absolute;bottom:4px;left:0;z-index:1}
+.tec-build .detail .coverHead{z-index:1;padding-bottom:9px}
 .tec-build .cover.photo-stage{height:auto;isolation:isolate;aspect-ratio:1.68}
 .tec-build .cover .vehicle-photo-open,.tec-build .cover .garage-placeholder{display:block;width:100%;position:absolute;inset:0;height:100%;padding:0}
 .tec-build .cover .garage-placeholder{display:grid;place-items:center}
@@ -1534,22 +1534,48 @@ body:has(> #tec-splash.tec-intro:not([hidden])){
 .tec-build .stats.single{grid-template-columns:minmax(0,1fr);justify-items:center}
 .tec-build .stats.single:before{display:none}
 .tec-build .single .dial{width:55%}
+.tec-build .dial{container-type:inline-size}
+.tec-build .reading b{white-space:nowrap}
+.tec-build .reading.compact b{font-size:clamp(16px,5.5vw,25px);font-size:min(5.5vw,15cqw,25px)}
+.tec-build .reading.long b{font-size:clamp(13px,4.3vw,20px);font-size:min(4.3vw,12cqw,20px)}
 .tec-build .car+.stats{border-radius:0 0 14px 14px}
 .tec-build .vehicle-detail-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
 .tec-build .build-report{display:flex;justify-content:space-between;padding-top:14px}
 .tec-build .tabs{padding:0;justify-content:flex-start}
-.tec-build .tabs button{white-space:normal}
+.tec-build .tabs button{white-space:normal;max-width:100%;overflow-wrap:anywhere}
 #sheet:has(.tec-build){background:linear-gradient(165deg,#20232b,#0d1016 36%);border-radius:19px;padding:0;border:1px solid #50545f}
 #sheet:has(.tec-build)::backdrop{background:#050609a6;backdrop-filter:blur(3px)}
 #sheet .tec-build:is(.member-garage-body,.member-detail,.vehicle-editor,.pop){padding:14px 13px 18px}
 #sheet .tec-build .pickhead{margin:0 0 14px}
 #sheet .tec-build .close{position:static;flex:none;width:auto;min-width:62px;padding:0 10px;white-space:nowrap;height:36px}
-#sheet .tec-build .pickhead h2{font-size:clamp(12px,3.8vw,16px);margin:0}
-#sheet .tec-build .section h2{font-size:13px;margin:0}
+#sheet .tec-build .pickhead h2{font-size:clamp(.75rem,3.35vw,.9375rem);margin:0}
+#sheet .tec-build .section h2{font-size:clamp(.75rem,3.2vw,.8125rem);margin:0}
 .tec-build .extra p,.tec-build .pop p,.tec-build [data-picker-status]:not(:empty){display:block;font-size:13px;line-height:1.5;margin:10px 0}
 .tec-build .extra a{text-decoration:underline}
 .tec-build [name=photo]{height:auto;padding:10px;margin-bottom:14px}
 .tec-build .box>.two:first-child{margin-top:0}
 .tec-build .option[aria-pressed=true]{color:var(--hot)}
 .tec-build .rows details p{color:#d2d5dc;line-height:1.5;font-size:14px}
-@media(max-width:410px){.tec-build .three{grid-template-columns:1fr 1.45fr}.tec-build .three label:last-child{grid-column:1/-1}.tec-build .filter{padding:3px 8px}.tec-build .filter strong{font-size:14px}.tec-build .box{padding:11px}.tec-build .caption .tail{font-size:11px}.tec-build .vehicleName{font-size:18px}.tec-build .reading b{font-size:23px}}
+@media(max-width:410px){.tec-build .three{grid-template-columns:1fr 1.45fr}.tec-build .three label:last-child{grid-column:1/-1}.tec-build .filter{padding:3px 8px}.tec-build .filter strong{font-size:14px}.tec-build .box{padding:11px}.tec-build .caption .tail{font-size:11px}.tec-build .reading b{font-size:23px}}
+
+/* Keep headings readable beside controls and allow longer names to wrap. */
+:is(#member-app,#sheet) :is(h1,h2,h3){min-width:0;overflow-wrap:anywhere;text-wrap:balance}
+.page .page-title,.sheet-body h2,.about-sheet h2,.form-sheet h2{font-size:clamp(.8125rem,3.75vw,1.0625rem)}
+.page :is(.sale-page-heading,.private-garage-heading) .page-title{white-space:normal}
+.private-garage-heading~.vehicle-card .vehicle-copy h2{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.tec-build .titlebar h1{font-size:clamp(.8125rem,3.6vw,1rem)}
+.tec-build :is(.titlebar,.pickhead,.section) :is(h1,h2){line-height:1.35;gap:8px}
+.tec-build .section .subtle{flex:none}
+.tec-build .rows summary{font-size:clamp(.8125rem,3.4vw,.875rem)}
+.tec-build .car{container-type:inline-size}
+.tec-build .coverHead{min-width:0;overflow-wrap:anywhere;white-space:normal}
+.tec-build .coverHead .vehicleName{font-size:clamp(.9375rem,4.7vw,1.375rem);font-size:clamp(.9375rem,5.25cqw,1.375rem);line-height:1.28;text-wrap:balance}
+.tec-build .coverHead .vehicleName.extended{font-size:clamp(.8125rem,3.8vw,1.0625rem);font-size:clamp(.8125rem,4.25cqw,1.0625rem)}
+.tec-build .kicker{font-size:clamp(.625rem,2.9cqw,.6875rem);letter-spacing:.12em}
+.tec-build .kicker:before{flex:none}
+@supports (width:1cqw){
+ .tec-build .car .cover{aspect-ratio:auto;min-height:54cqw;padding:44px 0 0}
+ .tec-build .detail .car .cover{min-height:60cqw;padding-top:calc(26cqw + 12px)}
+ .tec-build .detail .photo-arrow{top:26cqw}
+ .tec-build .detail .cover:after{background:linear-gradient(transparent 26cqw,#101217cf 58cqw,#101217)}
+}
