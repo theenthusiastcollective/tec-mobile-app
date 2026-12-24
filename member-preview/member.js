@@ -609,6 +609,11 @@ async function startMember({splashLogin, requireSession = false} = {}) {
   if (splashLogin && (!dialog.open || !splashLogin.isConnected || splashLogin.dataset.saving
       || splashLogin.elements.password.value
       || splashLogin.elements.email.value!==splashLogin.elements.email.defaultValue)) return;
+  // Solo test only. Check the authenticated TEC identity before rendering or syncing.
+  if (profile.member && profile.member.id !== tecContactMemberId) {
+    resetSession('This is a private test. Please sign in with the invited TEC account.');
+    return;
+  }
   if (!profile.member) {
     if (window.TecAndroidPush) void pushDevice('signedOut','signed-out').catch(() => undefined);
     const message=profile.membershipRemoved?'This membership is no longer active.':'';
@@ -819,25 +824,31 @@ function membersPage(){
 garagePaths.camera='M3 6h5l2-3h4l2 3h5v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z';
 garagePaths.reset='M4 11a8 8 0 1 1 2 7M4 5v6h6';
 garagePaths.engine='M1 10v6M4 13H1M4 9h3l2-3h7v3h3v3h2V9h2v10h-2v-3h-2v3H9l-3-3H4zM12 6V3M9 3h6';
-function buildDial(n,unit){
+function buildDial(n,unit,inset=false){
  const reading=Number(n).toLocaleString('en-US');
  const size=reading.length>7?' long':reading.includes(',')?' compact':'';
  let frac=Math.min(1,n/(unit==='WHP'?2000:1500)),ticks='';
  for(let i=0;i<=36;i++){let a=(i*180/36)-90;ticks+='<path d="M80 8V'+(i%6?13:17)+'" transform="rotate('+a+' 80 78)" stroke="'+(i/36<=frac?'var(--hot)':'#707683')+'" stroke-width="'+(i%6?1:1.7)+'"/>'}
- return '<div class="dial"><svg viewBox="0 0 160 84" aria-hidden="true">'+ticks+'<path d="M22 78a58 58 0 0 1 116 0" stroke="#373d48" stroke-width="5"/><path d="M22 78a58 58 0 0 1 116 0" pathLength="100" stroke-dasharray="'+(100*frac)+' 100" stroke-width="5" class="lit"/></svg><div class="reading'+size+'"><b>'+reading+'</b><small>'+unit+'</small></div></div>'
+ // Size from the formatted reading, including commas and fractional digits.
+ const fontSize=reading.length<=3?24:reading.length<=5?20.5:reading.length<=7?17:14;
+ const face=inset?`<g class="dial-copy"><text class="dial-value" x="79" y="59" font-size="${fontSize}">${esc(reading)}</text><text class="dial-unit" x="80" y="76">${unit}</text></g>`:'';
+ const accessibility=inset?` role="img" aria-label="${esc(reading)} ${unit}"`:'';
+ const label=inset?'':'<div class="reading'+size+'"><b>'+reading+'</b><small>'+unit+'</small></div>';
+ return '<div class="dial"'+accessibility+'><svg viewBox="0 0 160 84" aria-hidden="true">'+ticks+'<path d="M22 78a58 58 0 0 1 116 0" stroke="#373d48" stroke-width="5"/><path d="M22 78a58 58 0 0 1 116 0" pathLength="100" stroke-dasharray="'+(100*frac)+' 100" stroke-width="5" class="lit"/>'+face+'</svg>'+label+'</div>'
 }
 function buildSpecs(v){
  const data=v.build||{};
- const gauges=[data.power!=null?buildDial(data.power,'WHP'):'',data.torque!=null?buildDial(data.torque,'LB-FT'):''].filter(Boolean);
- let first=true;
+ const gauges=[data.power!=null?buildDial(data.power,'WHP',v.personal):'',data.torque!=null?buildDial(data.torque,'LB-FT',v.personal):''].filter(Boolean);
+ let first=!v.personal;
  const rows=buildFields.map(([k,glyph,title])=>{
    const value=k==='mods'?v.mods:data[k];
    if(!value)return '';
-   const markup=`<details ${first?'open':''}><summary>${buildArt(k)}${title}${garageIcon('chevron')}</summary><p>${esc(value)}</p></details>`;
+   const caption=v.personal?`<span class="build-key">${esc(title)}</span>`:title;
+   const markup=`<details ${first?'open':''}><summary>${buildArt(k)}${caption}${garageIcon('chevron')}</summary><p>${esc(value)}</p></details>`;
    first=false;return markup;
  }).join('');
  return (gauges.length?`<div class="stats ${gauges.length===1?'single':''}">${gauges.join('')}</div>`:'')+
-   (rows?`<div class="section"><h2>Build details</h2></div><div class="metal rows">${rows}</div>`:'');
+   (rows?`<div class="section"><h2>Build details</h2></div><div class="${v.personal?'build-cards':'metal rows'}">${rows}</div>`:'');
 }
 function showMemberGarage(id,firstId){
  const g=memberGarages.find(item=>item.id===id);if(!g)return;

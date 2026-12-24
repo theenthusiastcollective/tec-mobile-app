@@ -1568,6 +1568,7 @@ body:has(> #tec-splash.tec-intro:not([hidden])){
 .g-ticket .tec-part{--part-size:32px}
 .g-cover .tec-part{--part-size:44px}
 @media(max-width:360px){.g-symbol .tec-part{--part-size:27px}}
+.tec-part-coolant{--part-sheet:url("assets/tec-coolant.webp");--part-grid:100%;--part-x:50%;--part-y:50%;--art-scale:1.04}
 .tec-part-flags,.tec-part-turbo,.tec-part-police,.tec-part-signal,.tec-part-fuel,.tec-part-work,.tec-part-watch,.tec-part-perks,.tec-part-sale,.tec-part-oil,.tec-part-plugs,.tec-part-brakes,.tec-part-tires{--part-sheet:url("assets/motor.webp");--part-grid:400%}
 .tec-part-flags{--part-x:66.666667%;--part-y:0%}
 .tec-part-turbo{--part-x:100%;--part-y:0%}
@@ -1639,4 +1640,42 @@ body:has(.tec-road-banner) .live-map-expanded .live-map:not(.google-live-map,.ap
 @media(max-width:360px){
  .tec-road-banner{grid-template-columns:60px minmax(0,1fr) 40px;gap:5px;padding-left:7px}
  .tec-road-banner:has(.tec-part-work) strong{font-size:clamp(14px,4.45vw,16px)}
+}
+
+/* My Garage. Keep the numbers in the same coordinate space as the dial. */
+.tec-build .dial .dial-copy{fill:#fff;stroke:none;text-anchor:middle;font-family:Arial,Helvetica,sans-serif;font-weight:700;font-variant-numeric:tabular-nums}
+.tec-build .dial .dial-value{font-style:italic;letter-spacing:-.035em}
+.tec-build .dial .dial-unit{fill:#c0c5cf;letter-spacing:1.5px;font-size:11.5px}
+.tec-build .build-cards{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:10px;container-type:inline-size;
+}
+.tec-build .build-cards details{
+  min-width:0;border-radius:7px;border:1px solid var(--theme-outline);
+  background:linear-gradient(150deg,#303640,#181c24 60%,#10141b);
+  box-shadow:inset 0 1px #ffffff18,0 3px 7px #0008;
+}
+.tec-build .build-cards details[open]{border-color:var(--hot)}
+.tec-build .build-cards summary{
+  display:grid;grid-template-columns:var(--art-width) minmax(0,1fr) 15px;
+  align-items:center;gap:var(--card-gap);min-height:56px;
+  padding:5px var(--card-pad);font:700 12px/1.3 var(--head);letter-spacing:0;
+  touch-action:manipulation;border-radius:6px
+}
+.tec-build .build-cards details{
+  --art-width:36px;--card-pad:10px;--card-gap:9px;
+  --art-width:clamp(30px,12cqw,42px);--card-pad:clamp(7px,3.1cqw,14px);--card-gap:clamp(6px,3cqw,12px)
+}
+.tec-build .build-cards summary:focus-visible{outline:2px solid var(--hot);outline-offset:3px}
+.tec-build .build-cards summary .tec-part{height:var(--art-width);width:var(--art-width)}
+.tec-build .build-cards summary .build-key{font-size:clamp(10.5px,4.05cqw,14px);min-width:0}
+.tec-build .build-cards summary svg:last-child{color:#ced2db;width:15px;height:15px}
+.tec-build .build-cards details[open] summary svg:last-child{color:var(--hot)}
+.tec-build .build-cards details p{
+  margin:0 var(--card-pad) 0 calc(var(--card-pad) + var(--art-width) + var(--card-gap));
+  border-top:1px solid #ffffff20;padding:10px 0 13px;
+  white-space:pre-wrap;overflow-wrap:anywhere;color:#d9dde5;font:400 14px/1.5 Arial,sans-serif
+}
+@container (max-width:265px){
+ .tec-build .build-cards details{--card-pad:7px;--art-width:29px;--card-gap:6px}
+ .tec-build .build-cards summary .build-key{font-size:clamp(10px,4.05cqw,10.8px);letter-spacing:-.025em}
 }

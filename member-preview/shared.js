@@ -113,10 +113,11 @@ function buildArt(key) {
 }
 function garageGlyph(label, fallback='shop') {
   const match=[
+    [/coolant|anti[- ]?freeze|cooling system|radiator/i,'coolant'],
     [/transmission|gearbox|clutch/i,'transmission'],[/differential|driveline/i,'gears'],
     [/oil change|engine oil|lubric/i,'oil'],[/spark plug|ignition/i,'plugs'],[/brake/i,'brakes'],
     [/suspension|coilovers?|struts?|shocks?/i,'suspension'],
-    [/tires?|wheels?|rotation|alignment|balance/i,'tires'],[/coolant|fluid|flush/i,'fluid'],
+    [/tires?|wheels?|rotation|alignment|balance/i,'tires'],[/fluid|flush/i,'fluid'],
     [/tune|tuning|performance|dyno|upgrade|turbo/i,'turbo'],[/engine|motor rebuild/i,'engine'],
     [/fabrication|weld|exhaust|detail|ceramic|paint|wash|electric|battery|repair|service|install|mechanic/i,'tools']
   ].find(([test])=>test.test(label));
