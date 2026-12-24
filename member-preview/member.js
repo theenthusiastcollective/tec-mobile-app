@@ -202,7 +202,7 @@ const accentColors = [
 ];
 const accentStorageKey = 'tec-accent-color';
 let accentColor = 'red';
-let garageShortcut = 'contacts';
+
 
 function applyAccent(color) {
   accentColor = accentColors.some(([id]) => id === color) ? color : 'red';
@@ -603,7 +603,7 @@ function setMember(profile) {
   }
   if (member?.id !== profile.member.id) {
     restoreAccent(profile.member.id);
-    garageShortcut = 'contacts';
+
   }
   member=profile.member;
   perkSubtitle=typeof profile.perkSubtitle==='string'?profile.perkSubtitle:'Member Discounts';
@@ -686,9 +686,9 @@ async function refresh() {
   }
 }
 function garagePage() {
-  return `<section class="page"><div class="private-garage-heading"><h1 class="page-title">MY GARAGE</h1><div class="segmented private-garage-shortcuts" role="group" aria-label="Garage tools">
-      <button type="button" data-private-contacts-open aria-pressed="${garageShortcut==='contacts'}">Shop Contacts</button>
-      <button type="button" data-private-maintenance-open aria-pressed="${garageShortcut==='maintenance'}">Maintenance</button>
+  return `<section class="page"><div class="private-garage-heading"><h1 class="page-title">My Garage</h1><div class="segmented private-garage-shortcuts" role="group" aria-label="Garage tools">
+      <button type="button" data-private-contacts-open>${workshopArt('contact')}<span>Shop Contacts</span></button>
+      <button type="button" data-private-maintenance-open>${workshopArt('tools')}<span>Maintenance</span></button>
     </div></div>${vehicles.map(v=>`<article class="vehicle-card">${garagePhotoRail(v)}
     <div class="vehicle-copy"><h2>${esc(v.title)}</h2><div class="tec-build">${buildSpecs(v)}</div>
       <div class="private-vehicle-actions"><button class="action secondary" data-vehicle="${esc(v.id)}">View/Edit</button></div>
@@ -847,7 +847,7 @@ function buildSpecs(v){
  const rows=buildFields.map(([k,glyph,title])=>{
    const value=k==='mods'?v.mods:data[k];
    if(!value)return '';
-   const markup=`<details><summary>${motorArt({engine:3,drive:10,suspension:14,wheels:15,mods:2}[k])}${title}${garageIcon('chevron')}</summary><p>${esc(value)}</p></details>`;
+   const markup=`<details><summary>${k==='drive'?workshopArt('transmission'):k==='suspension'?workshopArt('suspension'):motorArt({engine:3,wheels:15,mods:2}[k])}<span class="part-title">${esc(title)}</span></summary><p>${esc(value)}</p></details>`;
    return markup;
  }).join('');
  return (gauges.length?`<div class="stats ${gauges.length===1?'single':''}">${gauges.join('')}</div>`:'')+
@@ -915,7 +915,7 @@ function galleryPage() {
   return `<section class="page"><h1 class="page-title">Photo Gallery</h1>
     <div class="upload-row">
       <select id="gallery-event-filter" class="gallery-event-select" aria-label="Filter photos by event">${galleryEventOptions('All Photos')}</select>
-      <button class="action secondary" data-action="photo-upload">${garageIcon('camera')} Add Photos</button>
+      <button class="action secondary" data-action="photo-upload">${workshopArt('camera')} Add Photos</button>
     </div>
     <div id="gallery-results">${galleryResults()}</div>
   </section>`;
@@ -1102,12 +1102,12 @@ function garagePhotoRail(vehicle) {
   const images = vehiclePhotoUrls(vehicle);
   if (images.length < 2) return `<div class="vehicle-cover">${vehicleImage(vehicle)}</div>`;
 
-  return `<div class="garage-photo-rail" role="region" tabindex="0" aria-label="${esc(vehicle.title)} photos">
+  return `<div class="garage-stage"><div class="garage-photo-rail" role="region" tabindex="0" aria-label="${esc(vehicle.title)} photos">
     ${images.map((url,index) => `<button type="button" class="garage-photo-slide" data-vehicle-photo="${esc(url)}"
       aria-label="Open photo ${index+1} of ${images.length}">
       <img src="${esc(url)}" alt="" ${index===0?'':'loading="lazy"'} draggable="false">
     </button>`).join('')}
-  </div>`;
+  </div>${photoArrows(images.length)}</div>`;
 }
 
 function vehicleCover(vehicle) {
@@ -1639,6 +1639,14 @@ document.addEventListener('click',async event=>{
   else if(d.removeVehicle)confirmVehicleRemoval(vehicles.find(v=>v.id===d.removeVehicle));
   else if(d.memberGarage) showMemberGarage(d.memberGarage,d.firstCar);
   else if(d.edit)vehicleForm(vehicles.find(v=>v.id===d.edit));
+  else if(d.step && button.closest('.garage-stage')){
+    const rail=button.closest('.garage-stage').querySelector('.garage-photo-rail');
+    const n=rail.children.length, stride=rail.children[1].offsetLeft-rail.children[0].offsetLeft;
+    if(stride>0){
+      const idx=(Math.round(rail.scrollLeft/stride)+Number(d.step)+n)%n;
+      rail.scrollTo({left:idx*stride,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    }
+  }
   else if(d.vehiclePhoto)openVehiclePhoto(button);
   else if(d.photo!==undefined)openPhotoViewer('Club photo',visibleGalleryPhotos(),Number(d.photo));
   else if(d.challengeRevision)await revealChallengeAnswer(button);
@@ -2062,11 +2070,6 @@ document.addEventListener('click',async event=>{
     const perk=publishedPerks.find(p=>p.id===d.perkCopy);
     if(perk&&['phone','contactName','email','address'].includes(d.part))void garageCopy(null,perk[d.part],'Contact detail');
     return;
-  }
-  const shortcuts=button.closest('.private-garage-shortcuts');
-  if(shortcuts){
-    garageShortcut=Object.hasOwn(d,'privateContactsOpen')?'contacts':'maintenance';
-    for(const item of shortcuts.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===button));
   }
   if(Object.hasOwn(d,'privateContactsOpen')){void openPrivateContacts();return;}
   if(Object.hasOwn(d,'privateMaintenanceOpen')||d.privateMaintenance){void openPrivateMaintenance(d.privateMaintenance);return;}

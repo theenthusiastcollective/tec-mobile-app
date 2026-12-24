@@ -12,6 +12,9 @@ icons.cruise='<path d="m7 21 3-18m7 18L14 3m-2 15v-3m0-4V8"/>';
 icons.perks='<path d="M3 4h9l9 9-8 8-10-10z"/><circle cx="8" cy="8" r="1.2"/>';
 const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name]||''}</svg>`;
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function workshopArt(part) {
+  return `<span class="motor-art workshop-art part-${part}" aria-hidden="true"></span>`;
+}
 function motorArt(index) {
   return `<span aria-hidden="true" class="motor-art art-${index}"></span>`;
 }
@@ -21,7 +24,7 @@ function nav(){
   const labels=isMemberApp
     ? {home:'Home',events:'Events',liveMap:'Live',members:'Members',photos:'Gallery',shop:'Shop'}
     : {home:'Home',events:'Events',cruise:'Cruise',perks:'Perks',garage:'Garage',photos:'Photos'};
-  const current=view==='garage'?'members':isMemberApp&&['perks','garageSale','merch'].includes(view)?'shop':view;
+  const current=isMemberApp&&['perks','garageSale','merch'].includes(view)?'shop':view;
   tabbar.classList.toggle('metal-nav',isMemberApp);
   tabbar.dataset.current=current;
   if (!tabbar.firstElementChild) {
@@ -109,13 +112,18 @@ function garageIcon(name) {
 }
 function garageGlyph(label, fallback='shop') {
   const match=[
+    [/transmission|gearbox|clutch/i,'transmission'],[/differential|driveline/i,'gears'],
+    [/suspension|coilovers?|struts?|shocks?/i,'suspension'],[/engine|motor rebuild/i,'engine'],
     [/oil change|lubric/i,'oil'],[/spark plug|ignition/i,'plug'],[/brake/i,'brakes'],
     [/tires?|wheels?|rotation|alignment|balance/i,'wheel'],[/coolant|fluid|flush/i,'drop'],
-    [/transmission|differential|driveline|gearbox/i,'gear'],[/tune|tuning|performance|dyno|upgrade/i,'gauge'],
+    [/tune|tuning|performance|dyno|upgrade/i,'gauge'],
     [/fabrication|weld|exhaust/i,'weld'],[/detail|ceramic|paint|wash/i,'spark'],[/electric|battery/i,'bolt'],
     [/repair|service|install|mechanic/i,'wrench']
   ].find(([test])=>test.test(label));
-  const art={oil:12,plug:13,brakes:14,wheel:15,gauge:3,wrench:10}[match?.[1]];
+  const key=match?.[1]||fallback;
+  const part={transmission:'transmission',gears:'gears',suspension:'suspension',engine:'engine',wrench:'tools',drop:'fluid',shop:'contact',weld:'tools',bolt:'tools',spark:'tools'}[key];
+  if(part)return workshopArt(part);
+  const art={oil:12,plug:13,brakes:14,wheel:15,gauge:3}[key];
   return art===undefined?garageIcon(match?.[1]||fallback):motorArt(art);
 }
 function garageSearch(id,placeholder) {
@@ -336,7 +344,7 @@ function paintIntro(root,config){
   list.replaceChildren(fragment);
 }
 
-const introPhoto='assets/tec-viper.webp';
+const introPhoto='assets/convoy.webp';
 const introCacheKey='tec-responsive-landing-v1';
 let introPending=false;
 let introGeneration=0;
@@ -345,6 +353,12 @@ function updateIntro(screen,config) {
   const version=JSON.stringify(config);
   if(version===appliedIntro)return;
   const generation=++introGeneration;
+  if(screen.classList.contains('convoy')){
+    const image=screen.querySelector('.intro-art img');
+    image.src=introPhoto;
+    appliedIntro=version;
+    return;
+  }
   paintIntro(screen,config);
   const runs=config.lettering||[[{text:'Your ride. Your community.'}],[],[],[]];
   screen.querySelectorAll('.intro-tagline > span, .intro-desc').forEach((node,i)=>drawLandingRuns(node,runs[i]));
@@ -378,7 +392,7 @@ async function applyLandingAppearance() {
 // Prefer a stationary welcome screen. If larger type or custom content
 // needs more room, reclaim padding before allowing the list to scroll.
 function fitWelcome(screen) {
-  if (screen.hidden || !screen.clientHeight) return;
+  if (screen.hidden || !screen.clientHeight || screen.classList.contains('convoy')) return;
   const panel = screen.querySelector('.intro-scroll');
   const features = screen.querySelector('.intro-features');
   const fits = () => features.getBoundingClientRect().bottom <= panel.getBoundingClientRect().bottom + 0.5;

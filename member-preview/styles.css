@@ -421,7 +421,7 @@ dialog[open] {
 .member-garage-body .vehicle-copy h3{font-size:clamp(.75rem,3.5vw,.875rem)}
 .build-row .build-caption small{font-size:.625rem}
 
-.my-garage-shortcut{position:absolute;top:env(safe-area-inset-top);left:8px;z-index:2;border-radius:7px}
+.my-garage-shortcut{position:absolute;inset:auto;z-index:2;border-radius:7px}
 .my-garage-shortcut svg{width:21px;height:21px}
 .my-garage-shortcut[aria-current=page]{border-color:#ffb0ad}
 .member-list{display:grid;gap:10px;list-style:none;padding:0;margin:16px 0 0}
@@ -1638,9 +1638,8 @@ html[data-tec-accent] :is(#member-app,#sheet) :is(.segmented button,.chat-tabs b
 :is(#sheet,#member-app) .g-symbol .motor-art{width:100%}
 :is(#sheet,#member-app) .g-entry summary:has(.motor-art){grid-template-columns:auto minmax(0,1fr) auto auto;min-height:68px}
 #sheet .tec-build .rows.metal{display:grid;gap:8px;background:none!important;border:none!important;box-shadow:none!important}
-#sheet .tec-build .rows summary{min-height:58px;font-size:clamp(12px,3.6vw,16px)}
 .tec-build summary .motor-art{width:44px}
-#sheet .tec-build .dial{--hot:var(--lit);background:radial-gradient(ellipse at 50% 94%,#090a0b 28%,#212428 60%,transparent 71%)}
+:is(#member-app,#sheet) .tec-build .dial{--hot:var(--lit);background:radial-gradient(ellipse at 50% 94%,#090a0b 28%,#212428 60%,transparent 71%)}
 #member-app #gallery-results .gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 #member-app #gallery-results .gallery-photo:first-child{grid-column:1/-1;aspect-ratio:16/9}
 #member-app #gallery-results .gallery-photo:first-child button{aspect-ratio:16/9}
@@ -1830,22 +1829,19 @@ html[data-tec-accent] #member-app .tec-build .filters :is(.filter,.ico){border:1
 #sheet .detail .caption{background:none;padding:6px 3.5% 11px}
 #sheet .detail .caption .initial{display:none}
 #sheet .detail .caption strong{font:400 clamp(15px,4.1vw,19px) var(--heading)}
-#sheet .tec-build .stats{margin:0 2.5% 14px;padding:11px 0 0;border-radius:0;gap:3%;background:none;border-top:1px solid #9b9da3}
-#sheet .tec-build .stats:before{display:none}
-#sheet .tec-build .dial{background:none;isolation:isolate;overflow:hidden;filter:drop-shadow(0 2px 2px #000a);width:100%;max-width:245px;align-self:end}
-#sheet .tec-build .dial:before,#sheet .tec-build .dial:after{content:'';position:absolute;z-index:-1;aspect-ratio:1;inset:0 1% auto;border-radius:50%;background:conic-gradient(#f2f4f9,#63656b 12%,#f3f4f8 17%,#3e4146 27%,#9c9fa8 48%,#202328 71%,#eff1f5 82%,#57595d 89%,#f1f4f8);box-shadow:inset 0 1px 2px white,inset 0 0 0 1px #333}
-#sheet .tec-build .dial:after{inset:5.5% 4% auto;background:radial-gradient(ellipse at 48% 24%,#292c30,#121519 42%,#080a0d 69%);box-shadow:inset 0 0 0 1px #131416,inset 0 0 0 2px #696c72,inset 0 4px 7px 3px #000}
-#sheet .tec-build .dial svg{width:100%;height:auto;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--lit) 60%,transparent))}
-#sheet .tec-build .reading{bottom:8%;line-height:1.06}
-#sheet .tec-build .reading b{font:400 min(18cqw,36px)/1.05 var(--heading);letter-spacing:-.025em;text-shadow:0 2px 3px #000}
-#sheet .tec-build .reading.compact b{font-size:min(15.6cqw,31px)}
-#sheet .tec-build .reading.decimal b{font-size:min(11.6cqw,25px)}
-#sheet .tec-build .reading.long b{font-size:min(9.1cqw,20px)}
-#sheet .tec-build .reading small{font:400 min(8.6cqw,16px) var(--heading);letter-spacing:.03em;color:#eeeff1}
+:is(#member-app,#sheet) .tec-build .stats{margin:0 2.5% 14px;padding:11px 0 0;border-radius:0;gap:3%;background:none;border-top:1px solid #9b9da3}
+:is(#member-app,#sheet) .tec-build .stats:before{display:none}
+:is(#member-app,#sheet) .tec-build .dial{background:none;isolation:isolate;overflow:hidden;filter:drop-shadow(0 2px 2px #000a);width:100%;max-width:245px;align-self:end}
+:is(#member-app,#sheet) .tec-build .dial:before,:is(#member-app,#sheet) .tec-build .dial:after{content:'';position:absolute;z-index:-1;aspect-ratio:1;inset:0 1% auto;border-radius:50%;background:conic-gradient(#f2f4f9,#63656b 12%,#f3f4f8 17%,#3e4146 27%,#9c9fa8 48%,#202328 71%,#eff1f5 82%,#57595d 89%,#f1f4f8);box-shadow:inset 0 1px 2px white,inset 0 0 0 1px #333}
+:is(#member-app,#sheet) .tec-build .dial:after{inset:5.5% 4% auto;background:radial-gradient(ellipse at 48% 24%,#292c30,#121519 42%,#080a0d 69%);box-shadow:inset 0 0 0 1px #131416,inset 0 0 0 2px #696c72,inset 0 4px 7px 3px #000}
+:is(#member-app,#sheet) .tec-build .dial svg{width:100%;height:auto;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--lit) 60%,transparent))}
+:is(#member-app,#sheet) .tec-build .reading{bottom:8%;line-height:1.06}
+:is(#member-app,#sheet) .tec-build .reading b{font:400 min(18cqw,36px)/1.05 var(--heading);letter-spacing:-.025em;text-shadow:0 2px 3px #000}
+:is(#member-app,#sheet) .tec-build .reading.compact b{font-size:min(15.6cqw,31px)}
+:is(#member-app,#sheet) .tec-build .reading.decimal b{font-size:min(11.6cqw,25px)}
+:is(#member-app,#sheet) .tec-build .reading.long b{font-size:min(9.1cqw,20px)}
+:is(#member-app,#sheet) .tec-build .reading small{font:400 min(8.6cqw,16px) var(--heading);letter-spacing:.03em;color:#eeeff1}
 html[data-tec-accent] #sheet .tec-build .rows.metal{background:none!important;border:0!important;box-shadow:none!important;margin-top:10px}
-#sheet .tec-build .rows summary{font:400 clamp(15px,4.55vw,22px)/1.2 var(--heading);min-height:clamp(60px,19vw,94px);gap:5%;padding:0 3%;overflow:hidden}
-#sheet .tec-build .rows summary .motor-art{width:min(24vw,110px);margin-block:-4%}
-#sheet .tec-build .rows details:not([open]) summary svg{transform:rotate(-90deg)}
 #sheet .tec-build .rows details p{margin:0;padding:10px 16px 16px;font-size:15px}
 #sheet:has(.road-menu,.chat-choice){inset:auto 0 0;margin:0 auto;width:min(100%,520px);max-width:100%;max-height:calc(100dvh - env(safe-area-inset-top) - 8px);padding:0;border-radius:24px 24px 0 0;border:1px solid #777e87;border-top-color:#d7dade;background:linear-gradient(147deg,#2a2d32,#15181c 36%,#0c0f12);box-shadow:0 -5px 22px #0009,inset 0 2px 2px #fff2}
 #sheet:has(.road-menu,.chat-choice)::backdrop{background:#04060955;backdrop-filter:blur(2px)}
@@ -1872,8 +1868,6 @@ html[data-tec-accent] #sheet .tec-build .rows.metal{background:none!important;bo
 .road-banner small{font:bold 14px Arial}
 .road-banner:after{bottom:6px;height:5px}
 #sheet .tec-build .rows.metal:before,#member-app .tec-build .filters.metal:before{display:none}
-#sheet .tec-build .rows summary .motor-art{width:min(21vw,104px);margin-inline:1.5%}
-#sheet .tec-build .rows summary{min-height:clamp(68px,20.8vw,104px)}
 #sheet .member-garage-body .pickhead{min-height:0;height:auto;padding:9px 38px 13px}
 #sheet .member-garage-body .pickhead .close{top:calc(50% - 24px)}
 #sheet .road-menu .metal-choice{min-height:clamp(66px,19.8vw,98px)}
@@ -1955,3 +1949,137 @@ html[data-tec-accent] #sheet .tec-build .rows.metal{background:none!important;bo
 .art-13{background-position:33.333333% 100.000000%}
 .art-14{background-position:66.666667% 100.000000%}
 .art-15{background-position:100.000000% 100.000000%}
+
+#tec-splash.convoy{--pad-top:max(env(safe-area-inset-top),2cqh);--pad-bottom:max(env(safe-area-inset-bottom),2.7cqh);background:#07090c;grid-template-rows:1fr auto;grid-template-columns:100%;isolation:isolate;display:grid}
+#tec-splash.convoy[hidden]{display:none}
+#tec-splash.convoy .intro-art{inset:0;position:absolute;z-index:-1;background:var(--graphite,#090a0d)}
+#tec-splash.convoy .intro-art img{width:100%;height:100%;inset:0;object-fit:contain;object-position:50% 50%;mask-image:linear-gradient(transparent 0%,#000 19%,#000 81%,transparent 100%)}
+#tec-splash.convoy .intro-art:after{background:linear-gradient(180deg,#06080ce6 0%,#06080c6b 21%,transparent 36%,transparent 69%,#05070b66 81%,#050709a8)}
+#tec-splash.convoy .intro-scroll{display:contents}
+#tec-splash.convoy .intro-head{position:static;margin:0 auto;max-width:580px;width:100%;height:auto;display:flex;flex-direction:column;align-items:center;padding:calc(var(--pad-top) + 6cqh) 0 0;overflow:visible}
+#tec-splash.convoy .intro-logo{width:90%;max-width:490px;min-width:0;height:auto;display:block;margin:0 auto;mix-blend-mode:screen;filter:none}
+#tec-splash.convoy .intro-head:after,#tec-splash.convoy .intro-footer:before{display:none}
+#tec-splash.convoy .intro-tagline{margin:auto 0 clamp(16px,3.1cqh,35px);font:400 clamp(14px,4.95cqw,27px)/1.3 TECDisplay,Arial;letter-spacing:.01em;color:white;transform:skew(-10deg);text-shadow:0 2px 4px #000,0 0 14px #000}
+#tec-splash.convoy .intro-footer{position:static;margin:0 auto;width:100%;max-height:none;overflow:visible;max-width:580px;padding:0 4.6% calc(var(--pad-bottom) + 3.5cqh)}
+#tec-splash.convoy .intro-actions{gap:3%;max-width:520px}
+#tec-splash.convoy .intro-actions a{background:linear-gradient(155deg,#ffffff0a,transparent 70%),linear-gradient(#41444a,#23262a 50%,#121316 52%,#181a1e);box-shadow:inset 0 1px 1px #ffffffba,inset 0 0 0 1px #878b94,inset 0 -2px #1f2127,0 4px 9px #000b;border-radius:12px;border:0;min-height:clamp(50px,7cqh,70px);padding:5px;gap:6%;font:400 clamp(14px,4.36cqw,22px) TECDisplay,Arial;text-transform:none;letter-spacing:0}
+#tec-splash.convoy .intro-actions a:before{content:"";width:clamp(29px,9.5cqw,45px);aspect-ratio:1;background:url(assets/join.webp) 100% 0/300% 200%;filter:drop-shadow(0 2px 1px #000)}
+#tec-splash.convoy .intro-actions #signin-tec:before{background-position:50% 0}
+#tec-splash.convoy .intro-actions #signin-tec{box-shadow:inset 0 1px 1px #ffadad,inset 0 0 0 1px #ee444d,inset 0 -3px 0 #d72d36,0 0 9px #df253345}
+#tec-splash.convoy .intro-actions a:active{transform:translateY(1px);filter:brightness(1.3)}
+@container tecwelcome (min-aspect-ratio:9/16){
+ #tec-splash.convoy .intro-art img{object-fit:cover;object-position:50% 58%;mask-image:none}
+}
+@container tecwelcome (min-aspect-ratio:4/5){
+ #tec-splash.convoy .intro-art img{width:55%;inset:0 auto 0 0;mask-image:linear-gradient(90deg,#000 83%,transparent)}
+ #tec-splash.convoy .intro-head,#tec-splash.convoy .intro-footer{width:45%;margin:0 0 0 auto}
+ #tec-splash.convoy .intro-head{justify-content:flex-end;padding:0 2% 0 0}
+ #tec-splash.convoy .intro-tagline{font-size:2.2cqw;margin:4cqh 0 8cqh}
+ #tec-splash.convoy .intro-footer{padding:0 3% 16cqh 1%}
+ #tec-splash.convoy .intro-actions a{font-size:2cqw;min-height:46px}
+ #tec-splash.convoy .intro-actions a:before{width:min(4.2cqw,44px)}
+}
+
+#member-app .app-header:has(.tec-conditions){grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 1.6%;padding:7px 2.4% 10px}
+#member-app .app-header:has(.tec-conditions) .brand-button{display:block!important;width:min(90%,399px);grid-column:1/-1;grid-row:2;margin:0 auto;mix-blend-mode:screen}
+#member-app .app-header:has(.tec-conditions) :is(.header-actions button,.my-garage-shortcut,.tec-conditions){inset:auto;isolation:isolate;grid-row:1;min-height:44px;height:clamp(44px,11.3vw,50px);border:0!important;border-radius:10px}
+#member-app .app-header:has(.tec-conditions) :is(.header-actions button,.my-garage-shortcut,.tec-conditions)>:is(svg,small){display:none}
+#member-app .app-header:has(.tec-conditions) :is(.header-actions button,.my-garage-shortcut,.tec-conditions):before{content:"";display:block;position:static;inset:auto;box-shadow:none;width:clamp(27px,8vw,36px);height:auto;aspect-ratio:1;flex:none;background:url(assets/instruments.webp) var(--art,0% 0%)/300% 200% no-repeat;pointer-events:none;filter:drop-shadow(0 2px 2px #000b)}
+#member-app .app-header:has(.tec-conditions) .tec-conditions{--art:50% 0%}
+#member-app .app-header:has(.tec-conditions) .header-actions .chat-bubble{--art:100% 0%}
+#member-app .app-header:has(.tec-conditions) .header-actions [data-action=updates]{--art:0% 100%}
+#member-app .app-header:has(.tec-conditions) .header-actions .settings-gear{--art:50% 100%}
+#member-app .app-header .chat-bubble .chat-unread{right:6%;top:5%;z-index:2}
+#member-app .app-footer{background:linear-gradient(180deg,#36393f,#090b0d 60%,#141619);padding:0 2.4% calc(4px + env(safe-area-inset-bottom));border-radius:15px 15px 0 0;box-shadow:0 -2px 9px #000c,inset 0 1px 0 #9fa2a7,inset 0 3px 2px #5b5d62}
+#member-app .metal-nav{gap:1.28vw;padding:7px 0 1px;background:none;border:0;box-shadow:none;overflow:visible}
+#member-app .metal-nav:before,#member-app .metal-nav:after{display:none}
+#member-app .metal-nav button.tab{position:relative;isolation:isolate;border:0!important;border-radius:10px;gap:1px;padding:2px 0 4px;min-height:50px;font:700 clamp(9px,2.8vw,13px)/1.14 Arial;color:#f7f8fa;overflow:visible}
+#member-app .metal-nav button.tab,#member-app .app-header:has(.tec-conditions) :is(.header-actions button,.my-garage-shortcut,.tec-conditions){background:linear-gradient(155deg,#ffffff0a,transparent 70%),linear-gradient(#41444a,#23262a 50%,#121316 52%,#181a1e);box-shadow:inset 0 1px 1px #fff9,inset 0 -1px 1px #54575f,0 0 0 1px #020203,0 3px 4px #000}
+#member-app .metal-nav button.tab[aria-current],#member-app .app-header:has(.tec-conditions) .my-garage-shortcut[aria-current]{color:color-mix(in srgb,var(--lit) 85%,white);filter:none;background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--lit) 43%,transparent), transparent 88%),linear-gradient(#141417,#090a0c);box-shadow:inset 0 0 4px #000,inset 0 0 0 1px var(--lit),0 0 7px color-mix(in srgb,var(--lit) 47%,transparent)}
+#member-app .metal-nav button.tab[aria-current]:after{content:"";display:block;position:absolute;inset:auto 25% 0;width:auto;height:2px;background:var(--lit);box-shadow:0 0 6px var(--lit);transform:none}
+#member-app .metal-nav button.tab svg,#member-app .metal-nav button.tab .ignition{width:clamp(22px,6.1vw,27px);height:clamp(22px,6.1vw,27px);stroke-width:2;filter:drop-shadow(0 1px 0 #000) drop-shadow(0 2px 1.5px #000a)}
+#member-app .metal-nav button.tab[aria-current] svg{filter:drop-shadow(0 0 3px var(--lit)) drop-shadow(0 2px 2px #000)}
+#member-app .app-footer .app-motto{position:static;display:flex;align-items:center;justify-content:center;gap:.48em;margin:0;width:100%;padding:4px 3% 3px;background:transparent;border:none;color:#fcfcff;letter-spacing:.09em;font:400 clamp(10px,3vw,13px)/1.1 var(--heading);text-shadow:0 2px 3px black}
+#member-app .app-footer .app-motto span{transform:skew(-13deg);white-space:nowrap}
+#member-app .app-footer .app-motto span:nth-child(2){color:#b6bbc3}
+#member-app .app-footer .app-motto span:nth-child(3){color:var(--lit)}
+#member-app .app-footer .app-motto:before,#member-app .app-footer .app-motto:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#878b92);margin:0 5px}
+#member-app .app-footer .app-motto:after{transform:scaleX(-1)}
+#member-app .tec-build .caption .member-message-button{background:var(--steel);border:1px solid #656a70;box-shadow:var(--trim);border-radius:9px;display:grid;place-items:center}
+#member-app .tec-build .caption .member-message-button svg{display:none}
+#member-app .tec-build .caption .member-message-button:before{content:"";width:28px;aspect-ratio:1;background:url(assets/instruments.webp) 100% 0/300% 200%}
+#member-app .tec-build .caption{padding:6px 10px}
+#member-app .tec-build .caption .open-owner .tail{font:bold 12px Arial;color:#e3e4e8}
+#member-app .tec-build .titlebar h1{display:flex;align-items:center;gap:10px}
+#member-app .tec-build .titlebar h1:after{content:'';height:1px;flex:1;background:var(--wire)}
+#member-app .tec-build .grid .car .cover{min-height:clamp(145px,calc(50dvh - 254px),54cqw)}
+#member-app .tec-build .grid .car .coverHead{padding-bottom:9px}
+#member-app .tec-build .grid .car .cover img{object-position:50% 54%}
+#member-app .tec-build .grid{gap:11px}
+/* Illustrated tabs retain their original text, accessible names and actions. */
+#member-app .metal-nav button.tab :is(svg,.ignition){display:none}
+#member-app .metal-nav button.tab::before{
+ content:"";display:block;position:static;inset:auto;transform:none;border:none;flex:none;box-shadow:none;pointer-events:none;
+ width:clamp(27px,8.15vw,35px);height:auto;aspect-ratio:1;background:url(assets/dock.webp) var(--tab-art,0% 0%)/300% 200% no-repeat;filter:drop-shadow(0 2px 1px #000c)
+}
+#member-app .metal-nav [data-nav=events]{--tab-art:50% 0%}
+#member-app .metal-nav [data-nav=liveMap]{--tab-art:100% 0%}
+#member-app .metal-nav [data-nav=members]{--tab-art:0% 100%}
+#member-app .metal-nav [data-nav=photos]{--tab-art:50% 100%}
+#member-app .metal-nav [data-nav=shop]{--tab-art:100% 100%}
+#member-app .metal-nav button.tab[aria-current]{color:white;text-shadow:0 1px 2px black,0 0 6px var(--lit);background:radial-gradient(ellipse at 50% 60%,color-mix(in srgb,var(--lit) 25%,transparent),transparent 84%),linear-gradient(180deg,#2a2e35 0%,#15171b 51%,#090a0d 53%,#16181d);box-shadow:inset 0 0 0 1px var(--lit),inset 0 -3px 8px color-mix(in srgb,var(--lit) 32%,transparent),0 0 7px color-mix(in srgb,var(--lit) 50%,transparent)}
+#member-app .metal-nav button.tab[aria-current]:after{background:linear-gradient(90deg,var(--lit),color-mix(in srgb,var(--lit) 58%,white),var(--lit));border-radius:3px;inset:auto 19% 0;height:2.5px;box-shadow:0 0 6px var(--lit)}
+#member-app .app-footer .app-motto{padding:6px 1% 4px}
+#member-app .app-footer .app-motto:before{background:linear-gradient(90deg,transparent,#92969e 65%,var(--lit))}
+#member-app .app-footer .app-motto:after{background:linear-gradient(90deg,transparent,#92969e 65%,var(--lit))}
+#member-app .metal-nav .tab:active,#member-app .app-header:has(.tec-conditions) :is(.header-actions button,.my-garage-shortcut,.tec-conditions):active{transform:translateY(1px);filter:brightness(1.22)}
+/* Restore the original woven carbon and its gradient on member screens. */
+#member-app,dialog#sheet{
+ --graphite:linear-gradient(#6d131344,transparent 110%),url("assets/tec-carbon-background.jpg") center top / cover no-repeat #090b0e;
+}
+:root[data-tec-accent]:not([data-tec-accent="red"]) :is(#member-app,dialog#sheet){
+ --graphite:url("assets/tec-carbon-background.jpg") center top / cover no-repeat var(--carbon-color,#090b0e);
+}
+:root[data-tec-accent]:not([data-tec-accent="red"]) :is(#member-app .app-frame,#member-app #app-scroll,dialog#sheet){
+ background-blend-mode:luminosity;
+}
+
+.workshop-art{background-image:url(assets/workshop.webp);background-size:300% 300%;background-repeat:no-repeat}
+.part-tools{background-position:0 0}.part-transmission{background-position:50% 0}.part-suspension{background-position:100% 0}
+.part-engine{background-position:0 50%}.part-contact{background-position:50% 50%}.part-gauge{background-position:100% 50%}
+.part-fluid{background-position:0 100%}.part-gears{background-position:50% 100%}.part-camera{background-position:100% 100%}
+#member-app .private-garage-heading{gap:0;margin-bottom:12px}
+#member-app .private-garage-heading h1,#member-app .page>.page-title:not(.g-title){display:flex;align-items:center;gap:12px}
+#member-app .private-garage-heading h1:after,#member-app .page>.page-title:not(.g-title):after{content:"";height:1px;flex:1;background:var(--wire)}
+#member-app .private-garage-shortcuts{display:grid;grid-template-columns:1fr 1fr;margin:0;gap:8px}
+#member-app .private-garage-shortcuts button{display:flex;align-items:center;text-align:left;padding:4px 3%;gap:3%;font-size:clamp(10px,3.15vw,16px);min-height:clamp(54px,15vw,72px);overflow-wrap:anywhere}
+#member-app .private-garage-shortcuts button .motor-art{width:clamp(37px,11.2vw,52px)}
+#member-app .private-garage-shortcuts button span:last-child{min-width:0;white-space:normal;text-wrap:balance}
+#member-app .upload-row .part-camera{width:34px}
+#member-app .private-garage-heading~.vehicle-card{margin:0 0 18px;padding:0;border:0;background:none;box-shadow:none;overflow:visible}
+#member-app .garage-stage,#member-app .private-garage-heading~.vehicle-card .vehicle-cover{position:relative;border-radius:14px;border:1px solid #a9acb3;overflow:hidden;height:auto;aspect-ratio:1.82;box-shadow:var(--trim)}
+#member-app .garage-stage .garage-photo-rail{height:100%;padding:0;grid-auto-columns:100%;gap:0;scrollbar-width:none}
+#member-app .garage-stage .garage-photo-slide{height:100%;min-height:0;border:0;border-radius:0}
+#member-app .garage-stage .garage-photo-rail::-webkit-scrollbar,#member-app .vehicle-cover:after{display:none}
+#member-app .garage-stage .photo-arrow{width:32px;height:44px;border-radius:8px;border:1px solid #a3a6b0;background:var(--steel);box-shadow:var(--trim)}
+#member-app .private-garage-heading~.vehicle-card .vehicle-copy{background:none;padding:0}
+#member-app .private-garage-heading~.vehicle-card .vehicle-copy h2{margin:11px 2.5% 10px;font:400 clamp(18px,5.45vw,28px)/1.15 var(--heading);text-transform:none;letter-spacing:0;text-align:left;color:white}
+html[data-tec-accent] :is(#sheet,#member-app) .tec-build .rows.metal{border:0!important;box-shadow:none!important;background:none!important;padding:0}
+:is(#member-app,#sheet) .tec-build .rows.metal:before{display:none}
+:is(#member-app,#sheet) :is(.shop-category-list,.tec-build .rows.metal){display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+:is(#member-app,#sheet) :is(.tec-build .rows summary,.shop-category-button,.home-feature summary){
+ display:grid;grid-template-columns:34% minmax(0,1fr) 14px;gap:2.5%;align-items:center;width:100%;min-height:clamp(75px,22.8vw,108px);
+ padding:0 4% 0 1%;overflow:hidden;cursor:pointer;text-align:left;list-style:none;text-shadow:0 2px 3px #000a
+}
+:is(#member-app,#sheet) :is(.tec-build .rows summary,.shop-category-button,.home-feature summary) .motor-art{
+ width:clamp(70px,21.8vw,104px);aspect-ratio:1;height:auto;justify-self:center;margin:0;filter:drop-shadow(0 3px 3px #000b)
+}
+:is(#member-app,#sheet) :is(.tec-build .rows summary,.shop-category-button,.home-feature summary) .motor-art:not(.workshop-art){transform:scale(1.09)}
+:is(#member-app,#sheet) :is(.tec-build .rows .part-title,.shop-category-copy>span,.home-feature summary h2){
+ display:block;margin:0;padding:0;min-width:0;font:400 clamp(15px,5vw,24px)/1.14 var(--heading);text-transform:none;letter-spacing:0;text-wrap:balance;overflow-wrap:anywhere;color:white
+}
+:is(#member-app,#sheet) :is(.tec-build .rows summary,.shop-category-button,.home-feature summary):after{content:'';position:static;display:block;width:10px;height:10px;margin:0;justify-self:center;background:none;border:solid #f3f4f8;border-width:0 2.3px 2.3px 0;transform:rotate(-45deg);filter:drop-shadow(0 2px 2px #000)}
+:is(#member-app,#sheet) :is(.tec-build .rows details[open],.home-feature[open]) summary:after{transform:rotate(45deg)}
+:is(#member-app,#sheet) .tec-build .rows details p{padding:13px 4%;margin:0 3%;font:15px/1.45 Arial;color:#f3f4f6;white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #73777f}
+:is(#member-app,#sheet) .tec-build .rows summary{min-height:calc(clamp(75px,22.8vw,108px) - 2px)}
+#sheet .private-garage-panel:has(.maintenance-log-heading):before,#sheet .member-garage-body:has(.pickhead):before{display:block;content:"";width:min(63%,250px);aspect-ratio:4.5;background:url(assets/tec-logo.jpg) center/contain no-repeat;margin:0 auto 12px;mix-blend-mode:screen}
