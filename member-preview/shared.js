@@ -350,10 +350,50 @@ async function applyLandingAppearance() {
     try{memberStorage.setItem(introCacheKey,JSON.stringify(config));}catch{}
   }finally{introPending=false;}
 }
+// Fit actual WebView glyph widths, including OS font zoom. Use one scale for
+// both actions so the type stays matched without resizing the buttons or icons.
+function fitWelcomeLabels(screen) {
+  const actions=screen.querySelector('.intro-actions');
+  const area=screen.querySelector('.intro-area');
+  const range=document.createRange();
+  const width=node=>{
+    range.selectNodeContents(node);
+    return range.getBoundingClientRect().width;
+  };
+  actions.style.removeProperty('--action-fit');
+  area.style.removeProperty('--region-fit');
+  const buttons=[...actions.children];
+  const region=area.querySelector('span:only-child');
+  let scale=1, regionScale=1;
+  // A second pass allows for device font rounding and letter spacing.
+  for(let pass=0;pass<2;pass++){
+    let ratio=1;
+    for(const button of buttons){
+      const icon=parseFloat(getComputedStyle(button,'::before').width)||0;
+      const gap=parseFloat(getComputedStyle(button).columnGap)||0;
+      const available=button.clientWidth*.89-icon-gap;
+      const label=width(button);
+      if(label>0 && available>0)ratio=Math.min(ratio,available/label);
+    }
+    const regionWidth=region && !area.hidden ? width(region) : 0;
+    const limit=area.clientWidth*.865;
+    if(ratio<1){
+      scale*=ratio*.985;
+      actions.style.setProperty('--action-fit',String(scale));
+    }
+    if(limit>0 && regionWidth>limit){
+      regionScale*=limit/regionWidth*.985;
+      area.style.setProperty('--region-fit',String(regionScale));
+    }
+    if(ratio>=1 && regionWidth<=limit)break;
+  }
+}
+
 // Prefer a stationary welcome screen. If larger type or custom content
 // needs more room, reclaim padding before allowing the list to scroll.
 function fitWelcome(screen) {
   if (screen.hidden || !screen.clientHeight) return;
+  fitWelcomeLabels(screen);
   if (screen.classList.contains('welcome-scenic')) {
     screen.classList.remove('intro-tight','intro-compact','intro-overflow');
     screen.querySelector('.intro-scroll').tabIndex=-1;
