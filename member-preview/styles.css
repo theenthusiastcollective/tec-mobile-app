@@ -1679,3 +1679,56 @@ body:has(.tec-road-banner) .live-map-expanded .live-map:not(.google-live-map,.ap
  .tec-build .build-cards details{--card-pad:7px;--art-width:29px;--card-gap:6px}
  .tec-build .build-cards summary .build-key{font-size:clamp(10px,4.05cqw,10.8px);letter-spacing:-.025em}
 }
+
+/* Replace header artwork without changing hit areas, theme backgrounds or unread indicators. */
+#member-app .app-header :is(.my-garage-shortcut,.tec-conditions,.chat-bubble,.icon-button[data-action="updates"],.settings-gear) > svg { display:none; }
+#member-app .app-header :is(.my-garage-shortcut,.tec-conditions,.chat-bubble,.icon-button[data-action="updates"],.settings-gear)::before {
+  content:"";
+  width:var(--art-width,29px);
+  height:var(--art-height,29px);
+  background:var(--header-art) center / contain no-repeat;
+  pointer-events:none;
+}
+.app-header .my-garage-shortcut { --header-art:url("assets/tec-header-garage.webp"); }
+.app-header .tec-conditions { --header-art:url("assets/tec-header-weather.webp"); --art-height:23.5px; }
+.app-header .chat-bubble { --header-art:url("assets/tec-header-chat.webp"); }
+.app-header .icon-button[data-action="updates"] { --header-art:url("assets/tec-header-bell.webp"); }
+.app-header .settings-gear { --header-art:url("assets/tec-header-gear.webp"); --art-width:22.5px; --art-height:22px; }
+.app-header .settings-gear::before {
+  -webkit-mask-image:radial-gradient(circle, transparent 3.75px, black 4.05px);
+  mask-image:radial-gradient(circle, transparent 3.75px, black 4.05px);
+}
+
+/* Icon positions follow the original 1200 x 221 bezel. The buttons still own all taps. */
+.dashboard-nav .nav-art {
+  position:absolute;
+  z-index:2;
+  pointer-events:none;
+  user-select:none;
+  -webkit-user-select:none;
+  filter:drop-shadow(0 1px 1px #000b);
+}
+.dashboard-nav .nav-art-home { left:7.12825%; top:27.5069%; width:5.91016%; height:29.1491%; }
+.dashboard-nav .nav-art-events { left:23.27946%; top:26.16669%; width:5.35774%; height:30.01957%; }
+.dashboard-nav .nav-art-liveMap { left:39.40215%; top:26.6958%; width:3.61238%; height:25.79392%; }
+.dashboard-nav .nav-art-members { left:54.38472%; top:27.9671%; width:7.14722%; height:27.77621%; }
+.dashboard-nav .nav-art-photos { left:71.39018%; top:28.44594%; width:5.71964%; height:27.27102%; }
+.dashboard-nav .nav-art-shop { left:87.91074%; top:27.5611%; width:5.51185%; height:26.77824%; }
+.dashboard-nav .nav-art-lit { display:none; opacity:.72; }
+.dashboard-nav[data-current="home"] .nav-art-home,
+.dashboard-nav[data-current="events"] .nav-art-events,
+.dashboard-nav[data-current="liveMap"] .nav-art-liveMap,
+.dashboard-nav[data-current="members"] .nav-art-members,
+.dashboard-nav[data-current="photos"] .nav-art-photos,
+.dashboard-nav[data-current="shop"] .nav-art-shop {
+  filter:drop-shadow(0 0 1.4px var(--red-highlight));
+}
+.dashboard-nav[data-current="home"] .nav-art-home.nav-art-lit,
+.dashboard-nav[data-current="events"] .nav-art-events.nav-art-lit,
+.dashboard-nav[data-current="liveMap"] .nav-art-liveMap.nav-art-lit,
+.dashboard-nav[data-current="members"] .nav-art-members.nav-art-lit,
+.dashboard-nav[data-current="photos"] .nav-art-photos.nav-art-lit,
+.dashboard-nav[data-current="shop"] .nav-art-shop.nav-art-lit {
+  display:block;
+  filter:url(#dashboard-nav-accent);
+}
