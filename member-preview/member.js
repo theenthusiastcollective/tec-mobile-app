@@ -1366,7 +1366,112 @@ function checkNewPassword(value) {
   if(typeof value!=='string'||[...value].length<8||!/[0-9]/.test(value))throw new Error('Use at least 8 characters, including a number.');
   if(value.length>128)throw new Error('Use no more than 128 characters.');
 }
+function showEventRecommendation() {
+  modalRequest++;
+  sheet(`<div class="form-sheet recommend-sheet">
+    ${closeButton()}
+    <h2 id="sheet-title">Recommend Event</h2>
+    <p>Send a flyer, event details or both to the TEC organizer for review.</p>
+    <form data-form="recommend-event">
+      <label class="recommend-upload">
+        <input type="file" accept="image/*" aria-label="Upload Event Flyer">
+        <img hidden alt="Selected event flyer">
+        <span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 18 5-5 3 3 5-6 6 7"/></svg><span data-flyer-label>Upload Event Flyer</span></span>
+      </label>
+      <button type="button" class="small-link" data-remove-flyer hidden>Remove flyer</button>
+      <label>Event Details
+        <textarea name="details" rows="4" maxlength="2000" placeholder="Event name, date, time, location and any other details"></textarea>
+      </label>
+      <p class="recommend-note">Your name and email are included so the organizer can reply.</p>
+      ${errorLine}
+      <button type="submit" class="action full">Send Recommendation</button>
+    </form>
+  </div>`,true);
+  const form = dialog.querySelector('[data-form="recommend-event"]');
+  const input = form.querySelector('input'), preview = form.querySelector('img');
+  const remove = form.querySelector('[data-remove-flyer]');
+  const label = form.querySelector('[data-flyer-label]');
+  const error = form.querySelector('.form-error');
+  const submit = form.querySelector('[type="submit"]');
+  const clear = () => {
+    input.value = '';
+    preview.removeAttribute('src');
+    preview.hidden = remove.hidden = true;
+    label.textContent = 'Upload Event Flyer';
+    error.textContent = '';
+  };
+  remove.onclick = clear;
+  dialog.addEventListener('close', () => { clear(); form.reset(); }, {once:true});
+  input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return clear();
+    error.textContent = '';
+    input.disabled = submit.disabled = remove.disabled = true;
+    label.textContent = 'Preparing flyer…';
+    try {
+      const jpeg = await prepareEventFlyer(file);
+      if (!dialog.open || !form.isConnected) return;
+      preview.src = jpeg;
+      preview.hidden = remove.hidden = false;
+      label.textContent = 'Replace Flyer';
+    } catch {
+      clear();
+      error.textContent = 'Choose a readable photo or screenshot under 25 MB.';
+    } finally {
+      input.disabled = submit.disabled = remove.disabled = false;
+    }
+  };
+}
+
+// Re-encode locally to remove location metadata and keep the attachment legible.
+async function prepareEventFlyer(file) {
+  if (!file.size || file.size > 25 * 1024 * 1024 || file.type === 'image/svg+xml') throw new Error();
+  const url = URL.createObjectURL(file);
+  try {
+    const photo = new Image();
+    photo.src = url;
+    await photo.decode();
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    let scale = Math.min(1, 2400 / Math.max(photo.naturalWidth, photo.naturalHeight));
+    for (const quality of [.92, .87, .8]) {
+      canvas.width = Math.max(1, Math.round(photo.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(photo.naturalHeight * scale));
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(photo, 0, 0, canvas.width, canvas.height);
+      const jpeg = canvas.toDataURL('image/jpeg', quality);
+      if (jpeg.startsWith('data:image/jpeg;base64,') && jpeg.length < 2700000) return jpeg;
+      scale *= .8;
+    }
+    throw new Error();
+  } finally { URL.revokeObjectURL(url); }
+}
+
+async function sendEventRecommendation(form) {
+  const owner = member?.id;
+  const details = form.elements.details.value.trim();
+  const flyer = form.querySelector('img').getAttribute('src')?.split(',')[1] || '';
+  if (!details && !flyer) throw new Error('Add a flyer or event details before sending.');
+  const submit = form.querySelector('[type="submit"]');
+  form.querySelector('.form-error').textContent = '';
+  submit.textContent = 'Sending…';
+  const fields = form.querySelectorAll('textarea,input,[data-remove-flyer]');
+  fields.forEach(field => field.disabled = true);
+  try {
+    const result = await request('/api/event-recommendations','POST',{details,flyer});
+    if (!result?.ok) throw new Error('TEC could not confirm receipt. Please try again.');
+    if (member?.id !== owner) return;
+    if (form.isConnected && dialog.open) dialog.close();
+    toast('Recommendation sent to TEC for review.');
+  } finally {
+    fields.forEach(field => field.disabled = false);
+    submit.textContent = 'Send Recommendation';
+  }
+}
+
 async function submitForm(form) {
+  if(form.dataset.form==='recommend-event')return sendEventRecommendation(form);
   const data=new FormData(form), id=form.dataset.id, kind=form.dataset.form;
   if(kind==='register'){
     const email=String(data.get('email')).trim().toLowerCase(), password=data.get('password');
@@ -1560,7 +1665,7 @@ const authProgressLabels = {
 document.addEventListener('submit',async event=>{
   event.preventDefault();const form=event.target;
   if(!form.dataset.form||form.dataset.saving)return;
-  form.dataset.saving='1';const submit=form.dataset.form==='vehicle'?form.querySelector('[type=submit]'):form.querySelector('button');submit.disabled=true;
+  form.dataset.saving='1';const submit=['vehicle','recommend-event'].includes(form.dataset.form)?form.querySelector('[type=submit]'):form.querySelector('button');submit.disabled=true;
   const progress = authProgressLabels[form.dataset.form];
   const originalLabel = submit.textContent;
   if (progress) {
@@ -1617,6 +1722,7 @@ document.addEventListener('click',async event=>{
   if(handleDirectChatClick(button))return;
   if(d.nav)go(d.nav);
   else if(d.filter){filter=d.filter;render();}
+  else if(d.action==='recommend-event')showEventRecommendation();
   else if(d.event)await showEvent(d.event);
   else if(d.flyer){const e=events.find(e=>e.id===d.flyer);if(e)imageView(e.title,e.thumbnail);}
   else if(d.vehicle)vehicleDetails(vehicles.find(v=>v.id===d.vehicle));
