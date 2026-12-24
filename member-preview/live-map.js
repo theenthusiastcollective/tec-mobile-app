@@ -118,6 +118,7 @@ async function prepareLiveMap(owner) {
 }
 
 function clearLiveMap(owner) {
+  dismissRoadBanner();
   if(owner&&window.TecAndroidLiveMap) void liveBridge('stop',owner).catch(()=>{});
   liveStatusToken++;
   liveOwner=null;
@@ -370,6 +371,7 @@ function liveMapPage() {
         <button type="button" class="live-map-theme" data-live-map="theme" aria-label="Switch to Daylight">☀</button>
         <button type="button" class="live-map-e85" data-live-map="e85" aria-pressed="false">E85</button>
         <button type="button" data-live-map="radar" aria-pressed="false">Radar</button>
+        <button type="button" class="tec-road-open" data-live-map="alert" aria-label="Live Alerts" title="Live Alerts" aria-haspopup="dialog"><svg class="hazard-symbol" viewBox="0 0 32 32" aria-hidden="true"><path d="M13.4 4.5Q16 0 18.6 4.5L30 25Q32 29 27.4 29H4.6Q0 29 2 25Z" fill="#cd131e" stroke="#a92216" stroke-width="1"/><path stroke="#fff4c3" stroke-linecap="round" stroke-width="3.3" d="M16 11v7.5M16 23v.15"/></svg></button>
       </div>
       <a class="live-map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
     </div>
@@ -438,6 +440,11 @@ function updateGoogleMap() {
   if(surface && clip && member && !dialog.open && !document.hidden){
     const area=surface.getBoundingClientRect().toJSON();
     const bounds=clip.getBoundingClientRect().toJSON();
+    const end=parseFloat(document.documentElement.style.getPropertyValue('--road-banner-bottom'));
+    if(end>bounds.top){
+      bounds.top=bounds.y=Math.min(end,bounds.bottom);
+      bounds.height=bounds.bottom-bounds.top;
+    }
     if(area.width>0 && area.height>0 && area.bottom>bounds.top && area.top<bounds.bottom){
       const pins=livePins().map(pin=>({id:pin.id,lat:pin.lat,lng:pin.lng,own:pin.id===member.id,
           icon:mapIcons.has(pin.icon)?pin.icon:null,
@@ -643,6 +650,7 @@ function syncLiveMap() {
 
 async function handleLiveMapClick(button) {
   const action=button.dataset.liveMap;
+  if(action==='alert'){openRoadChoices();return;}
   if(action==='member-list'){showLiveMemberList();return;}
   if(action==='toggle-size'){setLiveMapExpanded(!liveMapExpanded);return;}
   if(action==='backup'){
@@ -768,3 +776,111 @@ document.addEventListener('visibilitychange',()=>{
 setInterval(()=>{void readLiveState();},1000);
 
 setInterval(()=>{if(view==='liveMap' && !document.hidden)refreshCruisePins();},30000);
+
+// Local preview. No remote alerts or changes to the member's live state.
+const tecRoadChoices=[
+  ['police','Police Activity Ahead'],['signal','We Split Up'],
+  ['fuel','I’m stopping for gas'],['work','Construction Delay Ahead'],['watch','Be Right There']
+];
+function openRoadChoices(){
+  if(!member||dialog.open)return;
+  dismissRoadBanner();
+  modalRequest++;
+  sheet(`<div class="form-sheet private-garage-panel tec-road">
+    ${closeButton()}<h2 id="sheet-title" class="g-title">Live Alerts</h2>
+    <p>Tap an alert to preview it on this device.</p>
+    <div class="g-list">${tecRoadChoices.map(([art,label],i)=>`
+      <button type="button" class="g-entry tec-alert-card" data-road-preview="${i}">
+        ${garageArt(art)}<span>${label}</span>${garageIcon('chevron')}
+      </button>`).join('')}</div>
+    <button type="button" class="action secondary full" data-action="close-sheet">Cancel</button>
+  </div>`,true);
+  dialog.querySelector('.tec-road').addEventListener('click',event=>{
+    const button=event.target.closest('[data-road-preview]');
+    if(!button||!member)return;
+    const i=Number(button.dataset.roadPreview);
+    dialog.close();
+    showRoadBanner(i, member.name);
+  });
+}
+
+// Retain TEC Test's exact alert sound and per-member mute preference.
+const soundKey = () => 'tec-alert-audio:' + member.id;
+function roadAudioEnabled() {
+  try { return memberStorage.getItem(soundKey()) !== 'off'; } catch { return true; }
+}
+let alertAudio;
+function playRoadTone() {
+  if (!roadAudioEnabled()) return;
+  try {
+    const context = alertAudio ||= new (window.AudioContext || window.webkitAudioContext)();
+    context.resume().catch(()=>{});
+    for (const delay of [0.02,0.215,0.41]) {
+      const start = context.currentTime + delay, vol = context.createGain();
+      vol.gain.setValueAtTime(0,start);
+      vol.gain.linearRampToValueAtTime(0.43,start+.006);
+      vol.gain.linearRampToValueAtTime(0.32,start+.091);
+      vol.gain.linearRampToValueAtTime(0,start+.123);
+      vol.connect(context.destination);
+      for(const [multiple,level] of [[1,1],[2,.127],[3,.04]]){
+        const wave = context.createOscillator(), gain=context.createGain();
+        gain.gain.value=level;
+        wave.frequency.value=988*multiple;
+        wave.connect(gain).connect(vol);
+        wave.start(start); wave.stop(start+.124);
+      }
+    }
+  } catch { toast('Sound unavailable on this device.'); }
+}
+function roadAudioControl(){
+  return `<button type="button" class="tec-audio-setting" role="switch" data-road-audio aria-checked="${roadAudioEnabled()}">
+    <span>Audible Alerts</span><i aria-hidden="true"></i></button>`;
+}
+document.addEventListener('click',event=>{
+  const toggle=event.target.closest('[data-road-audio]');
+  if(!toggle||!member||!dialog.contains(toggle))return;
+  const on=!roadAudioEnabled();
+  try{memberStorage.setItem(soundKey(),on?'on':'off');}
+  catch{toast('Unable to save your sound setting.');return;}
+  toggle.setAttribute('aria-checked',String(on));
+});
+let roadExpiry, roadResize;
+function dismissRoadBanner(){
+  clearTimeout(roadExpiry);
+  roadResize?.disconnect();
+  roadResize=null;
+  const node=document.querySelector('.tec-road-banner');
+  if(!node)return;
+  node.remove();
+  document.documentElement.style.removeProperty('--road-banner-bottom');
+  scheduleGoogleMap();
+}
+function showRoadBanner(index, sender){
+  if(!member||view!=='liveMap'||document.hidden||!Number.isInteger(index)||!tecRoadChoices[index])return;
+  dismissRoadBanner();
+  const [art,label]=tecRoadChoices[index];
+  const name=String(sender||'').trim()||'TEC member';
+  const node=document.createElement('aside');
+  node.className='tec-road-banner';
+  node.setAttribute('aria-label','Live alert');
+  node.innerHTML=`${garageArt(art)}
+    <div class="tec-road-copy" role="alert" aria-atomic="true">
+      <span class="tec-road-kicker">Live Alert</span>
+      <strong>${label}</strong>
+      <small>Sent by <bdi></bdi></small>
+    </div>
+    <button type="button" aria-label="Dismiss alert">×</button>`;
+  node.querySelector('bdi').textContent=name;
+  node.querySelector('button').onclick=dismissRoadBanner;
+  document.body.appendChild(node);
+  function position(){
+    if(!node.isConnected)return;
+    document.documentElement.style.setProperty('--road-banner-bottom',Math.ceil(node.offsetTop+node.offsetHeight+7)+'px');
+    scheduleGoogleMap();
+  }
+  position();
+  if(window.ResizeObserver){roadResize=new ResizeObserver(position);roadResize.observe(node);}
+  playRoadTone();
+  roadExpiry=setTimeout(dismissRoadBanner,6000);
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)dismissRoadBanner()});

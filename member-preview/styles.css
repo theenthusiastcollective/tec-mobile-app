@@ -1552,3 +1552,91 @@ body:has(> #tec-splash.tec-intro:not([hidden])){
  .tec-build .detail .photo-arrow{top:26cqw}
  .tec-build .detail .cover:after{background:linear-gradient(transparent 26cqw,#101217cf 58cqw,#101217)}
 }
+
+/* Keep the existing card geometry. Only the image extends into the icon gutter. */
+.tec-part{position:relative;pointer-events:none}
+.tec-part::before{
+  content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:var(--part-size,100%);aspect-ratio:1;
+  background:var(--part-sheet) var(--part-x) var(--part-y) / var(--part-grid) var(--part-grid) no-repeat;
+  filter:drop-shadow(0 1px 1px #0009)
+}
+.shop-category-button .tec-part{width:24px;height:24px;--part-size:clamp(36px,10.7vw,42px)}
+.tec-build .rows summary .tec-part{--part-size:clamp(27px,8vw,31px)}
+.tec-build .mod .tec-part{width:18px;height:18px;--part-size:24px}
+.g-symbol .tec-part{--part-size:32px}
+.g-ticket .tec-part{--part-size:32px}
+.g-cover .tec-part{--part-size:44px}
+@media(max-width:360px){.g-symbol .tec-part{--part-size:27px}}
+.tec-part-flags,.tec-part-turbo,.tec-part-police,.tec-part-signal,.tec-part-fuel,.tec-part-work,.tec-part-watch,.tec-part-perks,.tec-part-sale,.tec-part-oil,.tec-part-plugs,.tec-part-brakes,.tec-part-tires{--part-sheet:url("assets/motor.webp");--part-grid:400%}
+.tec-part-flags{--part-x:66.666667%;--part-y:0%}
+.tec-part-turbo{--part-x:100%;--part-y:0%}
+.tec-part-police{--part-x:0%;--part-y:33.333333%}
+.tec-part-signal{--part-x:33.333333%;--part-y:33.333333%}
+.tec-part-fuel{--part-x:66.666667%;--part-y:33.333333%}
+.tec-part-work{--part-x:100%;--part-y:33.333333%}
+.tec-part-watch{--part-x:0%;--part-y:66.666667%}
+.tec-part-perks{--part-x:33.333333%;--part-y:66.666667%}
+.tec-part-sale{--part-x:66.666667%;--part-y:66.666667%}
+.tec-part-oil{--part-x:0%;--part-y:100%}
+.tec-part-plugs{--part-x:33.333333%;--part-y:100%}
+.tec-part-brakes{--part-x:66.666667%;--part-y:100%}
+.tec-part-tires{--part-x:100%;--part-y:100%}
+.tec-part-tools,.tec-part-transmission,.tec-part-suspension,.tec-part-engine,.tec-part-contact,.tec-part-fluid,.tec-part-gears{--part-sheet:url("assets/workshop.webp");--part-grid:300%}
+.tec-part-tools{--part-x:0%;--part-y:0%}
+.tec-part-transmission{--part-x:50%;--part-y:0%}
+.tec-part-suspension{--part-x:100%;--part-y:0%}
+.tec-part-engine{--part-x:0%;--part-y:50%}
+.tec-part-contact{--part-x:50%;--part-y:50%}
+.tec-part-fluid{--part-x:0%;--part-y:100%}
+.tec-part-gears{--part-x:50%;--part-y:100%}
+#member-app .live-map-tools .tec-road-open{padding:4px;display:grid;place-items:center;background:#ffcf00;border-color:#171717;min-height:44px}
+.tec-road-open svg{width:29px;height:29px;pointer-events:none}
+.live-map-page:not(.live-map-expanded) .live-map:not(.google-live-map,.apple-live-map){min-height:426px}
+.live-map-expanded .live-map:not(.google-live-map,.apple-live-map) .live-map-tools{bottom:80px;align-content:start;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+#sheet .tec-road p{font-size:13px;color:var(--muted);line-height:1.4;margin:0 0 12px}
+#sheet .tec-road .tec-alert-card{display:grid;grid-template-columns:clamp(42px,14vw,61px) minmax(0,1fr) 14px;align-items:center;gap:clamp(6px,2.4vw,12px);min-height:clamp(56px,16.5vw,72px);width:100%;text-align:left;padding:4px 10px 4px 7px;font:700 clamp(12px,3.55vw,16px)/1.2 Arial,sans-serif;color:#fff;letter-spacing:0}
+#sheet .tec-road button.tec-alert-card:active{border-color:var(--red-highlight);background:var(--theme-wash)}
+#sheet .tec-road .tec-part{width:100%;height:auto;aspect-ratio:1}
+#sheet .tec-road .tec-part-police{--part-size:110%}
+#sheet .tec-road .tec-alert-card>.g-icon:last-child{width:14px;color:var(--muted);transform:rotate(-90deg)}
+#sheet .tec-road>.action{margin-top:12px}
+:is(.google-live-map,.apple-live-map) .live-map-tools .tec-road-open{order:2}
+/* Consistent art gutters. Optical sizing affects only the drawing inside. */
+.tec-part:before{transform:translate(-50%,-50%) scale(var(--art-scale,1))}
+.tec-part-tools{--art-scale:1.055}
+.tec-part-oil,.tec-part-plugs{--art-scale:1.04}
+.tec-part-tires,.tec-part-brakes{--art-scale:.97}
+.tec-part-signal,.tec-part-fuel,.tec-part-watch{--art-scale:.9}
+.tec-road-banner{
+ position:fixed;z-index:40;top:max(7px,env(safe-area-inset-top));left:0;right:0;margin:auto;
+ width:min(96%,500px);min-height:94px;display:grid;align-items:center;
+ grid-template-columns:clamp(63px,19vw,92px) minmax(0,1fr) 40px;gap:clamp(5px,2vw,11px);
+ box-sizing:border-box;padding:9px 0 10px 9px;border-radius:14px;border:1px solid var(--red-highlight,#e04043);
+ background:linear-gradient(110deg,#292c32,#181b20 68%,#15161b);
+ box-shadow:inset 0 1px 0 #ffffff28,0 4px 14px #0008;
+ color:white;overflow:hidden;animation:road-in .2s ease-out both;
+}
+.tec-road-banner:after{content:"";position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--red-highlight,#f34c45);transform-origin:left center;animation:road-time 6s linear forwards}
+.tec-road-banner .tec-part{width:100%;height:auto;aspect-ratio:1}
+.tec-road-banner .tec-part-police{--art-scale:1.08}
+.tec-road-copy{min-width:0;display:grid;gap:4px;text-align:left;font-family:Arial,sans-serif}
+.tec-road-kicker{color:#ffda67;text-transform:uppercase;display:flex;align-items:center;gap:6px;letter-spacing:.11em;font:700 10px/1.15 var(--heading,Arial)}
+.tec-road-kicker:before{content:"";width:11px;height:10px;background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 4px);transform:skewX(-21deg)}
+.tec-road-copy strong{font-size:clamp(15px,4.75vw,23px);line-height:1.12;letter-spacing:-.015em;overflow-wrap:anywhere}
+.tec-road-copy small{font-size:clamp(12px,3.3vw,15px);line-height:1.2;color:#bfc4ce;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.tec-road-copy bdi{color:#f5f6fa;font-weight:700}
+.tec-road-banner button{width:40px;min-height:44px;color:#c3c7cb;font:24px/1 Arial;border:0;background:none;padding:0;cursor:pointer;align-self:start}
+@keyframes road-in{from{opacity:0;transform:translateY(-20%)}to{opacity:1;transform:translateY(0)}}
+@keyframes road-time{to{transform:scaleX(0)}}
+@media(prefers-reduced-motion:reduce){.tec-road-banner,.tec-road-banner:after{animation:none}}
+body:has(.tec-road-banner) .live-map-expanded :is(.live-map-expanded-status,.page-title){visibility:hidden}
+body:has(.tec-road-banner) .live-map-expanded .live-map:not(.google-live-map,.apple-live-map) .live-map-tools{top:max(110px,var(--road-banner-bottom,110px))}
+.settings-actions .tec-audio-setting{display:flex;justify-content:space-between;align-items:center;padding:6px 14px}
+.tec-audio-setting i{border-radius:20px;padding:3px;width:40px;background:#4a4e58;display:flex}
+.tec-audio-setting i:before{content:"";width:18px;height:18px;border-radius:50%;background:white}
+.tec-audio-setting[aria-checked=true] i{justify-content:flex-end;background:#218450}
+@media(max-width:360px){
+ .tec-road-banner{grid-template-columns:60px minmax(0,1fr) 40px;gap:5px;padding-left:7px}
+ .tec-road-banner:has(.tec-part-work) strong{font-size:clamp(14px,4.45vw,16px)}
+}

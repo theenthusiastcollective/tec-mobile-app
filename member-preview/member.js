@@ -249,6 +249,7 @@ function showSettings() {
     </fieldset>
     <div class="settings-actions">
       <button type="button" data-action="map-icons">Map Icons</button>
+      ${roadAudioControl()}
       ${window.TecAndroidPush ? '<button type="button" data-action="push-enable" disabled>Push Notifications</button>' : ''}
       <button type="button" data-action="recover">Reset Password</button>
       <button type="button" data-action="delete-account">Delete Account</button>
@@ -832,7 +833,7 @@ function buildSpecs(v){
  const rows=buildFields.map(([k,glyph,title])=>{
    const value=k==='mods'?v.mods:data[k];
    if(!value)return '';
-   const markup=`<details ${first?'open':''}><summary>${garageIcon(glyph)}${title}${garageIcon('chevron')}</summary><p>${esc(value)}</p></details>`;
+   const markup=`<details ${first?'open':''}><summary>${buildArt(k)}${title}${garageIcon('chevron')}</summary><p>${esc(value)}</p></details>`;
    first=false;return markup;
  }).join('');
  return (gauges.length?`<div class="stats ${gauges.length===1?'single':''}">${gauges.join('')}</div>`:'')+
@@ -910,7 +911,7 @@ function shopPage() {
   const categories=[['perks','Member Perks','memberPerks',perkSubtitle],['garageSale','Garage Sale','garageSale','Buy and Sell Vehicles and Parts']];
   return `<section class="page shop-page"><h1 class="page-title">Shop</h1>
     <div class="shop-category-list">
-      ${categories.map(([id,label,glyph,subtext])=>`<button type="button" class="action secondary shop-category-button" data-nav="${id}">${icon(glyph)}<span class="shop-category-copy"><span>${label}</span><small>${esc(subtext)}</small></span></button>`).join('')}
+      ${categories.map(([id,label,glyph,subtext])=>`<button type="button" class="action secondary shop-category-button" data-nav="${id}">${garageArt(id==='perks'?'perks':'sale')}<span class="shop-category-copy"><span>${label}</span><small>${esc(subtext)}</small></span></button>`).join('')}
     </div><h2 class="page-title shop-merch-heading">TEC Merch</h2><a class="shop-merch-card" href="https://theenthusiastcollective.printify.me/" aria-label="Shop TEC merch on Printify">
         <img src="assets/tec-merch-shirts.webp" width="1536" height="1152" alt="Black TEC logo and Break the Warranty T-shirts">
         <span class="shop-merch-button">Shop</span>
@@ -1053,6 +1054,7 @@ function render() {
   if(view==='garageSale')void loadSaleListings();
 }
 function go(next) {
+  if(next!=='liveMap')dismissRoadBanner();
   if(!Object.hasOwn(views,next))return;
   if(view==='home'&&next!=='home')modalRequest++;
   if(next==='liveMap'&&view!=='liveMap')liveMapExpanded=Boolean(window.TecAndroidLiveMap);
@@ -1139,7 +1141,7 @@ function vehicleForm(v={}) {
     <div class="section"><h2>Performance</h2><span class="subtle">Optional</span></div>
     <div class="metal box"><div class="fields two">${metric('power','Wheel horsepower','WHP')}${metric('torque','Torque (lb-ft)','lb-ft')}</div></div>
     <div class="section"><h2>Build details</h2><span class="subtle">Optional</span></div>
-    <div class="metal rows">${buildFields.map(([k,glyph,label,hint])=>`<label class="mod group"><span>${garageIcon(glyph)}${label}</span><textarea rows="3" name="${k}" maxlength="1800" placeholder="${hint}"></textarea></label>`).join('')}</div>
+    <div class="metal rows">${buildFields.map(([k,glyph,label,hint])=>`<label class="mod group"><span>${buildArt(k)}${label}</span><textarea rows="3" name="${k}" maxlength="1800" placeholder="${hint}"></textarea></label>`).join('')}</div>
     <div class="section"><h2>Photos</h2></div>
     <div class="metal box"><label>Add vehicle photos<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" multiple></label>
     ${thumbnails?`<div class="gallery-grid">${thumbnails}</div>`:''}

@@ -36,7 +36,7 @@ function saleCard(listing) {
   const id=esc(listing.id);
   return `<article class="g-entry g-listing">
     <button type="button" data-sale-listing="${id}">
-      ${adTypeBar(listing)}<span class="g-cover">${photos.length?photos.map(src=>`<img src="${esc(src)}" loading="lazy" alt="">`).join(''):garageIcon('tag')}</span>
+      ${adTypeBar(listing)}<span class="g-cover">${photos.length?photos.map(src=>`<img src="${esc(src)}" loading="lazy" alt="">`).join(''):garageArt('sale')}</span>
       <span class="g-ad-title">${esc(listing.title)}</span><strong>${adPrice(listing)}</strong>
       <span class="g-seller">${garageIcon('person')}${listing.status==='sold'?'Sold':esc(listing.sellerName)}${garageIcon('chevron')}</span>
     </button>
