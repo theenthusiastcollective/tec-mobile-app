@@ -95,6 +95,7 @@ final class TecGoogleMap {
     void handle(JSONObject message, JavaScriptReplyProxy reply) throws JSONException {
         this.reply = reply;
         switch (message.getString("action")) {
+            case "cover": cover(); break;
             case "hide": hide(); break;
             case "update": show(message); break;
             case "zoom":
@@ -428,6 +429,15 @@ final class TecGoogleMap {
         paint.setColor(0xff211600);
         canvas.drawText(label, 9 * density, (height - paint.ascent() - paint.descent()) / 2, paint);
         return bitmap;
+    }
+
+    // A temporary alert should not remove and rebuild all markers on the UI thread.
+    private void cover() {
+        lastUpdate = null;
+        if (overlay != null) {
+            overlay.removeCallbacks(loadTimeout);
+            overlay.setVisibility(View.INVISIBLE);
+        }
     }
 
     void hide() {

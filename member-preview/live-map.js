@@ -349,6 +349,7 @@ function focusLiveMember(id) {
 }
 
 function liveMapPage() {
+  prepareRoadMenu();
   refreshCruisePins();
   return `<section class="page live-map-page${liveMapExpanded?' live-map-expanded':''}" aria-label="Live Map"><h1 class="page-title">Live Map</h1>
     <button class="action full" type="button" data-live-map="share">Go Live</button>
@@ -438,7 +439,10 @@ function updateGoogleMap() {
   if(!googleMapAvailable)return;
   const surface=$('.google-live-map .live-map-native-surface');
   const clip=$('.live-map-expanded')||$('#app-scroll');
-  let update={action:'hide'};
+  // Keep the map ready behind a live alert. Leaving the map, going offline
+  // or backgrounding the app must still discard the markers as usual.
+  let update=surface && clip && member && !document.hidden && liveState.mode==='live'
+    && dialog.open && dialog.querySelector('.tec-road') ? {action:'cover'} : {action:'hide'};
   if(surface && clip && member && !dialog.open && !document.hidden){
     const area=surface.getBoundingClientRect().toJSON();
     const bounds=clip.getBoundingClientRect().toJSON();
@@ -469,6 +473,10 @@ function updateGoogleMap() {
       }
     }
   }
+  postMapUpdate(update);
+}
+
+function postMapUpdate(update) {
   const payload=JSON.stringify(update);
   if(payload!==lastGoogleMapUpdate){
     lastGoogleMapUpdate=payload;
@@ -606,6 +614,7 @@ function changeMapZoom(delta) {
 }
 
 function syncLiveMap() {
+  syncRoadMenu();
   updateLiveMemberList();
   const phase=pendingLiveStart&&liveState.mode==='off'?'starting':liveState.mode;
   const active=phase!=='off';
@@ -815,29 +824,57 @@ async function sendLiveAlert(index){
     const reply=await request('/api/road-alerts','POST',{kind,ticket});
     if(member?.id===owner)toast(reply.ok?'Live alert sent.':'Unable to send alert.');
   }catch(e){if(member?.id===owner)toast(e.message||'Unable to send alert.');}
-  finally{roadSending=false;}
+  finally{roadSending=false;syncRoadMenu();}
 }
 const tecRoadChoices=[
   ['police','Police Activity Ahead'],['signal','We Split Up'],
   ['fuel','I’m stopping for gas'],['work','Construction Delay Ahead'],['watch','Be Right There']
 ];
-function openRoadChoices(){
-  if(!member||dialog.open||roadSending)return;
-  if(!roadTicket()){toast('Go live and wait for the map to connect before sending an alert.');return;}
-  dismissRoadBanner();
-  modalRequest++;
-  sheet(`<div class="form-sheet private-garage-panel tec-road">
+let roadMenuHTML, roadMenuArt;
+function prepareRoadMenu(){
+  if(roadMenuHTML)return;
+  roadMenuHTML=`<div class="form-sheet private-garage-panel tec-road">
     ${closeButton()}<h2 id="sheet-title" class="g-title">Live Alerts</h2>
-    <p>Tap to share an alert with nearby live members.</p>
+    <p role="status" data-road-status></p>
     <div class="g-list">${tecRoadChoices.map(([art,label],i)=>`
       <button type="button" class="g-entry tec-alert-card" data-road-choice="${i}">
         ${garageArt(art)}<span>${label}</span>${garageIcon('chevron')}
       </button>`).join('')}</div>
     <button type="button" class="action secondary full" data-action="close-sheet">Cancel</button>
-  </div>`,true);
+  </div>`;
+  // Decode the bundled icon sheet while entering the map, never on the tap path.
+  roadMenuArt=new Image();
+  roadMenuArt.decoding='async';
+  roadMenuArt.src='assets/motor.webp';
+  roadMenuArt.decode?.().catch(()=>{});
+}
+
+function syncRoadMenu(){
+  if(!dialog.open)return;
+  const status=dialog.querySelector('[data-road-status]');
+  if(!status)return;
+  const ready=!roadSending && Boolean(roadTicket());
+  const message=roadSending?'Sending your previous alert…':ready
+    ?'Tap to share an alert with nearby live members.'
+    :liveState.mode==='off'?'Go live to send an alert.':'Waiting for the live map to connect…';
+  if(status.textContent===message)return;
+  status.textContent=message;
+  for(const button of dialog.querySelectorAll('[data-road-choice]'))button.disabled=!ready;
+}
+
+function openRoadChoices(){
+  if(!member||dialog.open||document.hidden||view!=='liveMap')return;
+  prepareRoadMenu();
+  // Send this before modal layout. A map covering the WebView can delay
+  // requestAnimationFrame, especially with the full-screen native controls.
+  if(googleMapAvailable)postMapUpdate({action:liveState.mode==='live'?'cover':'hide'});
+  dismissRoadBanner();
+  modalRequest++;
+  sheet(roadMenuHTML,true);
+  syncRoadMenu();
   dialog.querySelector('.tec-road').addEventListener('click',event=>{
     const button=event.target.closest('[data-road-choice]');
-    if(!button||!member)return;
+    if(!button||button.disabled||!member||roadSending||!roadTicket())return;
     const i=Number(button.dataset.roadChoice);
     dialog.close();
     void sendLiveAlert(i);
