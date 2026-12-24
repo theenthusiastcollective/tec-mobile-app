@@ -28,6 +28,19 @@ function nav(){
       const artwork=$('#dashboard-live-overlay-template');
       if (artwork) tabbar.append(artwork.content.cloneNode(true));
     }
+    if (isMemberApp) {
+      // Keep the full-color art above both platforms' LIVE face and tint only the active overlay.
+      for (const id of Object.keys(labels)) {
+        const art = document.createElement('img');
+        art.className = 'nav-art nav-art-' + id;
+        art.alt = '';
+        art.draggable = false;
+        art.src = 'assets/tec-nav-' + id.toLowerCase() + '.webp';
+        const lit = art.cloneNode(false);
+        lit.classList.add('nav-art-lit');
+        tabbar.append(art, lit);
+      }
+    }
   }
   for (const tab of tabbar.querySelectorAll('.tab')) {
     if (tab.dataset.nav===current) tab.setAttribute('aria-current','page');
