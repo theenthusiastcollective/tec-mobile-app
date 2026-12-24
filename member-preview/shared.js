@@ -103,15 +103,25 @@ Object.assign(garagePaths,{
 function garageIcon(name) {
   return `<svg class="g-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${garagePaths[name]||garagePaths.shop}"/></svg>`;
 }
+// The artwork is decorative. Keep each original icon slot and accessible label.
+function garageArt(name) {
+  return `<span class="g-icon tec-part tec-part-${name}" aria-hidden="true"></span>`;
+}
+function buildArt(key) {
+  const name={engine:'turbo',drive:'transmission',suspension:'suspension',wheels:'tires',mods:'flags'}[key];
+  return garageArt(name||'tools');
+}
 function garageGlyph(label, fallback='shop') {
   const match=[
-    [/oil change|lubric/i,'oil'],[/spark plug|ignition/i,'plug'],[/brake/i,'brakes'],
-    [/tires?|wheels?|rotation|alignment|balance/i,'wheel'],[/coolant|fluid|flush/i,'drop'],
-    [/transmission|differential|driveline|gearbox/i,'gear'],[/tune|tuning|performance|dyno|upgrade/i,'gauge'],
-    [/fabrication|weld|exhaust/i,'weld'],[/detail|ceramic|paint|wash/i,'spark'],[/electric|battery/i,'bolt'],
-    [/repair|service|install|mechanic/i,'wrench']
+    [/coolant|anti[- ]?freeze|cooling system|radiator/i,'coolant'],
+    [/transmission|gearbox|clutch/i,'transmission'],[/differential|driveline/i,'gears'],
+    [/oil change|engine oil|lubric/i,'oil'],[/spark plug|ignition/i,'plugs'],[/brake/i,'brakes'],
+    [/suspension|coilovers?|struts?|shocks?/i,'suspension'],
+    [/tires?|wheels?|rotation|alignment|balance/i,'tires'],[/fluid|flush/i,'fluid'],
+    [/tune|tuning|performance|dyno|upgrade|turbo/i,'turbo'],[/engine|motor rebuild/i,'engine'],
+    [/fabrication|weld|exhaust|detail|ceramic|paint|wash|electric|battery|repair|service|install|mechanic/i,'tools']
   ].find(([test])=>test.test(label));
-  return garageIcon(match?.[1]||fallback);
+  return garageArt(match?.[1]||(fallback==='shop'?'contact':'tools'));
 }
 function garageSearch(id,placeholder) {
   return `<div class="g-search">${garageIcon('search')}<input id="${id}" type="search" autocomplete="off" placeholder="${placeholder}" aria-label="${placeholder}"></div>`;
@@ -136,7 +146,7 @@ function offerBadge(title){
   const deal=title.trim().match(/^(?:save\s+)?(\$\d+(?:\.\d{1,2})?|\d+(?:\.\d+)?%)\s+(off|discount|savings)\b/i);
   if(deal&&deal[1].length<=5)return `<b>${esc(deal[1])}</b><small>OFF</small>`;
   if(/^free\b/i.test(title.trim()))return '<b class="g-free">FREE</b>';
-  return garageIcon('pass');
+  return garageArt('perks');
 }
 function perkRow(p){
   const image=/^\/api\/media\/[A-Za-z0-9_-]+$/.test(p.imageUrl||'')?
@@ -153,7 +163,7 @@ function perkRow(p){
   return `<details class="g-entry g-perk" name="tec-perks">
     <summary><span class="g-ticket">${badge}</span>
       <span class="g-label"><strong>${esc(p.business)}</strong><span class="g-meta">${garageGlyph(sub||p.business)}${esc(sub||p.title)}</span>
-      ${sub&&badge===garageIcon('pass')?`<span class="g-meta">${esc(p.title)}</span>`:''}</span>
+      ${sub&&badge===garageArt('perks')?`<span class="g-meta">${esc(p.title)}</span>`:''}</span>
       ${garageIcon('chevron')}</summary>
     <div class="g-more"><strong>${esc(p.title)}</strong>${image}
       ${p.description?`<p>${esc(p.description)}</p>`:''}

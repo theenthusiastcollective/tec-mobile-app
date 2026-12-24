@@ -7,6 +7,10 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ScrollView;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -25,6 +29,7 @@ final class TecMapControls extends FrameLayout {
     private final TextView countdown;
     private final LinearLayout header;
     private final LinearLayout tools;
+    private final ScrollView toolRail;
     private final LinearLayout actions;
     private final Consumer<String> action;
 
@@ -48,7 +53,13 @@ final class TecMapControls extends FrameLayout {
         skipCountdown.setVisibility(GONE);
         header.addView(skipCountdown);
 
-        tools = column(Gravity.TOP | Gravity.END, 10, 118);
+        toolRail = new ScrollView(context);
+        tools = new LinearLayout(context);
+        tools.setOrientation(LinearLayout.VERTICAL);
+        toolRail.addView(tools, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        LayoutParams railBounds = new LayoutParams(dp(88), LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
+        railBounds.setMarginEnd(dp(10));
+        addView(toolRail, railBounds);
         tools.addView(control("RETURN", "Return to normal map view", "toggle-size"));
         tools.addView(control("+", "Zoom in", "zoom-in"));
         tools.addView(control("−", "Zoom out", "zoom-out"));
@@ -62,6 +73,9 @@ final class TecMapControls extends FrameLayout {
         tools.addView(e85);
         radar = control("Radar", "Weather radar", "radar");
         tools.addView(radar);
+        Button alert = control("", "Alerts", "alert");
+        alert.setBackground(panel(0xffffcf12, 0xffffe888));
+        tools.addView(alert);
 
         actions = column(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 12, 12);
         actions.getLayoutParams().width = LayoutParams.MATCH_PARENT;
@@ -99,6 +113,20 @@ final class TecMapControls extends FrameLayout {
         radar.setContentDescription(controls.optBoolean("radar") ? "Hide weather radar" : "Show weather radar");
     }
 
+    @Override protected void onMeasure(int width, int height) {
+        super.onMeasure(width, height);
+        // Constrain the tool rail to the space between the countdown and the live actions.
+        int available = getMeasuredHeight() - header.getMeasuredHeight() - actions.getMeasuredHeight() - dp(36);
+        toolRail.measure(MeasureSpec.makeMeasureSpec(dp(88), MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(Math.max(0, available), MeasureSpec.AT_MOST));
+    }
+
+    @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        int y = header.getBottom() + dp(8);
+        toolRail.layout(toolRail.getLeft(), y, toolRail.getRight(), y + toolRail.getMeasuredHeight());
+    }
+
     int headerBottom() {
         return header.getBottom();
     }
@@ -128,7 +156,7 @@ final class TecMapControls extends FrameLayout {
     }
 
     private Button control(String text, String description, String command) {
-        Button button = new Button(getContext());
+        Button button = "alert".equals(command) ? new AlertButton(getContext()) : new Button(getContext());
         button.setAllCaps(false);
         button.setText(text);
         button.setContentDescription(description);
@@ -143,6 +171,33 @@ final class TecMapControls extends FrameLayout {
         bounds.bottomMargin = dp(4);
         button.setLayoutParams(bounds);
         return button;
+    }
+
+    private static final class AlertButton extends Button {
+        private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path triangle = new Path();
+        AlertButton(Context context) {
+            super(context);
+            triangle.moveTo(0, -14);
+            triangle.lineTo(15, 12);
+            triangle.lineTo(-15, 12);
+            triangle.close();
+            ink.setStrokeCap(Paint.Cap.ROUND);
+        }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            canvas.save();
+            canvas.translate(getWidth() / 2f, getHeight() / 2f);
+            float density = getResources().getDisplayMetrics().density;
+            canvas.scale(density, density);
+            ink.setColor(0xffcf1321);
+            canvas.drawPath(triangle, ink);
+            ink.setColor(0xfffff6ce);
+            ink.setStrokeWidth(3);
+            canvas.drawLine(0, -5, 0, 2, ink);
+            canvas.drawCircle(0, 7, 1.6f, ink);
+            canvas.restore();
+        }
     }
 
     private GradientDrawable panel(int fill, int stroke) {
