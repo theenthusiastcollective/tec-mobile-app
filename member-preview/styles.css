@@ -1821,3 +1821,27 @@ body:has(.tec-road-banner) .live-map-expanded .live-map:not(.google-live-map,.ap
 }
 
 .tec-intro.welcome-scenic .intro-area > span:only-child{white-space:nowrap;overflow-wrap:normal;word-break:normal}
+
+/* Event recommendations */
+.page .event-filters{margin:0 0 9px}
+.page .event-filters button{font-size:clamp(11px,3.45vw,14px)}
+.recommend-open,.recommend-upload>span{display:flex;align-items:center;justify-content:center;gap:10px;font-family:var(--heading);font-size:clamp(11px,3.15vw,14px);white-space:nowrap;color:white}
+.recommend-open{width:100%;min-height:44px;background:linear-gradient(#252930,#12151a 55%,#0c0e12);border:1px solid var(--theme-outline,var(--brand-red));box-shadow:inset 0 1px #ffffff20,0 2px 4px #0006;border-radius:9px}
+.recommend-open:active,.recommend-upload:active{background:var(--red-mid)}
+.recommend-open svg,.recommend-upload svg{width:22px;height:22px;stroke:var(--red-highlight);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.recommend-open+.event-day{margin-top:17px}
+.form-sheet.recommend-sheet{padding:20px}
+.form-sheet.recommend-sheet h2{margin:32px 0 10px}
+.form-sheet.recommend-sheet p:not(.form-error){font-size:15px;color:#d5d8df;line-height:1.45}
+.form-sheet.recommend-sheet label{color:white;font-size:15px;margin:16px 0 12px}
+.form-sheet.recommend-sheet textarea{margin-top:9px;padding:12px;font:16px/1.4 Arial,sans-serif;resize:vertical;background:#0b0d10}
+.form-sheet.recommend-sheet textarea::placeholder{color:#a7acb8}
+.recommend-sheet .recommend-upload{position:relative;background:#191d23;cursor:pointer;border:1px dashed var(--red-highlight);border-radius:10px;padding:18px 4px}
+.recommend-sheet .recommend-upload:focus-within{outline:2px solid #fff}
+.recommend-sheet .recommend-upload input{opacity:0;position:absolute;inset:0;margin:0;height:100%;cursor:pointer}
+.recommend-upload img:not([hidden]){display:block;width:100%;max-height:180px;object-fit:contain;margin-bottom:12px}
+.recommend-sheet [data-remove-flyer]:not([hidden]){display:block;margin:-8px auto 0;min-height:36px;color:white}
+.recommend-sheet [hidden]{display:none!important}
+.form-sheet.recommend-sheet p.recommend-note{font-size:13px;color:#b6bbc6}
+.recommend-sheet .form-error:empty{display:none}
+.recommend-sheet .action.full{font-size:clamp(11px,3.45vw,14px);white-space:nowrap;padding:12px 6px;margin-top:10px}
