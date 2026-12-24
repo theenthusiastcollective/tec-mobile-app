@@ -1216,6 +1216,7 @@ private final class TecAppleMap: NSObject, @preconcurrency MKMapViewDelegate, @p
 private final class TecAppleMapControls {
     private let header = UIStackView()
     private let tools = UIStackView()
+    private let toolRail = UIScrollView()
     private let actions = UIStackView()
     private let status = UILabel()
     private let countdown = UILabel()
@@ -1237,6 +1238,13 @@ private final class TecAppleMapControls {
             stack.isHidden = true
             host.addSubview(stack)
         }
+        toolRail.translatesAutoresizingMaskIntoConstraints = false
+        toolRail.isHidden = true
+        host.addSubview(toolRail)
+        toolRail.addSubview(tools)
+        let preferredHeight = toolRail.heightAnchor.constraint(equalTo: tools.heightAnchor)
+        preferredHeight.priority = UILayoutPriority(249)
+        preferredHeight.isActive = true
         let title = UILabel()
         style(title, size: 18, weight: .bold)
         title.text = "Live Map"
@@ -1249,8 +1257,15 @@ private final class TecAppleMapControls {
         returnButton.accessibilityLabel = "Return to normal map view"
         let recenter = button("◎", command: "recenter")
         recenter.accessibilityLabel = "Recenter and follow your location"
+        let alertButton = button("", command: "alert")
+        alertButton.setImage(UIImage(systemName: "exclamationmark.triangle.fill",
+                                     withConfiguration: UIImage.SymbolConfiguration(pointSize: 24)), for: .normal)
+        alertButton.accessibilityLabel = "Alerts"
+        alertButton.tintColor = UIColor(red: 0.81, green: 0.07, blue: 0.13, alpha: 1)
+        alertButton.backgroundColor = .systemYellow
+        alertButton.layer.borderColor = UIColor.systemYellow.cgColor
         for item in [returnButton, button("+", command: "zoom-in"), button("−", command: "zoom-out"),
-                     recenter, satellite, theme, e85, radar] { tools.addArrangedSubview(item) }
+                     recenter, satellite, theme, e85, radar, alertButton] { tools.addArrangedSubview(item) }
         tools.arrangedSubviews[1].accessibilityLabel = "Zoom in"
         tools.arrangedSubviews[2].accessibilityLabel = "Zoom out"
         for item in [backup, button("Who’s Live", command: "member-list"), sharing] { actions.addArrangedSubview(item) }
@@ -1258,9 +1273,15 @@ private final class TecAppleMapControls {
             header.topAnchor.constraint(equalTo: host.topAnchor, constant: 8),
             header.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: 12),
             header.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: -12),
-            tools.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 20),
-            tools.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: -10),
-            tools.widthAnchor.constraint(equalToConstant: 88),
+            toolRail.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 8),
+            toolRail.bottomAnchor.constraint(lessThanOrEqualTo: actions.topAnchor, constant: -8),
+            toolRail.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: -10),
+            toolRail.widthAnchor.constraint(equalToConstant: 88),
+            tools.leadingAnchor.constraint(equalTo: toolRail.contentLayoutGuide.leadingAnchor),
+            tools.trailingAnchor.constraint(equalTo: toolRail.contentLayoutGuide.trailingAnchor),
+            tools.topAnchor.constraint(equalTo: toolRail.contentLayoutGuide.topAnchor),
+            tools.bottomAnchor.constraint(equalTo: toolRail.contentLayoutGuide.bottomAnchor),
+            tools.widthAnchor.constraint(equalTo: toolRail.frameLayoutGuide.widthAnchor),
             actions.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: 12),
             actions.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: -12),
             actions.bottomAnchor.constraint(equalTo: host.bottomAnchor, constant: -12)
@@ -1268,6 +1289,7 @@ private final class TecAppleMapControls {
     }
 
     func update(_ controls: [String: Any]?, satellite useSatellite: Bool, daylight: Bool) {
+        toolRail.isHidden = controls == nil
         for stack in [header, tools, actions] { stack.isHidden = controls == nil }
         guard let controls else { return }
         status.text = controls["status"] as? String

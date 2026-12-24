@@ -267,6 +267,7 @@ function showSettings() {
     </fieldset>
     <div class="settings-actions">
       <button type="button" data-action="map-icons">Map Icons</button>
+      ${roadAudioControl()}
       ${pushSupported ? '<button type="button" data-action="push-enable" disabled>Push Notifications</button>' : ''}
       <button type="button" data-action="recover">Reset Password</button>
       <button type="button" data-action="delete-account">Delete Account</button>
@@ -526,8 +527,9 @@ function showRegistration() {
     <form data-form="register">
       <label>Display name<input name="displayName" autocomplete="nickname" maxlength="80" required></label>
       <label>Email<input type="email" name="email" autocomplete="email" required></label>
-      <label>Password<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
-      <label>Confirm password<input type="password" name="confirm" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+      <p>Use at least 8 characters, including a number.</p>
+      <label>Password<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+      <label>Confirm password<input type="password" name="confirm" autocomplete="new-password" minlength="8" maxlength="128" required></label>
       <label><input type="checkbox" name="localParticipationAgreement" required>
         I confirm that I live in the Palm Beaches, Martin County, St. Lucie County, or the surrounding area, and plan to participate in TEC group activities.
       </label>
@@ -572,9 +574,9 @@ function showRecoveryLink(token = '') {
 function showNewPassword(email) {
   sheet(`<div class="form-sheet">${closeButton()}<h2 id="sheet-title">Choose a new password</h2>
     <p>${esc(email)}</p><form data-form="new-password">
-    <label>New password<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
-    <label>Confirm password<input type="password" name="confirm" autocomplete="new-password" minlength="12" maxlength="128" required></label>
-    <p>Use at least 12 characters.</p>${errorLine}<button class="action full">Save password</button></form></div>`, true);
+    <label>New password<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+    <label>Confirm password<input type="password" name="confirm" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+    <p>Use at least 8 characters, including a number.</p>${errorLine}<button class="action full">Save password</button></form></div>`, true);
   dialog.querySelector('form').recoveryEmail = email;
 }
 function tokenFromResetLink(value) {
@@ -817,25 +819,31 @@ function membersPage(){
 garagePaths.camera='M3 6h5l2-3h4l2 3h5v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z';
 garagePaths.reset='M4 11a8 8 0 1 1 2 7M4 5v6h6';
 garagePaths.engine='M1 10v6M4 13H1M4 9h3l2-3h7v3h3v3h2V9h2v10h-2v-3h-2v3H9l-3-3H4zM12 6V3M9 3h6';
-function buildDial(n,unit){
+function buildDial(n,unit,inset=false){
  const reading=Number(n).toLocaleString('en-US');
  const size=reading.length>7?' long':reading.includes(',')?' compact':'';
  let frac=Math.min(1,n/(unit==='WHP'?2000:1500)),ticks='';
  for(let i=0;i<=36;i++){let a=(i*180/36)-90;ticks+='<path d="M80 8V'+(i%6?13:17)+'" transform="rotate('+a+' 80 78)" stroke="'+(i/36<=frac?'var(--hot)':'#707683')+'" stroke-width="'+(i%6?1:1.7)+'"/>'}
- return '<div class="dial"><svg viewBox="0 0 160 84" aria-hidden="true">'+ticks+'<path d="M22 78a58 58 0 0 1 116 0" stroke="#373d48" stroke-width="5"/><path d="M22 78a58 58 0 0 1 116 0" pathLength="100" stroke-dasharray="'+(100*frac)+' 100" stroke-width="5" class="lit"/></svg><div class="reading'+size+'"><b>'+reading+'</b><small>'+unit+'</small></div></div>'
+ // Size from the formatted reading, including commas and fractional digits.
+ const fontSize=reading.length<=3?24:reading.length<=5?20.5:reading.length<=7?17:14;
+ const face=inset?`<g class="dial-copy"><text class="dial-value" x="79" y="59" font-size="${fontSize}">${esc(reading)}</text><text class="dial-unit" x="80" y="76">${unit}</text></g>`:'';
+ const accessibility=inset?` role="img" aria-label="${esc(reading)} ${unit}"`:'';
+ const label=inset?'':'<div class="reading'+size+'"><b>'+reading+'</b><small>'+unit+'</small></div>';
+ return '<div class="dial"'+accessibility+'><svg viewBox="0 0 160 84" aria-hidden="true">'+ticks+'<path d="M22 78a58 58 0 0 1 116 0" stroke="#373d48" stroke-width="5"/><path d="M22 78a58 58 0 0 1 116 0" pathLength="100" stroke-dasharray="'+(100*frac)+' 100" stroke-width="5" class="lit"/>'+face+'</svg>'+label+'</div>'
 }
 function buildSpecs(v){
  const data=v.build||{};
- const gauges=[data.power!=null?buildDial(data.power,'WHP'):'',data.torque!=null?buildDial(data.torque,'LB-FT'):''].filter(Boolean);
- let first=true;
+ const gauges=[data.power!=null?buildDial(data.power,'WHP',v.personal):'',data.torque!=null?buildDial(data.torque,'LB-FT',v.personal):''].filter(Boolean);
+ let first=!v.personal;
  const rows=buildFields.map(([k,glyph,title])=>{
    const value=k==='mods'?v.mods:data[k];
    if(!value)return '';
-   const markup=`<details ${first?'open':''}><summary>${garageIcon(glyph)}${title}${garageIcon('chevron')}</summary><p>${esc(value)}</p></details>`;
+   const caption=v.personal?`<span class="build-key">${esc(title)}</span>`:title;
+   const markup=`<details ${first?'open':''}><summary>${buildArt(k)}${caption}${garageIcon('chevron')}</summary><p>${esc(value)}</p></details>`;
    first=false;return markup;
  }).join('');
  return (gauges.length?`<div class="stats ${gauges.length===1?'single':''}">${gauges.join('')}</div>`:'')+
-   (rows?`<div class="section"><h2>Build details</h2></div><div class="metal rows">${rows}</div>`:'');
+   (rows?`<div class="section"><h2>Build details</h2></div><div class="${v.personal?'build-cards':'metal rows'}">${rows}</div>`:'');
 }
 function showMemberGarage(id,firstId){
  const g=memberGarages.find(item=>item.id===id);if(!g)return;
@@ -909,7 +917,7 @@ function shopPage() {
   const categories=[['perks','Member Perks','memberPerks',perkSubtitle],['garageSale','Garage Sale','garageSale','Buy and Sell Vehicles and Parts']];
   return `<section class="page shop-page"><h1 class="page-title">Shop</h1>
     <div class="shop-category-list">
-      ${categories.map(([id,label,glyph,subtext])=>`<button type="button" class="action secondary shop-category-button" data-nav="${id}">${icon(glyph)}<span class="shop-category-copy"><span>${label}</span><small>${esc(subtext)}</small></span></button>`).join('')}
+      ${categories.map(([id,label,glyph,subtext])=>`<button type="button" class="action secondary shop-category-button" data-nav="${id}">${garageArt(id==='perks'?'perks':'sale')}<span class="shop-category-copy"><span>${label}</span><small>${esc(subtext)}</small></span></button>`).join('')}
     </div><h2 class="page-title shop-merch-heading">TEC Merch</h2><a class="shop-merch-card" href="https://theenthusiastcollective.printify.me/" aria-label="Shop TEC merch on Printify">
         <img src="assets/tec-merch-shirts.webp" width="1536" height="1152" alt="Black TEC logo and Break the Warranty T-shirts">
         <span class="shop-merch-button">Shop</span>
@@ -1052,6 +1060,7 @@ function render() {
   if(view==='garageSale')void loadSaleListings();
 }
 function go(next) {
+  if(next!=='liveMap')dismissRoadBanner();
   if(!Object.hasOwn(views,next))return;
   if(view==='home'&&next!=='home')modalRequest++;
   if(next==='liveMap'&&view!=='liveMap')liveMapExpanded=Boolean(liveMapBridge);
@@ -1138,7 +1147,7 @@ function vehicleForm(v={}) {
     <div class="section"><h2>Performance</h2><span class="subtle">Optional</span></div>
     <div class="metal box"><div class="fields two">${metric('power','Wheel horsepower','WHP')}${metric('torque','Torque (lb-ft)','lb-ft')}</div></div>
     <div class="section"><h2>Build details</h2><span class="subtle">Optional</span></div>
-    <div class="metal rows">${buildFields.map(([k,glyph,label,hint])=>`<label class="mod group"><span>${garageIcon(glyph)}${label}</span><textarea rows="3" name="${k}" maxlength="1800" placeholder="${hint}"></textarea></label>`).join('')}</div>
+    <div class="metal rows">${buildFields.map(([k,glyph,label,hint])=>`<label class="mod group"><span>${buildArt(k)}${label}</span><textarea rows="3" name="${k}" maxlength="1800" placeholder="${hint}"></textarea></label>`).join('')}</div>
     <div class="section"><h2>Photos</h2></div>
     <div class="metal box"><label>Add vehicle photos<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" multiple></label>
     ${thumbnails?`<div class="gallery-grid">${thumbnails}</div>`:''}
@@ -1352,10 +1361,15 @@ async function upload(file,kind,eventId,caption) {
   if (caption) body.set('caption',caption);
   return request('/api/uploads','POST',body);
 }
+function checkNewPassword(value) {
+  if(typeof value!=='string'||[...value].length<8||!/[0-9]/.test(value))throw new Error('Use at least 8 characters, including a number.');
+  if(value.length>128)throw new Error('Use no more than 128 characters.');
+}
 async function submitForm(form) {
   const data=new FormData(form), id=form.dataset.id, kind=form.dataset.form;
   if(kind==='register'){
     const email=String(data.get('email')).trim().toLowerCase(), password=data.get('password');
+    checkNewPassword(password);
     if(password!==data.get('confirm'))throw new Error('Your passwords do not match.');
     const result=await request('/api/auth/signup','POST',{
       email,password,displayName:data.get('displayName'),localParticipationAgreement:data.has('localParticipationAgreement')
@@ -1427,7 +1441,7 @@ async function submitForm(form) {
   }
   if(kind==='new-password'){
     const password=data.get('password');
-    if([...password].length<12 || password.length>128)throw new Error('Use 12 to 128 characters.');
+    checkNewPassword(password);
     if(password!==data.get('confirm'))throw new Error('Your passwords do not match.');
     await request('/api/auth/password','POST',{password,recoveryEmail:form.recoveryEmail});
     memberStorage.removeItem(recoveryKey);
