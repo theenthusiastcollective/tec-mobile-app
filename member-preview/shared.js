@@ -245,58 +245,10 @@ const introIcons={
   "Price tag": "<svg aria-hidden=\"true\" viewBox=\"-1 -1 34 34\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 5Q3 3 5 3H16L30 17L17 30L3 16Z\" stroke=\"#ffffff\" stroke-width=\"1.7\"/><path d=\"M12 9A2.6 2.6 0 1 1 6.8 9A2.6 2.6 0 1 1 12 9 M14 22L22 14\" stroke=\"#ff383c\" stroke-width=\"2\"/></svg>",
   "Discount": "<svg aria-hidden=\"true\" viewBox=\"-1 -1 34 34\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M16 1L20 4L25 4L26 9L30.5 12L29 16L30.5 21L26 24L25 28L20 28L16 31L12 28L7 28L6 24L1.5 21L3 16L1.5 12L6 9L7 4L12 4Z\" stroke=\"#ffffff\" stroke-width=\"1.6\"/><path d=\"M10 22L22 10 M13 11A2 2 0 1 1 9 11A2 2 0 1 1 13 11M23 21A2 2 0 1 1 19 21A2 2 0 1 1 23 21\" stroke=\"#ff383c\" stroke-width=\"1.9\"/></svg>"
 };
+const sunsetAsset='/api/app-assets/landing-152e98e4fcd93b7b';
 const introDefaults={
-  "image": "",
-  "x": 50,
-  "y": 50,
-  "zoom": 100,
-  "top": 42,
-  "bottom": 96,
-  "region": "Palm Beach | Treasure Coast",
-  "features": [
-    {
-      "heading": "MEETS & CRUISES",
-      "description": "Discover local meets, shows, cruises and RSVP for reminders.",
-      "icon": "Calendar",
-      "visible": true
-    },
-    {
-      "heading": "LIVE CRUISE MAPPING",
-      "description": "Find other enthusiasts, locate E85, and get current weather conditions including DA.",
-      "icon": "Map",
-      "visible": true
-    },
-    {
-      "heading": "COMMUNITY",
-      "description": "Browse garages, share photos and chat.",
-      "icon": "Community",
-      "visible": true
-    },
-    {
-      "heading": "MY GARAGE",
-      "description": "Log maintenance, installations, and costs",
-      "icon": "Garage",
-      "visible": true
-    },
-    {
-      "heading": "SHOP CONTACTS",
-      "description": "Build your personal shop directory with shareable contacts.",
-      "icon": "Contacts",
-      "visible": true
-    },
-    {
-      "heading": "GARAGE SALE",
-      "description": "Buy, sell, and trade vehicles and parts.",
-      "icon": "Price tag",
-      "visible": true
-    },
-    {
-      "heading": "MEMBER PERKS",
-      "description": "TEC discounts and merch",
-      "icon": "Discount",
-      "visible": true
-    }
-  ]
+  image:sunsetAsset, x:50, y:51, zoom:100, top:0, bottom:0,
+  region:'Palm Beach & The Treasure Coast', features:[]
 };
 
 // Render only plain text and the supported typography properties.
@@ -318,6 +270,7 @@ function drawLandingRuns(node,runs) {
 
 // Shared by the app and the organizer's live device preview.
 function paintIntro(root,config){
+  root.classList.toggle('welcome-scenic', !config.features.some(row=>row.visible));
   const list=root.querySelector('.intro-features');
   const region=root.querySelector('.intro-area');
   const names=config.region.split('|').map(s=>s.trim()).filter(Boolean);
@@ -359,7 +312,7 @@ function paintIntro(root,config){
 }
 
 const introPhoto='assets/tec-viper.webp';
-const introCacheKey='tec-responsive-landing-v1';
+const introCacheKey='tec-responsive-landing-v2';
 let introPending=false;
 let introGeneration=0;
 let appliedIntro='';
@@ -373,7 +326,7 @@ function updateIntro(screen,config) {
   fitWelcome(screen);
   const img=screen.querySelector('.intro-art img');
   const custom=/^\/api\/app-assets\/landing-[0-9a-f]{16}$/.test(config.image);
-  const src=custom?config.image:introPhoto;
+  const src=config.image===sunsetAsset ? 'assets/tec-sunset.webp' : custom ? config.image : introPhoto;
   const setCrop=photo=>{
     photo.style.objectPosition=photo.style.transformOrigin=config.x+'% '+config.y+'%';
     photo.style.transform='scale('+config.zoom/100+')';
@@ -401,6 +354,11 @@ async function applyLandingAppearance() {
 // needs more room, reclaim padding before allowing the list to scroll.
 function fitWelcome(screen) {
   if (screen.hidden || !screen.clientHeight) return;
+  if (screen.classList.contains('welcome-scenic')) {
+    screen.classList.remove('intro-tight','intro-compact','intro-overflow');
+    screen.querySelector('.intro-scroll').tabIndex=-1;
+    return;
+  }
   const panel = screen.querySelector('.intro-scroll');
   const features = screen.querySelector('.intro-features');
   const fits = () => features.getBoundingClientRect().bottom <= panel.getBoundingClientRect().bottom + 0.5;
