@@ -18,5 +18,7 @@ jobs:
     steps:
       - name: Wake TEC's event reminder check
         run: |
+          set -euo pipefail
           curl --fail --silent --show-error --max-time 25 --retry 2 --retry-delay 5 \
-            --output /dev/null 'https://teccarclub.com/health?check=event-reminders'
+            'https://teccarclub.com/health?check=event-reminders' |
+            jq -e '.ok == true and .service == "TEC event reminders"' >/dev/null
