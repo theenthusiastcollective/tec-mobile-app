@@ -1290,7 +1290,8 @@ function rsvpForm(e,mine) {
     <label>Join at<select name="joinStop" required>${stops.map(s=>`<option value="${esc(s.id)}"${selected(s.id,mine?.join_stop)}>${esc(s.name)}</option>`).join('')}</select></label>
     <label>Vehicle<select name="vehicleId"><option value="">No vehicle selected</option>${vehicles.map(v=>`<option value="${esc(v.id)}"${selected(v.id,mine?.vehicle_id)}>${esc(v.title)}</option>`).join('')}</select></label>
     <label>Guests<input type="number" min="0" max="10" name="guests" value="${esc(mine?.guests||0)}" required></label>
-    <label><input type="checkbox" name="reminder" ${mine?.reminder?'checked':''}> Send me a reminder</label>${errorLine}
+    <label style="margin-bottom:4px"><input type="checkbox" name="reminder" aria-describedby="rsvp-reminder-hint" ${mine?.reminder?'checked':''}> Send me a reminder</label>
+    <small id="rsvp-reminder-hint" style="display:block;margin:0 0 12px;font-size:12px;line-height:1.45;font-weight:400;color:var(--muted,#c4c9d1);white-space:normal;text-align:left">${esc(e.reminderHint || 'With push notifications on, Going or Interested RSVPs get reminders 24 hours and 1 hour before the event.')}</small>${errorLine}
     <button class="action full">Save RSVP</button></form>`;
 }
 function eventLineup(attendees, stops) {
