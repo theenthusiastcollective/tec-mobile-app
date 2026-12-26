@@ -1,0 +1,22 @@
+name: TEC reminder clock
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/tec-reminder-clock.yml']
+permissions: {}
+concurrency:
+  group: tec-reminder-clock
+  cancel-in-progress: false
+jobs:
+  tick:
+    if: github.repository == 'theenthusiastcollective/tec-mobile-app'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Wake TEC's event reminder check
+        run: |
+          curl --fail --silent --show-error --max-time 25 --retry 2 --retry-delay 5 \
+            --output /dev/null 'https://teccarclub.com/health?check=event-reminders'
