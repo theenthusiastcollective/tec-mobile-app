@@ -967,7 +967,7 @@ html[data-tec-accent] .shop-merch-button{background:linear-gradient(150deg,#3036
 
 /* Reuse the Events switch for both sets of controls. */
 .private-garage-heading{grid-template-columns:minmax(0,1fr)}
-.private-garage-shortcuts{margin:0}
+
 .segmented button{min-width:0;white-space:nowrap}
 /* Center the controls on the current photo and keep a 44px touch target. */
 .photo-stage{position:relative}
@@ -1818,3 +1818,20 @@ body:has(.tec-road-banner) .live-map-expanded .live-map:not(.google-live-map,.ap
 .form-sheet.recommend-sheet p.recommend-note{font-size:13px;color:#b6bbc6}
 .recommend-sheet .form-error:empty{display:none}
 .recommend-sheet .action.full{font-size:clamp(11px,3.45vw,14px);white-space:nowrap;padding:12px 6px;margin-top:10px}
+
+/* Shared Shop and My Garage actions. */
+#member-app .private-garage-heading{gap:0;margin-bottom:0}
+#member-app .shop-category-list{margin-top:20px}
+#member-app .private-garage-heading .shop-category-list{margin-bottom:22px}
+#member-app .shop-category-list .action.shop-category-button{
+  min-height:72px;padding:11px 18px;font-size:clamp(.8rem,4.17vw,1rem);
+  line-height:1.22;text-decoration:none;white-space:normal
+}
+#member-app .shop-category-copy{flex:1;overflow-wrap:anywhere}
+#member-app .shop-category-copy small{color:#a2a6b0;font-size:clamp(.75rem,4vw,.97rem);line-height:1.18}
+.shop-category-button .tec-part-shirt{--part-sheet:url("assets/tec-shirt.webp");--part-grid:100%;--part-x:50%;--part-y:50%;--part-size:39px}
+#gallery-results .gallery-grid{--photo-gap:8px;gap:var(--photo-gap);margin-top:14px}
+#gallery-results .packed-photos{display:block;position:relative;padding:0}
+#gallery-results .packed-photos>article{position:absolute;width:calc((100% - var(--photo-gap)) / 2);line-height:0}
+#gallery-results .gallery-button{display:block}
+#gallery-results .gallery-button img{aspect-ratio:auto 4/3}
