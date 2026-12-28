@@ -25,7 +25,8 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "TEC_MEMBER_PREVIEW": "1"
+        "TEC_MEMBER_PREVIEW": "1",
+        "TEC_LIVE_MAP_ANDROID": "1"
       },
       "channel": "production"
     },
