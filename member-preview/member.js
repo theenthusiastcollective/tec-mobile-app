@@ -220,7 +220,6 @@ const accentColors = [
 ];
 const accentStorageKey = 'tec-accent-color';
 let accentColor = 'red';
-let garageShortcut = 'contacts';
 
 function applyAccent(color) {
   accentColor = accentColors.some(([id]) => id === color) ? color : 'red';
@@ -601,10 +600,10 @@ function setMember(profile) {
   }
   if (member?.id !== profile.member.id) {
     restoreAccent(profile.member.id);
-    garageShortcut = 'contacts';
   }
   member=profile.member;
-  perkSubtitle=typeof profile.perkSubtitle==='string'?profile.perkSubtitle:'Member Discounts';
+  const subtitle = typeof profile.perkSubtitle === 'string' ? profile.perkSubtitle.trim() : '';
+  perkSubtitle = !subtitle || /^member discounts$/i.test(subtitle) ? defaultPerkSubtitle : subtitle;
   setWhatsAppInvite(profile.whatsappInvite);
   void prepareLiveMap(member.id);
   vehicles=profile.vehicles.map(row=>asVehicle(row,member.name,true));
@@ -674,10 +673,11 @@ async function refresh() {
   }
 }
 function garagePage() {
-  return `<section class="page"><div class="private-garage-heading"><h1 class="page-title">MY GARAGE</h1><div class="segmented private-garage-shortcuts" role="group" aria-label="Garage tools">
-      <button type="button" data-private-contacts-open aria-pressed="${garageShortcut==='contacts'}">Shop Contacts</button>
-      <button type="button" data-private-maintenance-open aria-pressed="${garageShortcut==='maintenance'}">Maintenance</button>
-    </div></div>${vehicles.map(v=>`<article class="vehicle-card">${garagePhotoRail(v)}
+  return `<section class="page"><div class="private-garage-heading"><h1 class="page-title">MY GARAGE</h1>
+    <div class="shop-category-list" role="group" aria-label="Garage tools">
+      <button type="button" class="action secondary shop-category-button" data-private-contacts-open>${categoryContent('contact','Shop Contacts','Save and share shop details')}</button>
+      <button type="button" class="action secondary shop-category-button" data-private-maintenance-open>${categoryContent('tools','Maintenance Log','Track service and repair costs')}</button>
+    </div><h2 class="page-title">My Builds</h2></div>${vehicles.map(v=>`<article class="vehicle-card">${garagePhotoRail(v)}
     <div class="vehicle-copy"><h2>${esc(v.title)}</h2><div class="tec-build">${buildSpecs(v)}</div>
       <div class="private-vehicle-actions"><button class="action secondary" data-vehicle="${esc(v.id)}">View/Edit</button></div>
       ${vehicles.length>1 ? `<label class="primary-vehicle-choice"><input type="checkbox" data-primary-vehicle="${esc(v.id)}"
@@ -881,6 +881,32 @@ function galleryResults() {
     `<article class="gallery-photo"><button class="gallery-button gallery-photo" data-photo="${i}"><img src="${esc(p.url)}" alt="TEC member photo ${i+1}" loading="lazy"></button></article>`
   ).join('')}</div>`;
 }
+// Pack each photo into the shorter column without changing the viewer or keyboard order.
+let gallerySizes;
+function layoutGallery() {
+  gallerySizes?.disconnect();
+  gallerySizes = null;
+  const grid = document.querySelector('#gallery-results .gallery-grid');
+  if (!grid || !window.ResizeObserver) return;
+  const cards = Array.from(grid.children);
+  function pack() {
+    if (!grid.isConnected) return;
+    const gap = parseFloat(getComputedStyle(grid).columnGap);
+    const heights = cards.map(card => card.getBoundingClientRect().height);
+    const bottom = [0, 0];
+    cards.forEach((card, index) => {
+      const col = bottom[0] <= bottom[1] ? 0 : 1;
+      card.style.left = col ? 'calc(50% + ' + gap/2 + 'px)' : '0';
+      card.style.top = bottom[col] + 'px';
+      bottom[col] += heights[index] + gap;
+    });
+    grid.style.height = Math.max(...bottom) + 'px';
+  }
+  grid.classList.add('packed-photos');
+  pack();
+  gallerySizes = new ResizeObserver(pack);
+  for (const card of cards) gallerySizes.observe(card);
+}
 async function loadGalleryEvent(eventId) {
   const token = ++galleryRequest;
   galleryEventId = eventId;
@@ -888,7 +914,7 @@ async function loadGalleryEvent(eventId) {
   galleryStatus = '<p class="empty-state" role="status">Loading event photos…</p>';
   const update = () => {
     const results = $('#gallery-results');
-    if (results) results.innerHTML = galleryResults();
+    if (results) { results.innerHTML = galleryResults(); layoutGallery(); }
   };
   update();
   if (!eventId) return;
@@ -912,16 +938,18 @@ function galleryPage() {
     <div id="gallery-results">${galleryResults()}</div>
   </section>`;
 }
-let perkSubtitle='Member Discounts';
+const defaultPerkSubtitle='Exclusive Member Discounts';
+let perkSubtitle=defaultPerkSubtitle;
+function categoryContent(art,title,subtitle) {
+  return `${garageArt(art)}<span class="shop-category-copy"><span>${esc(title)}</span><small>${esc(subtitle)}</small></span>`;
+}
 function shopPage() {
-  const categories=[['perks','Member Perks','memberPerks',perkSubtitle],['garageSale','Garage Sale','garageSale','Buy and Sell Vehicles and Parts']];
   return `<section class="page shop-page"><h1 class="page-title">Shop</h1>
     <div class="shop-category-list">
-      ${categories.map(([id,label,glyph,subtext])=>`<button type="button" class="action secondary shop-category-button" data-nav="${id}">${garageArt(id==='perks'?'perks':'sale')}<span class="shop-category-copy"><span>${label}</span><small>${esc(subtext)}</small></span></button>`).join('')}
-    </div><h2 class="page-title shop-merch-heading">TEC Merch</h2><a class="shop-merch-card" href="https://theenthusiastcollective.printify.me/" aria-label="Shop TEC merch on Printify">
-        <img src="assets/tec-merch-shirts.webp" width="1536" height="1152" alt="Black TEC logo and Break the Warranty T-shirts">
-        <span class="shop-merch-button">Shop</span>
-      </a>
+      <button type="button" class="action secondary shop-category-button" data-nav="perks">${categoryContent('perks','Member Perks',perkSubtitle)}</button>
+      <button type="button" class="action secondary shop-category-button" data-nav="garageSale">${categoryContent('sale','Garage Sale','Buy and Sell Vehicles and Parts')}</button>
+      <a class="action secondary shop-category-button" href="https://theenthusiastcollective.printify.me/">${categoryContent('shirt','Support TEC','Shop for TEC Merch')}</a>
+    </div>
   </section>`;
 }
 function merchPage(){return shopPage();}
@@ -1050,6 +1078,7 @@ function render() {
   else myGarageShortcut.removeAttribute('aria-current');
   const status=dataError?`<p class="empty-state" role="alert">${esc(dataError)} <button class="action" data-action="refresh">Retry</button></p>`:'';
   $('#app-main').innerHTML=status+(loading&&!events.length&&!vehicles.length?'<p class="empty-state" role="status">Loading your membership…</p>':views[view]());
+  if (view==='photos' || gallerySizes) layoutGallery();
   syncLiveMap();
   if(view==='home') {
     void loadNewsFlash();
@@ -2136,11 +2165,6 @@ document.addEventListener('click',async event=>{
     const perk=publishedPerks.find(p=>p.id===d.perkCopy);
     if(perk&&['phone','contactName','email','address'].includes(d.part))void garageCopy(null,perk[d.part],'Contact detail');
     return;
-  }
-  const shortcuts=button.closest('.private-garage-shortcuts');
-  if(shortcuts){
-    garageShortcut=Object.hasOwn(d,'privateContactsOpen')?'contacts':'maintenance';
-    for(const item of shortcuts.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===button));
   }
   if(Object.hasOwn(d,'privateContactsOpen')){void openPrivateContacts();return;}
   if(Object.hasOwn(d,'privateMaintenanceOpen')||d.privateMaintenance){void openPrivateMaintenance(d.privateMaintenance);return;}
