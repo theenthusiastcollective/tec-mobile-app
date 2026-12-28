@@ -1824,11 +1824,15 @@ body:has(.tec-road-banner) .live-map-expanded .live-map:not(.google-live-map,.ap
 #member-app .shop-category-list{margin-top:20px}
 #member-app .private-garage-heading .shop-category-list{margin-bottom:22px}
 #member-app .shop-category-list .action.shop-category-button{
-  min-height:72px;padding:11px 18px;font-size:clamp(.8rem,4.17vw,1rem);
+  min-height:72px;padding:11px 18px;font-size:clamp(12px,3.55vw,14px);
+  font-weight:400;color:#eceef2;text-shadow:none;
   line-height:1.22;text-decoration:none;white-space:normal
 }
-#member-app .shop-category-copy{flex:1;overflow-wrap:anywhere}
-#member-app .shop-category-copy small{color:#a2a6b0;font-size:clamp(.75rem,4vw,.97rem);line-height:1.18}
+#member-app .shop-category-copy{flex:1;overflow-wrap:anywhere;container-type:inline-size;gap:5px}
+#member-app .shop-category-copy small{
+  color:#a2a6b0;font-size:clamp(11px,3.25vw,13px);font-size:clamp(11px,5cqi,13px);
+  line-height:1.22;-webkit-text-size-adjust:100%;text-size-adjust:100%
+}
 .shop-category-button .tec-part-shirt{--part-sheet:url("assets/tec-shirt.webp");--part-grid:100%;--part-x:50%;--part-y:50%;--part-size:39px}
 #gallery-results .gallery-grid{--photo-gap:8px;gap:var(--photo-gap);margin-top:14px}
 #gallery-results .packed-photos{display:block;position:relative;padding:0}
