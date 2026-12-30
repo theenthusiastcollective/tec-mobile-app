@@ -648,6 +648,7 @@ async function refresh() {
     const easternDate = new Intl.DateTimeFormat('en-CA', {timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit'});
     const parts = Object.fromEntries(easternDate.formatToParts(now).map(({type,value}) => [type,value]));
     const today = `${parts.year}-${parts.month}-${parts.day}`;
+    if(Array.isArray(listing.eventRegions) && listing.eventRegions.length) eventRegions=listing.eventRegions;
     const activeEvents = listing.events.map(asEvent).filter(e => e && e.status !== 'cancelled');
     const hasEnded = e => {
       const end = Date.parse(e.end);
@@ -1078,6 +1079,7 @@ function render() {
   else myGarageShortcut.removeAttribute('aria-current');
   const status=dataError?`<p class="empty-state" role="alert">${esc(dataError)} <button class="action" data-action="refresh">Retry</button></p>`:'';
   $('#app-main').innerHTML=status+(loading&&!events.length&&!vehicles.length?'<p class="empty-state" role="status">Loading your membership…</p>':views[view]());
+  fitRegionFilters();
   if (view==='photos' || gallerySizes) layoutGallery();
   syncLiveMap();
   if(view==='home') {
@@ -1737,7 +1739,7 @@ document.addEventListener('click',async event=>{
   }
   if(handleDirectChatClick(button))return;
   if(d.nav)go(d.nav);
-  else if(d.filter){filter=d.filter;render();}
+  else if(d.filter){filter=d.filter;render();$('#app-scroll').scrollTop=0;}
   else if(d.action==='recommend-event')showEventRecommendation();
   else if(d.event)await showEvent(d.event);
   else if(d.flyer){const e=events.find(e=>e.id===d.flyer);if(e)imageView(e.title,e.thumbnail);}

@@ -72,7 +72,43 @@ function personalGarage() {
 }
 function home(){return `<section class="page">${previewLabel()}<p class="greeting">Welcome, ${esc(firstName())}</p>${isMemberApp?'<div id="news-flash"></div><div id="tec-challenge"></div><div id="member-spotlight"></div>':''}<h2 class="events-glance">Events at a Glance</h2><div class="event-rail" role="region" aria-label="Upcoming events" aria-describedby="event-swipe-hint" tabindex="0">${events.map(hero).join('')}</div><p class="rail-hint event-rail-hint" id="event-swipe-hint">Swipe to explore upcoming events</p>${isMemberApp?'':personalGarage()}<div class="section-head garage-section-heading"><h2>Member Garages</h2><button class="small-link" data-nav="${isMemberApp?'members':'garage'}">Explore</button></div><p class="rail-hint" id="garage-swipe-hint">Swipe to explore member garages</p><div class="build-row" role="region" aria-label="Member garages" aria-describedby="garage-swipe-hint" tabindex="0">${memberGarages.map(buildTile).join('')}</div></section>`}
 function eventCard(e){return eventTicket(e)}
-function eventPage(){const list=filter==='plans'?events.filter(e=>rsvps[e.id]==='Going'||rsvps[e.id]==='Interested'):events;return `<section class="page">${previewLabel()}<div class="segmented event-filters" aria-label="Filter events"><button data-filter="all" aria-pressed="${filter==='all'}">Upcoming events</button><button data-filter="plans" aria-pressed="${filter==='plans'}">My plans</button></div><button type="button" class="recommend-open" data-action="recommend-event"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5"/></svg>Recommend Event</button>${list.length?list.map(e=>`<section class="event-day"><h2 class="event-day-heading"><span>${e.dayName}</span><time datetime="${e.isoDate}">${e.monthName} ${Number(e.day)}, ${e.year}</time></h2>${eventCard(e)}</section>`).join(''):'<div class="empty-state">Your next plan starts here.<br>Open an event and choose Going or Interested.</div>'}</section>`}
+let eventRegions = [
+  {code:'tc',label:'Treasure Coast'}, {code:'north',label:'North PBC'},
+  {code:'central',label:'Central PBC'}, {code:'south',label:'South PBC'}
+];
+function regionFilters(){
+  const choices=[{code:'all',label:'All'},{code:'plans',label:'My Events'},...eventRegions];
+  if(!choices.some(o=>o.code===filter)) filter='all';
+  return '<div class="segmented event-filters" role="group" aria-label="Filter events">'+choices.map(o=>{
+    const words=o.label.trim().split(/\s+/);
+    const lines=words.length>1 ? [words.shift(),words.join(' ')] : words;
+    return '<button type="button" data-filter="'+esc(o.code)+'" aria-label="'+esc(o.label)+'" aria-pressed="'+(filter===o.code)+'"><span>'+lines.map(esc).join('<br>')+'</span></button>';
+  }).join('')+'</div>';
+}
+let eventObserver;
+function fitRegionFilters(){
+  eventObserver?.disconnect();
+  const bar=document.querySelector('.event-filters');
+  if(!bar)return;
+  const labels=Array.from(bar.querySelectorAll('span'));
+  function fit(){
+    if(!bar.isConnected || !bar.clientWidth)return;
+    const cell=Math.max(48,bar.clientWidth/labels.length);
+    const widest=Math.max(...labels.map(s=>s.offsetWidth),1);
+    // Use a common scale. Preserve readable type at large accessibility sizes.
+    const scale=Math.max(.78, Math.min(1,(cell-5)/widest));
+    bar.style.setProperty('--label-scale',scale);
+    bar.style.setProperty('--region-min',Math.max(48,Math.ceil(widest*scale+4))+'px');
+  }
+  fit();
+  eventObserver=new ResizeObserver(fit);
+  eventObserver.observe(bar);
+  labels.forEach(label=>eventObserver.observe(label));
+  document.fonts?.ready.then(fit);
+  const selected=bar.querySelector('[aria-pressed="true"]');
+  if(selected)bar.scrollLeft=selected.offsetLeft-(bar.clientWidth-selected.clientWidth)/2;
+}
+function eventPage(){const buttons=regionFilters();const list=filter==="all"?events:filter==="plans"?events.filter(e=>["Going","Interested"].includes(rsvps[e.id])):events.filter(e=>e.regionCode===filter);return `<section class="page">${previewLabel()}${buttons}<button type="button" class="recommend-open" data-action="recommend-event"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5"/></svg>Recommend Event</button>${list.length?list.map(e=>`<section class="event-day"><h2 class="event-day-heading"><span>${e.dayName}</span><time datetime="${e.isoDate}">${e.monthName} ${Number(e.day)}, ${e.year}</time></h2>${eventCard(e)}</section>`).join(''):filter!=='plans'?'<div class="empty-state">No upcoming events here. <button type="button" class="action" data-filter="all">Show all events</button></div>':'<div class="empty-state">Your next plan starts here.<br>Open an event and choose Going or Interested.</div>'}</section>`}
 function vehicleImage(vehicle) {
   return vehicle.image ? `<img src="${esc(vehicle.image)}" alt="${esc(vehicle.title)}">` : `<div class="garage-placeholder">${icon('garage')}</div>`;
 }
