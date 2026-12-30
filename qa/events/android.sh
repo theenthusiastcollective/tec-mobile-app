@@ -6,8 +6,11 @@ export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/c
 ls -l /dev/kvm || true
 if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then sudo setfacl -m u:"$(id -un)":rw /dev/kvm; fi
 sdkmanager "system-images;android-35;google_apis;x86_64" "platforms;android-35" "build-tools;35.0.0" emulator > sdk.log || { tail sdk.log;exit 1; }
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 echo no | avdmanager create avd -n test -k "system-images;android-35;google_apis;x86_64" --device pixel_6
-emulator -avd test -no-window -no-snapshot -no-audio -gpu swiftshader_indirect -no-boot-anim >emulator.log 2>&1 &
+avdfile=$(find "$HOME" -name test.ini -path "*/avd/*" -print -quit); test -n "$avdfile"; export ANDROID_AVD_HOME=$(dirname "$avdfile"); ls -l "$ANDROID_AVD_HOME"; emulator -list-avds
+emulator -avd test -no-window -no-snapshot -no-audio -gpu swiftshader -no-boot-anim >emulator.log 2>&1 &
 trap 'tail -15 emulator.log' EXIT
 export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
 lib="$ANDROID_HOME/platforms/android-35/android.jar"
@@ -19,7 +22,7 @@ zip raw.apk classes.dex
 zipalign 4 raw.apk test.apk
 keytool -genkeypair -keystore temporary.jks -storepass android -keypass android -alias qa -keyalg RSA -dname CN=Test
 apksigner sign --ks temporary.jks --ks-pass pass:android test.apk
-timeout 250 adb wait-for-device
+timeout 110 adb wait-for-device
 for i in {1..120}; do if adb shell getprop sys.boot_completed |grep -q 1;then break;fi;sleep 2;done
 adb install test.apk
 adb shell am start -n club.tec.qa/.TestActivity
