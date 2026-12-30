@@ -25,6 +25,8 @@ async function check(){
       if(bar.scrollWidth>bar.clientWidth+1)throw Error('scroll '+bar.scrollWidth+'/'+bar.clientWidth);
       for(const btn of btns){
         const b=box(btn),s=box(btn.firstElementChild);
+        const style=getComputedStyle(btn),surface=getComputedStyle(btn,'::before');
+        if(!style.fontFamily.includes('Michroma')||surface.top!=='4px'||surface.bottom!=='4px'||b.height>45||b.bottom>box(main.querySelector('.recommend-open')).top)throw Error('filter layout '+style.fontFamily+' '+surface.top+' '+b.height);
         if(Math.abs(b.width-box(btns[0]).width)>1||b.height<44||s.width>b.width+.5||s.height>b.height||b.x<0||b.right>size+1)throw Error(btn.innerText.replace(/\s/g,' ')+' '+[b.width,s.width,b.height,s.height,b.x,size]);
       }
     }
