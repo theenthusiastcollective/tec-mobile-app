@@ -29,8 +29,8 @@ adb shell am start -n club.tec.qa/.TestActivity
 for i in {1..100};do
  adb logcat -d -s TecReport:I TecDebug:I AndroidRuntime:E >output/android.log
  if grep -q COMPLETE output/android.log; then break; fi
- for mark in $(grep "TEC_RESULT" output/android.log | awk '{print $7 "-" $8}');do if [ ! -f "output/view-$mark.png" ];then adb exec-out screencap -p >"output/view-$mark.png";fi; done
+ for mark in $(grep "TEC_RESULT" output/android.log | awk '{print $8 "-" $9}');do if [ ! -f "output/view-$mark.png" ];then adb exec-out screencap -p >"output/view-$mark.png";fi; done
  sleep 1
 done
 cat output/android.log
-test "$(grep -c 'TEC_RESULT .* PASS' output/android.log)" = 14
+test "$(grep -o 'TEC_RESULT .* PASS' output/android.log | sort -u | wc -l)" -eq 14

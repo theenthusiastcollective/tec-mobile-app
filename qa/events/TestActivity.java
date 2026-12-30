@@ -11,7 +11,7 @@ public class TestActivity extends Activity {
   }
   public void onCreate(Bundle b){
     super.onCreate(b);
-    web=new WebView(this);setContentView(web);
+    web=new WebView(this);web.setPadding(0,96,0,0);setContentView(web);
     web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setUseWideViewPort(true);
     web.setWebChromeClient(new WebChromeClient(){
