@@ -1,0 +1,36 @@
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="styles.css"><script src="shared.js"></script></head>
+<body><main id="app-main"></main>
+<script>
+const params=new URLSearchParams(location.search);
+const size=Number(params.get("w")),large=params.get("large")==="1";
+const isMemberApp=true,previewLabel=()=>'',rsvps={central:'Interested',north:'Going'};
+let filter='all';
+const events=['tc','north','central','south',''].map((id,i)=>({id,regionCode:id,title:'Cars and Coffee',location:['Stuart','Jupiter','Wellington','Boynton Beach','Other'][i],address:'FL',time:'9 AM',short:'TEC Social',day:'09',weekday:'Sat',month:'Jan',monthName:'January',dayName:'Saturday',isoDate:'2027-01-09',year:2027}));
+const report=msg=>{document.title='TEC_RESULT '+size+' '+large+' '+msg;window.webkit?.messageHandlers?.result?.postMessage(document.title)};
+async function check(){
+  document.querySelector('meta').content='width='+size+', initial-scale='+(innerWidth/size);
+  document.documentElement.style.width=size+'px';
+  document.documentElement.style.fontSize=large?'19.2px':'16px';
+  const main=document.querySelector('main');
+  main.style.width=size+'px';
+  const draw=()=>{main.innerHTML=eventPage();fitRegionFilters()};
+  draw();await document.fonts.ready;
+  const box=x=>x.getBoundingClientRect();
+  for(const theme of ['red','blue','green','yellow','orange','purple']){
+    document.documentElement.dataset.tecAccent=theme;
+    for(const [i,code] of ['all','plans','tc','north','central','south'].entries()){
+      filter=code;draw();
+      const bar=main.querySelector('.event-filters'),btns=[...bar.children];
+      if(btns.length!==6||btns[i].getAttribute('aria-pressed')!=='true'||main.querySelectorAll('.event-day').length!==[5,2,1,1,1,1][i])throw Error('filter '+code);
+      if(bar.scrollWidth>bar.clientWidth+1)throw Error('scroll '+bar.scrollWidth+'/'+bar.clientWidth);
+      for(const btn of btns){
+        const b=box(btn),s=box(btn.firstElementChild);
+        if(Math.abs(b.width-box(btns[0]).width)>1||b.height<44||s.width>b.width+.5||s.height>b.height||b.x<0||b.right>size+1)throw Error(btn.innerText.replace(/\s/g,' ')+' '+[b.width,s.width,b.height,s.height,b.x,size]);
+      }
+    }
+  }
+  filter='all';document.documentElement.dataset.tecAccent='red';draw();
+  await new Promise(r=>setTimeout(r,310));report('PASS');
+}
+onload=()=>check().catch(e=>report('FAIL '+e.message));
+</script></body></html>

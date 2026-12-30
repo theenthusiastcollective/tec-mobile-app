@@ -7,13 +7,12 @@ permissions:
   contents: read
 jobs:
   android:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: test -c /dev/kvm && which adb && ls "$ANDROID_HOME/platforms"
       - if: hashFiles('qa/events/android.sh') != ''
         run: bash qa/events/android.sh
       - if: always() && hashFiles('qa/events/output/*') != ''
@@ -23,7 +22,7 @@ jobs:
           path: qa/events/output
           retention-days: 5
   ios:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
