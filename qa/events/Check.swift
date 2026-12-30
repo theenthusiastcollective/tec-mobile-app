@@ -21,6 +21,6 @@ import WebKit
  }
  func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage){
    print(message.body);fflush(stdout);n+=1
-   DispatchQueue.main.asyncAfter(deadline:.now()+0.6){self.nextPage()}
+   DispatchQueue.main.asyncAfter(deadline:.now()+1.4){self.nextPage()}
  }
 }

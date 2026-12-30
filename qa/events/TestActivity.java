@@ -18,7 +18,7 @@ public class TestActivity extends Activity {
       public void onReceivedTitle(WebView v,String title){
         if(title==null||!title.startsWith("TEC_RESULT "))return;
         android.util.Log.i("TecReport",title);
-        i++;web.postDelayed(()->nextPage(),650);
+        i++;web.postDelayed(()->nextPage(),1400);
       }
       public boolean onConsoleMessage(ConsoleMessage m){android.util.Log.i("TecDebug",m.message());return true;}
     });

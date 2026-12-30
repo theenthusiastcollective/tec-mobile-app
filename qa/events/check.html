@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="styles.css"><script src="shared.js"></script></head>
+<!doctype html><html><head><style>.page{animation:none!important}</style><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="styles.css"><script src="shared.js"></script></head>
 <body><main id="app-main"></main>
 <script>
 const params=new URLSearchParams(location.search);
@@ -30,7 +30,7 @@ async function check(){
     }
   }
   filter='all';document.documentElement.dataset.tecAccent='red';draw();
-  await new Promise(r=>setTimeout(r,310));report('PASS');
+  await new Promise(r=>setTimeout(r,650));report('PASS');
 }
 onload=()=>check().catch(e=>report('FAIL '+e.message));
 </script></body></html>

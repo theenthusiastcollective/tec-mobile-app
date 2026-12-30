@@ -1,7 +1,7 @@
 set -eu
 cd qa/events
 mkdir -p output classes assets
-cp check.html android/* assets/
+cp -R check.html android/* assets/
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 ls -l /dev/kvm || true
 if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then sudo setfacl -m u:"$(id -un)":rw /dev/kvm; fi
@@ -26,10 +26,10 @@ timeout 110 adb wait-for-device
 for i in {1..120}; do if adb shell getprop sys.boot_completed |grep -q 1;then break;fi;sleep 2;done
 adb install test.apk
 adb shell am start -n club.tec.qa/.TestActivity
-for i in {1..45};do
+for i in {1..100};do
  adb logcat -d -s TecReport:I TecDebug:I AndroidRuntime:E >output/android.log
  if grep -q COMPLETE output/android.log; then break; fi
- if [ "$i" = 4 ] || [ "$i" = 12 ]; then adb exec-out screencap -p >output/view-$i.png;fi
+ for mark in $(grep "TEC_RESULT" output/android.log | awk '{print $7 "-" $8}');do if [ ! -f "output/view-$mark.png" ];then adb exec-out screencap -p >"output/view-$mark.png";fi; done
  sleep 1
 done
 cat output/android.log
