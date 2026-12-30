@@ -1843,19 +1843,25 @@ body:has(.tec-road-banner) .live-map-expanded .live-map:not(.google-live-map,.ap
 /* All, My Events and the organizer's active regions. */
 .page .segmented.event-filters{
   display:grid;grid-auto-flow:column;grid-auto-columns:minmax(var(--region-min,48px),1fr);
-  margin:0 -10px 9px;gap:0;padding:0;border:1px solid var(--theme-outline,var(--brand-red));
-  border-radius:9px;overflow-x:auto;position:relative;scrollbar-width:none
+  margin:-4px -10px 5px;gap:0;padding:0;border:0;background:none;
+  border-radius:0;overflow-x:auto;position:relative;scrollbar-width:none
 }
 .page .segmented.event-filters::-webkit-scrollbar{display:none}
-.page .segmented.event-filters button{
-  display:flex;align-items:center;justify-content:center;padding:4px 0;min-height:48px;
-  font:600 clamp(.6875rem,3.16vw,.875rem)/1.16 system-ui,sans-serif;letter-spacing:-.02em;
-  border-radius:0;background:linear-gradient(#272c32,#090c10);color:#f6f7fa;
-  border-right:1px solid var(--theme-outline,var(--brand-red))
+/* Draw a 36px row inside 44px tap targets. Let larger text increase the height. */
+.page .segmented.event-filters button[aria-pressed]{
+  position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;
+  padding:6px 0;min-height:44px;border:0;border-radius:0;background:none;box-shadow:none;
+  font:400 clamp(.54rem,2.36vw,.69rem)/1.35 var(--heading);letter-spacing:-.012em;color:#f6f7fa
 }
-.page .segmented.event-filters button:last-child{border-right:none}
-.page .segmented.event-filters button[aria-pressed="true"]{
-  background:linear-gradient(var(--brand-red),var(--red-deep));color:white;box-shadow:inset 0 1px #ffffff42
+.page .event-filters button::before{
+  content:"";position:absolute;inset:4px 0;z-index:-1;pointer-events:none;
+  background:linear-gradient(#272c32,#090c10);
+  border:1px solid var(--theme-outline,var(--brand-red));border-left:0
+}
+.page .event-filters button:first-child::before{border-left:1px solid var(--theme-outline,var(--brand-red));border-radius:9px 0 0 9px}
+.page .event-filters button:last-child::before{border-radius:0 9px 9px 0}
+.page .event-filters button[aria-pressed="true"]::before{
+  background:linear-gradient(var(--brand-red),var(--red-deep));box-shadow:inset 0 1px #ffffff42
 }
 .page .event-filters button span{flex:none;white-space:nowrap;transform:scaleX(var(--label-scale,1));pointer-events:none}
 .page .event-filters button:focus-visible{outline-offset:-3px}
