@@ -5,7 +5,7 @@
     "owner": "team-tec",
     "version": "1.0.2",
     "orientation": "portrait",
-    "icon": "./assets/tec-app-icon-metallic.png",
+    "icon": "./assets/tec-carbon.png",
     "userInterfaceStyle": "dark",
     "assetBundlePatterns": [
       "assets/**/*"
@@ -26,7 +26,7 @@
       "package": "com.teccarclub.app",
       "versionCode": 3,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/tec-app-icon-metallic.png",
+        "foregroundImage": "./assets/tec-carbon-adaptive.png",
         "backgroundColor": "#050608"
       },
       "blockedPermissions": [
